@@ -196,6 +196,19 @@ else()
     message(STATUS "TK4CPP Zip: using the installed libzip (${_libzip_origin})")
 endif()
 
+# libzip's public header zip.h is third-party code. It is included by TK4CPP's own public headers,
+# so without this its warnings would be reported under TK4CPP's -Wpedantic/-Werror flags (Clang
+# rejects the _Nonnull/_Nullable annotations in it). Mark its include directories as system directories.
+get_target_property(_tk4cpp_libzip_real libzip::zip ALIASED_TARGET)
+if(NOT _tk4cpp_libzip_real)
+    set(_tk4cpp_libzip_real libzip::zip)
+endif()
+get_target_property(_tk4cpp_libzip_inc ${_tk4cpp_libzip_real} INTERFACE_INCLUDE_DIRECTORIES)
+if(_tk4cpp_libzip_inc)
+    set_property(TARGET ${_tk4cpp_libzip_real} APPEND PROPERTY
+                 INTERFACE_SYSTEM_INCLUDE_DIRECTORIES ${_tk4cpp_libzip_inc})
+endif()
+
 # ── Library targets ─────────────────────────────────────────────────────────
 if(NOT TK4CPP_ZIP_BUILD_STATIC AND NOT TK4CPP_ZIP_BUILD_SHARED)
     message(FATAL_ERROR "TK4CPP::Zip: enable TK4CPP_ZIP_BUILD_STATIC and/or TK4CPP_ZIP_BUILD_SHARED")

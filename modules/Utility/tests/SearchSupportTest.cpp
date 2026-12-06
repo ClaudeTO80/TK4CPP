@@ -4,10 +4,12 @@
  */
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <set>
 #include <stop_token>
 #include <string>
@@ -95,7 +97,12 @@ class FindTest : public ::testing::Test
 protected:
     void SetUp() override
     {
-        dir = fs::temp_directory_path() / "tk4cpp_FindTest";
+        // Each fixture gets its own directory: ctest may run these cases in parallel processes,
+        // and a shared fixed path would let one case delete another case's files.
+        static std::atomic<unsigned> sequence{0};
+        static const unsigned salt = std::random_device{}();
+        dir = fs::temp_directory_path() /
+              ("tk4cpp_FindTest_" + std::to_string(salt) + "_" + std::to_string(sequence++));
         fs::remove_all(dir);
         write(dir / "a.txt", 10);
         write(dir / "B.TXT", 2000);

@@ -10,6 +10,9 @@
  */
 
 #include <ZipWrapper/HighLevel.h>
+#include <string>
+#include <random>
+#include <atomic>
 
 #include <algorithm>
 #include <chrono>
@@ -83,10 +86,27 @@ std::string repeated(std::string_view unit, std::size_t times) {
     return s;
 }
 
+/**
+ * @brief Returns a scratch directory path that no other test process or fixture uses.
+ * @details The name combines a random value, a clock reading and a per-process counter, so the
+ *          static and shared test binaries can run in parallel without clobbering each other's files.
+ * @param prefix Leading part of the directory name.
+ * @param name Test-specific part of the directory name.
+ * @return An absolute path under the system temporary directory; the directory is not created.
+ */
+inline std::filesystem::path uniqueScratchDir(const char* prefix, const char* name) {
+    static std::atomic<unsigned> sequence{0};
+    static const unsigned salt = std::random_device{}();
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    return std::filesystem::temp_directory_path() /
+           (std::string(prefix) + name + "_" + std::to_string(salt) + "_" +
+            std::to_string(stamp) + "_" + std::to_string(sequence++));
+}
+
 struct Scratch {
     fs::path dir;
     explicit Scratch(const char* name)
-        : dir(fs::temp_directory_path() / (std::string("zipwrapper_hl_") + name)) {
+        : dir(uniqueScratchDir("zipwrapper_hl_", name)) {
         fs::remove_all(dir);
         fs::create_directories(dir);
     }

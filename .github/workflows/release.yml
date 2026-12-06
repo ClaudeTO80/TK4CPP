@@ -1,0 +1,275 @@
+name: Release
+
+# Publishes a TK4CPP release when the library version changes.
+#
+# Trigger: only a push to main that touches CMakeLists.txt. The `detect` job reads the VERSION of
+# project() before and after the push and stops the run unless it changed and no tag vX.Y.Z exists.
+#
+# Build matrix: GCC and Clang on Ubuntu, MinGW-w64 on Windows (MSYS2). Each compiler is built in four
+# build types, and every build produces the shared and the static libraries together:
+#   debug     Debug            -O0 -g            (no optimisation)
+#   size      MinSizeRel       -Os               (optimised for size)
+#   speed     Release          -O3               (optimised for speed)
+#   balanced  RelWithDebInfo   -O2 -g            (optimised for both size and speed, with debug info)
+# Each job runs the full test suite and packages the installed tree (headers, shared and static
+# libraries, CMake package files).
+#
+# Release assets: one archive per compiler and build type, one source archive that includes the
+# bundled third-party code under 3rdParty/, and the changelog as release notes.
+#
+# Visual Studio / MSVC is intentionally not built here.
+
+on:
+  push:
+    branches: [main]
+    paths: [CMakeLists.txt]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Detect version change
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compare the project version with the previous commit
+        id: check
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # Prints the VERSION argument of the project() call in the given CMakeLists.txt.
+          extract() {
+            grep -m1 -E '^[[:space:]]+VERSION[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+' "$1" | awk '{print $2}'
+          }
+          NEW=$(extract CMakeLists.txt)
+          OLD=""
+          if [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE:CMakeLists.txt" 2>/dev/null; then
+            git show "$BEFORE:CMakeLists.txt" > previous-CMakeLists.txt
+            OLD=$(extract previous-CMakeLists.txt)
+          fi
+          echo "Previous version: ${OLD:-<none>}"
+          echo "Current version:  ${NEW:-<not found>}"
+
+          CHANGED=false
+          if [ -z "$NEW" ]; then
+            echo "::error::VERSION not found in CMakeLists.txt"
+            exit 1
+          elif [ "$NEW" = "$OLD" ]; then
+            echo "Version unchanged: no release."
+          elif git rev-parse -q --verify "refs/tags/v$NEW" > /dev/null; then
+            echo "Tag v$NEW already exists: no release."
+          else
+            CHANGED=true
+          fi
+
+          echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
+          echo "version=$NEW" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.compiler }} ${{ matrix.build.name }}
+    needs: detect
+    if: needs.detect.outputs.changed == 'true'
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang, mingw64]
+        build:
+          - { type: Debug,          name: debug }
+          - { type: MinSizeRel,     name: size }
+          - { type: Release,        name: speed }
+          - { type: RelWithDebInfo, name: balanced }
+        include:
+          - { compiler: gcc,     platform: linux,   os: ubuntu-24.04,  shell: bash,         cc: gcc,      cxx: g++ }
+          - { compiler: clang,   platform: linux,   os: ubuntu-24.04,  shell: bash,         cc: clang-20, cxx: clang++-20 }
+          - { compiler: mingw64, platform: windows, os: windows-latest, shell: "msys2 {0}", cc: gcc,      cxx: g++ }
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libssl-dev zlib1g-dev
+          if [ "${{ matrix.compiler }}" = "clang" ]; then
+            sudo apt-get install -y clang-20
+          fi
+
+      - name: Set up MSYS2 (MinGW-w64)
+        if: matrix.platform == 'windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-zlib
+            mingw-w64-x86_64-openssl
+            mingw-w64-x86_64-libxml2
+            zip
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build.type }}
+          -DCMAKE_C_COMPILER=${{ matrix.cc }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DTK4CPP_BUILD_SHARED=ON
+          -DTK4CPP_BUILD_STATIC=ON
+          -DTK4CPP_BUILD_TESTS=ON
+          -DTK4CPP_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel
+
+      - name: Install into a package tree
+        run: cmake --install build --prefix pkg/tk4cpp
+
+      - name: Add licence, notices and build information
+        run: |
+          cp LICENSE THIRD_PARTY_NOTICES.md pkg/tk4cpp/
+          {
+            echo "TK4CPP ${VERSION}"
+            echo "Build type:  ${{ matrix.build.type }} (${{ matrix.build.name }})"
+            echo "Compiler:    $(${{ matrix.cxx }} --version | head -n 1)"
+            echo "Libraries:   shared and static, all modules enabled by default"
+            echo "Commit:      ${GITHUB_SHA}"
+          } > pkg/tk4cpp/BUILD-INFO.txt
+
+      - name: Create archive (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          NAME="tk4cpp-${VERSION}-linux-${{ matrix.compiler }}-${{ matrix.build.name }}"
+          tar -C pkg -czf "$NAME.tar.gz" tk4cpp
+
+      - name: Create archive (Windows)
+        if: matrix.platform == 'windows'
+        run: |
+          NAME="tk4cpp-${VERSION}-windows-${{ matrix.compiler }}-${{ matrix.build.name }}"
+          (cd pkg && zip -qr "../$NAME.zip" tk4cpp)
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.platform }}-${{ matrix.compiler }}-${{ matrix.build.name }}
+          path: tk4cpp-*
+          if-no-files-found: error
+
+  source:
+    name: Source archive with 3rdParty
+    needs: detect
+    if: needs.detect.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Create source archives
+        run: |
+          sudo apt-get update && sudo apt-get install -y zip
+          NAME="tk4cpp-${VERSION}-src-with-3rdparty"
+          rm -rf staging && mkdir -p "staging/$NAME"
+          # Everything in the checkout, including the submodule contents under 3rdParty/,
+          # without the .git metadata and without local build directories.
+          tar --exclude-vcs --exclude='./build*' -C . -cf - . | tar -C "staging/$NAME" -xf -
+          tar -C staging -czf "$NAME.tar.gz" "$NAME"
+          (cd staging && zip -qr "../$NAME.zip" "$NAME")
+
+      - name: Upload source archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: source
+          path: tk4cpp-*-src-with-3rdparty.*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [detect, build, source]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Generate the changelog
+        run: |
+          PREV=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD"; fi
+          git log $RANGE --no-merges --pretty=format:'%h%x09%s' > commits.tsv
+
+          {
+            echo "# TK4CPP v${VERSION}"
+            echo
+            echo "Released $(date -u +%Y-%m-%d) from \`$(git rev-parse --short HEAD)\`, changes since ${PREV:-the first commit}."
+            echo
+            awk -F'\t' '
+              function section(s) {
+                if (s ~ /^feat(\(|:|!)/)                       return "Features";
+                if (s ~ /^fix(\(|:|!)/)                        return "Bug fixes";
+                if (s ~ /^perf(\(|:|!)/)                       return "Performance";
+                if (s ~ /^refactor(\(|:|!)/)                   return "Refactoring";
+                if (s ~ /^docs(\(|:|!)/)                       return "Documentation";
+                if (s ~ /^(build|ci|chore|test)(\(|:|!)/)      return "Build, CI and maintenance";
+                return "Other changes";
+              }
+              {
+                sec = section($2);
+                body[sec] = body[sec] "- " $2 " (" $1 ")\n";
+                count++;
+              }
+              END {
+                if (count == 0) { print "No changes recorded."; exit }
+                n = split("Features|Bug fixes|Performance|Refactoring|Documentation|Build, CI and maintenance|Other changes", order, "|");
+                for (i = 1; i <= n; i++) {
+                  if (order[i] in body) {
+                    print "## " order[i];
+                    print "";
+                    printf "%s", body[order[i]];
+                    print "";
+                  }
+                }
+              }
+            ' commits.tsv
+          } > CHANGELOG.md
+          cat CHANGELOG.md
+
+      - name: Publish the GitHub release
+        run: |
+          gh release create "v${VERSION}" assets/* \
+            --target "$GITHUB_SHA" \
+            --title "TK4CPP v${VERSION}" \
+            --notes-file CHANGELOG.md
