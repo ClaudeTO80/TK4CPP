@@ -21,6 +21,7 @@ Current version: **1.0.0**.
 | `Encode` | Base64 and URL encoding codecs with a streaming base class |
 | `Logging` | Logging on top of spdlog, with observers and notifications |
 | `Process` | Launching and controlling external processes on POSIX and Windows |
+| `JSON` | Backend-independent JSON value, parser and serializer (jsoncpp or picojson) |
 | `JWT` | JSON Web Token creation and validation (HS256) |
 | `XML` | XML documents: abstract interfaces and a libxml2 implementation |
 | `Zip` | RAII and high-level C++ API over libzip |

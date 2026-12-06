@@ -8,11 +8,17 @@ TK4CPP itself is MIT licensed (see `LICENSE`). It bundles or uses the following 
 - License: MIT, Copyright (c) 2018 Dominik Thalhammer (full text in `3rdParty/jwt-cpp/LICENSE`)
 - Used by: `JWT` module (header-only, implementation detail)
 
-## picojson (bundled inside jwt-cpp)
+## picojson (vendored in `3rdParty/picojson`; also bundled inside jwt-cpp)
 
 - Project: https://github.com/kazuho/picojson
-- License: BSD-2-Clause, Copyright 2009-2010 Cybozu Labs, Inc. / Copyright 2011-2014 Kazuho Oku (notice at the top of `3rdParty/jwt-cpp/include/picojson/picojson.h`)
-- Used by: `JWT` module, through jwt-cpp
+- License: BSD-2-Clause, Copyright 2009-2010 Cybozu Labs, Inc. / Copyright 2011-2014 Kazuho Oku (notice at the top of `3rdParty/picojson/picojson.h`)
+- Used by: `JSON` module (selected with `TK4CPP_JSON_BACKEND=PICOJSON`, header-only, implementation detail); `JWT` module, through jwt-cpp
+
+## jsoncpp 1.10.0 (vendored in `3rdParty/jsoncpp`)
+
+- Project: https://github.com/open-source-parsers/jsoncpp
+- License: dual, at the user's choice: Public Domain, or MIT (Copyright (c) 2007-2010 Baptiste Lepilleur and The JsonCpp Authors; full text in `3rdParty/jsoncpp/LICENSE`)
+- Used by: `JSON` module (default backend, `TK4CPP_JSON_BACKEND=JSONCPP`). Its `src/lib_json` sources are compiled into the module; no jsoncpp header is part of the public API
 
 ## libxml2 2.16.0 (vendored in `3rdParty/libxml2`, used when no suitable system copy is found)
 

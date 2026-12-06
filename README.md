@@ -42,6 +42,7 @@ independently, and is built as a shared library, a static library, or both.
 | Module    | CMake option             | Namespace          | Purpose |
 | --------- | ------------------------ | ------------------ | ------- |
 | `Utility` | `TK4CPP_BUILD_UTILITY`   | `TK4CPP::Utility`  | Typed `Value` / `Properties`, file and folder helpers, `Version`, UUID v4/v6/v7, system information |
+| `JSON`    | `TK4CPP_BUILD_JSON`      | `TK4CPP::JSON`     | Backend-independent JSON value, parser and serializer; backend chosen with `TK4CPP_JSON_BACKEND` (`JSONCPP` default, or `PICOJSON`) |
 | `JWT`     | `TK4CPP_BUILD_JWT`       | `TK4CPP::JWT`      | JSON Web Token creation and validation (HS256) on top of jwt-cpp |
 | `XML`     | `TK4CPP_BUILD_XML`       | `TK4CPP::XML`      | XML documents: abstract interfaces plus a libxml2 backend |
 | `Encode`  | `TK4CPP_BUILD_ENCODE`    | `TK4CPP::Encode`   | Base64 and URL percent-encoding codecs with incremental, stream, file and folder support |
@@ -503,6 +504,8 @@ Deviations from the pattern: `Thread` keeps its headers under `include/TK4CPP/Th
 | Library | Used by | License |
 | ------- | ------- | ------- |
 | [jwt-cpp](https://github.com/Thalhammer/jwt-cpp) (+ picojson) | `JWT` | MIT (picojson: BSD-2-Clause) |
+| [jsoncpp](https://github.com/open-source-parsers/jsoncpp) | `JSON` (default backend) | Public Domain or MIT |
+| [picojson](https://github.com/kazuho/picojson) | `JSON` (`PICOJSON` backend) | BSD-2-Clause |
 | [libxml2](https://gitlab.gnome.org/GNOME/libxml2) | `XML` | MIT |
 | [spdlog](https://github.com/gabime/spdlog) | `Logging` | MIT |
 | [libzip](https://libzip.org) | `Zip` | BSD-3-Clause |

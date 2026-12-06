@@ -10,3 +10,9 @@
 [submodule "3rdParty/jwt-cpp"]
 	path = 3rdParty/jwt-cpp
 	url = https://github.com/Thalhammer/jwt-cpp
+[submodule "3rdParty/jsoncpp"]
+	path = 3rdParty/jsoncpp
+	url = https://github.com/open-source-parsers/jsoncpp
+[submodule "3rdParty/picojson"]
+	path = 3rdParty/picojson
+	url = https://github.com/kazuho/picojson
