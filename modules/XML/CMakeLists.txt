@@ -1,9 +1,19 @@
-# XML module: abstract interfaces (IXmlDocument, IXmlElement, ...) and their libxml2 implementation.
-#
-# libxml2 is a private implementation detail (no libxml2 header is part of the public API). It is taken from:
-#   TK4CPP_LIBXML2_SOURCE=AUTO      the system package if found, otherwise the copy in 3rdParty/libxml2 (default)
-#   TK4CPP_LIBXML2_SOURCE=SYSTEM    the system package only
-#   TK4CPP_LIBXML2_SOURCE=VENDORED  the copy in 3rdParty/libxml2 only
+# XML module: abstract interfaces (IXmlDocument, IXmlElement, ...) and one parser backend chosen at configure time:
+#   TK4CPP_XML_BACKEND=LIBXML2   libxml2 (default); options TK4CPP_LIBXML2_*
+#   TK4CPP_XML_BACKEND=TINYXML2  tinyxml2; options TK4CPP_TINYXML2_*
+# Only the chosen backend is compiled. The parser is a private implementation detail: no third-party header is
+# part of the public API.
+set(TK4CPP_XML_BACKEND "LIBXML2" CACHE STRING "Parser backend behind TK4CPP::XML: LIBXML2 or TINYXML2")
+set_property(CACHE TK4CPP_XML_BACKEND PROPERTY STRINGS LIBXML2 TINYXML2)
+if(NOT TK4CPP_XML_BACKEND MATCHES "^(LIBXML2|TINYXML2)$")
+    message(FATAL_ERROR "TK4CPP XML: TK4CPP_XML_BACKEND must be LIBXML2 or TINYXML2, got '${TK4CPP_XML_BACKEND}'")
+endif()
+
+set(_xml_vendored FALSE)   # TRUE when the backend is a vendored copy linked statically into the module
+set(_xml_extra_targets)
+set(_xml_private_packages)
+
+if(TK4CPP_XML_BACKEND STREQUAL "LIBXML2")
 set(TK4CPP_LIBXML2_SOURCE "AUTO" CACHE STRING "Where libxml2 comes from: AUTO, SYSTEM or VENDORED")
 set_property(CACHE TK4CPP_LIBXML2_SOURCE PROPERTY STRINGS AUTO SYSTEM VENDORED)
 
@@ -144,21 +154,66 @@ else()
     # LibXml2_DIR, ...); a hand-made TK4CPP_LIBXML2_LIBRARY target has no package file of its own.
     set(_xml_private_packages "LibXml2 2.9")
 endif()
+    set(_xml_vendored ${_use_vendored})
+    set(_xml_sources src/XmlLibxml2.cpp)
+    set(_xml_private_link LibXml2::LibXml2)
+    set(_xml_exclude_headers doc.h XmlTinyXml2.h)
+else()
+    # tinyxml2: system package first (AUTO, SYSTEM), otherwise the copy in 3rdParty/tinyxml2 (submodule).
+    set(TK4CPP_TINYXML2_SOURCE "AUTO" CACHE STRING "Where tinyxml2 comes from: AUTO, SYSTEM or VENDORED")
+    set_property(CACHE TK4CPP_TINYXML2_SOURCE PROPERTY STRINGS AUTO SYSTEM VENDORED)
+
+    set(_tinyxml2_found FALSE)
+    if(NOT TK4CPP_TINYXML2_SOURCE STREQUAL "VENDORED")
+        find_package(tinyxml2 CONFIG QUIET)
+        if(tinyxml2_FOUND)
+            set(_tinyxml2_found TRUE)
+        elseif(TK4CPP_TINYXML2_SOURCE STREQUAL "SYSTEM")
+            message(FATAL_ERROR "TK4CPP XML: TK4CPP_TINYXML2_SOURCE=SYSTEM but no system tinyxml2 was found")
+        endif()
+    endif()
+
+    if(_tinyxml2_found)
+        message(STATUS "TK4CPP XML: using the system tinyxml2 ${tinyxml2_VERSION}")
+        set(_xml_private_packages "tinyxml2")
+    else()
+        set(_tinyxml2_dir "${TK4CPP_THIRD_PARTY_FOLDER}/tinyxml2")
+        if(NOT EXISTS "${_tinyxml2_dir}/CMakeLists.txt")
+            message(FATAL_ERROR "TK4CPP XML: vendored tinyxml2 not found in ${_tinyxml2_dir} "
+                                "(run: git submodule update --init 3rdParty/tinyxml2)")
+        endif()
+        # Scoped in a function so that the settings below do not leak into the rest of the project.
+        function(_tk4cpp_add_vendored_tinyxml2)
+            set(BUILD_SHARED_LIBS OFF)
+            set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+            set(tinyxml2_BUILD_TESTING OFF)
+            set(tinyxml2_INSTALL_PKGCONFIG OFF)
+            add_subdirectory("${_tinyxml2_dir}" "${CMAKE_CURRENT_BINARY_DIR}/tinyxml2" EXCLUDE_FROM_ALL)
+        endfunction()
+        _tk4cpp_add_vendored_tinyxml2()
+        set(_xml_extra_targets tinyxml2)
+        set(_xml_vendored TRUE)
+        message(STATUS "TK4CPP XML: using the vendored tinyxml2")
+    endif()
+    set(_xml_sources src/XmlTinyXml2.cpp)
+    set(_xml_private_link tinyxml2::tinyxml2)
+    set(_xml_exclude_headers doc.h XmlLibxml2.h)
+endif()
 
 tk4cpp_add_module(
     NAME            XML
-    DESCRIPTION     "XML documents: abstract interfaces and a libxml2 implementation"
-    SOURCES         src/XmlLibxml2.cpp
+    DESCRIPTION     "XML documents: abstract interfaces and a libxml2 or tinyxml2 implementation"
+    SOURCES         ${_xml_sources}
     MODULE_DEPENDS  Utility
-    PRIVATE_LINK    LibXml2::LibXml2
+    PRIVATE_LINK    ${_xml_private_link}
     PRIVATE_PACKAGES ${_xml_private_packages}
-    EXCLUDE_HEADERS doc.h
+    EXCLUDE_HEADERS ${_xml_exclude_headers}
     STATIC_ONLY_INSTALL_TARGETS ${_xml_extra_targets}
 )
 
-# The vendored libxml2 is linked statically into the shared library: keep its symbols private so they can
-# never clash with another libxml2 loaded into the same process.
-if(_use_vendored AND TARGET TK4CPP_XML AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+# A vendored backend is linked statically into the shared library: keep its symbols private so they can
+# never clash with another copy of the same library loaded into the process.
+if(_xml_vendored AND TARGET TK4CPP_XML AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     get_target_property(_xml_type TK4CPP_XML TYPE)
     if(_xml_type STREQUAL "SHARED_LIBRARY")
         target_link_options(TK4CPP_XML PRIVATE "LINKER:--exclude-libs,ALL")

@@ -26,6 +26,12 @@ TK4CPP itself is MIT licensed (see `LICENSE`). It bundles or uses the following 
 - License: MIT, Copyright (C) 1998-2012 Daniel Veillard and contributors (full text in `3rdParty/libxml2/Copyright`)
 - Used by: `XML` module (implementation detail, no libxml2 header is part of the public API)
 
+## tinyxml2 11.0.0 (vendored in `3rdParty/tinyxml2`, used by the `XML` module when `TK4CPP_XML_BACKEND=TINYXML2` and no system copy is found)
+
+- Project: https://github.com/leethomason/tinyxml2
+- License: zlib (full text in `3rdParty/tinyxml2/LICENSE.txt`); original author Lee Thomason
+- Used by: `XML` module (implementation detail, no tinyxml2 header is part of the public API)
+
 ## nlohmann/json 3.12.0 (vendored in `3rdParty/nlohmann-json`)
 
 - Project: https://github.com/nlohmann/json

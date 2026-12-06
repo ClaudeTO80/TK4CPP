@@ -19,3 +19,6 @@
 [submodule "3rdParty/nlohmann-json"]
 	path = 3rdParty/nlohmann-json
 	url = https://github.com/nlohmann/json
+[submodule "3rdParty/tinyxml2"]
+	path = 3rdParty/tinyxml2
+	url = https://github.com/leethomason/tinyxml2
