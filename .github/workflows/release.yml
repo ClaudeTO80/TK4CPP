@@ -10,7 +10,8 @@ name: Release
 #   debug     Debug            -O0 -g            (no optimisation)
 #   size      MinSizeRel       -Os               (optimised for size)
 #   speed     Release          -O3               (optimised for speed)
-#   balanced  RelWithDebInfo   -O2 -g            (optimised for both size and speed, with debug info)
+#   balanced  Release          -O2, link-time optimisation, unused sections removed
+#                              (optimised for both size and speed; CMake has no standard type for this)
 # Each job runs the full test suite and packages the installed tree (headers, shared and static
 # libraries, CMake package files).
 #
@@ -92,7 +93,7 @@ jobs:
           - { type: Debug,          name: debug }
           - { type: MinSizeRel,     name: size }
           - { type: Release,        name: speed }
-          - { type: RelWithDebInfo, name: balanced }
+          - { type: Release,        name: balanced }
         include:
           - { compiler: gcc,     platform: linux,   os: ubuntu-24.04,  shell: bash,         cc: gcc,      cxx: g++ }
           - { compiler: clang,   platform: linux,   os: ubuntu-24.04,  shell: bash,         cc: clang-20, cxx: clang++-20 }
@@ -129,6 +130,7 @@ jobs:
             zip
 
       - name: Configure
+        if: matrix.build.name != 'balanced'
         run: >
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=${{ matrix.build.type }}
@@ -138,6 +140,26 @@ jobs:
           -DTK4CPP_BUILD_STATIC=ON
           -DTK4CPP_BUILD_TESTS=ON
           -DTK4CPP_WARNINGS_AS_ERRORS=ON
+
+      # Balanced: Release with -O2 instead of -O3, link-time optimisation, and per-function/per-data
+      # sections with garbage collection at link time. It is smaller than the speed build and keeps
+      # the optimiser on.
+      - name: Configure (balanced)
+        if: matrix.build.name == 'balanced'
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=${{ matrix.cc }} \
+            -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
+            -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON \
+            "-DCMAKE_C_FLAGS_RELEASE=-O2 -DNDEBUG -ffunction-sections -fdata-sections" \
+            "-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG -ffunction-sections -fdata-sections" \
+            -DCMAKE_SHARED_LINKER_FLAGS_RELEASE=-Wl,--gc-sections \
+            -DCMAKE_EXE_LINKER_FLAGS_RELEASE=-Wl,--gc-sections \
+            -DTK4CPP_BUILD_SHARED=ON \
+            -DTK4CPP_BUILD_STATIC=ON \
+            -DTK4CPP_BUILD_TESTS=ON \
+            -DTK4CPP_WARNINGS_AS_ERRORS=ON
 
       - name: Build
         run: cmake --build build --parallel
