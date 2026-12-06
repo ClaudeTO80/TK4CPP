@@ -60,6 +60,7 @@ set(TK4CPP_THIRD_PARTY_FOLDER "${CMAKE_CURRENT_SOURCE_DIR}/3rdParty" CACHE PATH
 # Add a new module: create modules/<Name>/ (see modules/Utility) and append its name here.
 set(TK4CPP_KNOWN_MODULES
     Logging
+    Thread
     Utility
     JWT
     XML
@@ -70,15 +71,17 @@ set(TK4CPP_KNOWN_MODULES
     ArgsParse
     Lua
     Process
-    Thread
     Zip
+    Scheduler
     Crypto
 )
 set(TK4CPP_MODULES_DEFAULT_OFF Lua)
 
 # Hard dependencies between modules: TK4CPP_MODULE_DEPENDS_<Name> lists the modules <Name> needs.
 # They must be enabled too (and come earlier in TK4CPP_KNOWN_MODULES).
-set(TK4CPP_MODULE_DEPENDS_XML Utility)
+set(TK4CPP_MODULE_DEPENDS_UTILITY   Thread)
+set(TK4CPP_MODULE_DEPENDS_XML       Utility)
+set(TK4CPP_MODULE_DEPENDS_SCHEDULER Thread)
 
 foreach(_m IN LISTS TK4CPP_KNOWN_MODULES)
     string(TOUPPER "${_m}" _M)

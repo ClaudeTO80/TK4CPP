@@ -86,10 +86,8 @@ The root documentation is built with `cmake -S . -B build -DTK4CPP_BUILD_DOCS=ON
   list (`Lua`), per-module `TK4CPP_BUILD_<MODULE>` options (created only if `modules/<Name>/` exists),
   GoogleTest discovery (system package first, otherwise FetchContent v1.15.2), `add_subdirectory` of
   each enabled module in list order, and the install of `TK4CPPConfig.cmake`.
-- Inter-module dependencies are declared as `TK4CPP_MODULE_DEPENDS_<NAME>`; today only
-  `TK4CPP_MODULE_DEPENDS_XML = Utility` is declared. **`Utility` also depends on `Thread`** (via
-  `MODULE_DEPENDS` in its own `CMakeLists.txt`) but that is not recorded in the root list, so
-  disabling `Thread` while `Utility` is on fails later with an obscure link-target error.
+- Inter-module dependencies are declared as `TK4CPP_MODULE_DEPENDS_<NAME>`: `XML → Utility`,
+  `UTILITY → Thread` and `SCHEDULER → Thread` (2026-12-06). Disabling `Thread` while `Utility` is on now fails at configure time with a clear message.
 - Module order matters: it is the dependency order, and `TK4CPP_BUILT_MODULES` (a global property)
   is filled in that order for the installed `TK4CPPConfig.cmake`.
 
@@ -120,7 +118,7 @@ The root documentation is built with `cmake -S . -B build -DTK4CPP_BUILD_DOCS=ON
 
 Standalone-style modules emit `TK4CPP_<Name>Deps.cmake` inside the framework (Process since 2026-11-24, Logging on
 branch `chore/module-status-logging-packaging`), so the aggregate `find_package(TK4CPP COMPONENTS Logging)` works.
-Zip does not yet emit it, so `find_package(TK4CPP COMPONENTS Zip)` still fails (problem 5). When touching these modules keep them
+Zip emits it too (2026-12-06, branch `chore/open-points-zip-scheduler-deps`), so `find_package(TK4CPP COMPONENTS Zip)` works (problem 5, closed). When touching these modules keep them
 buildable standalone as well as through the root, or convert them to `tk4cpp_add_module` deliberately
 and say so.
 
@@ -135,7 +133,9 @@ and say so.
 | Logging | `TK4CPP::Logging` | `TK4CPP/Logging/*.h` | spdlog, Threads | `src/NotificationSink.{h,cpp}` is private; `LogLayer.h` is the umbrella header |
 | Process | `TK4CPP::Process` | `TK4CPP/Process.hpp` | Threads | `ProcessPosix.cpp` / `ProcessWin32.cpp`; `TK4CPP_PROCESS_FORCE_FORK` selects the fork path in tests |
 | Thread | `TK4CPP::TP` | `TK4CPP/ThreadPool/*.h` | Threads | CMake target is `TK4CPP::Thread`; macro is `TK4CPP_TP_API` |
-| Zip | `Zip` | `ZipWrapper/{Zip,HighLevel,Export}.h` | libzip ≥ 1.11 | Core RAII layer plus high-level API; `docs/snippets` are built as tests |
+| Zip | `Zip` | `ZipWrapper/{Zip,HighLevel,Export}.h` | libzip ≥ 1.11 |
+| JSON | `TK4CPP::JSON` | `TK4CPP/JSON/{Json,Value,Error}.h` | none (jsoncpp, picojson or nlohmann/json, chosen by `TK4CPP_JSON_BACKEND`, private) | framework-native |
+| Scheduler | `TK4CPP::Scheduler` | `TK4CPP/Scheduler/*.h` | Thread; SQLite3 (system package) | framework-native; in the root build since 2026-12-06 | Core RAII layer plus high-level API; `docs/snippets` are built as tests |
 
 Naming is not uniform. Watch for these: module `Thread` ↔ namespace `TK4CPP::TP` ↔ directory
 `include/TK4CPP/ThreadPool/` ↔ README title "ThreadPool"; module `Zip` ↔ namespace `Zip` ↔ directory
@@ -181,7 +181,7 @@ by building and running as described under *Working rules*.
    88 of 88 (Encode and Thread included). The earlier missing `TK4CPP_ENCODE_EXPORT` and `TK4CPP_TP_API`
    link failures do not reproduce on this tree. The export macros should still be reviewed on Windows,
    where they matter, since this has not been verified there.
-5. **Aggregate package misses Zip (Process fixed 2026-11-24; Logging fixed on branch `chore/module-status-logging-packaging`).** Process now installs `TK4CPP_ProcessDeps.cmake` when it is built inside the framework; verified with a consumer project doing `find_package(TK4CPP REQUIRED COMPONENTS Process Encode)` on a static-only install, and with `process_tests`, `process_tests_forkpath` and `TK4CPP_Encode_tests` (3 of 3 pass, GCC 13.3). The text below still describes Logging and Zip. `TK4CPPConfig.cmake`
+5. **Fixed 2026-12-06 (Zip on branch `chore/open-points-zip-scheduler-deps`, Logging on `chore/module-status-logging-packaging`, Process 2026-11-24): aggregate package.** The text below is the original description, kept for history. Process now installs `TK4CPP_ProcessDeps.cmake` when it is built inside the framework; verified with a consumer project doing `find_package(TK4CPP REQUIRED COMPONENTS Process Encode)` on a static-only install, and with `process_tests`, `process_tests_forkpath` and `TK4CPP_Encode_tests` (3 of 3 pass, GCC 13.3). The text below still describes Logging and Zip. `TK4CPPConfig.cmake`
    includes `TK4CPP_<Module>Deps.cmake` and `TK4CPP_<Module>Targets.cmake`; these three modules install
    `TK4CPP_<Module>Config.cmake` instead, so `find_package(TK4CPP REQUIRED COMPONENTS Logging)`
    errors with "include could not find requested file TK4CPP_LoggingDeps.cmake". The per-module
@@ -193,7 +193,7 @@ by building and running as described under *Working rules*.
 6. **JWT signing key is hardcoded (still open, re-verified 2026-11-19).** `modules/JWT/src/JWTHandler.cpp`
    signs and verifies with the literal `"HiAll"` (lines 35 and 66). `JWTHandler` is fully static and has
    no key setter. Treat the module as a demonstration until the key is injectable; never put a real secret in source.
-7. **Dependency declaration gap (still open, re-verified 2026-11-19).** `Utility → Thread` is missing from
+7. **Fixed 2026-12-06 (`chore/open-points-zip-scheduler-deps`):** `TK4CPP_MODULE_DEPENDS_UTILITY Thread` and `TK4CPP_MODULE_DEPENDS_SCHEDULER Thread` are declared, and Thread precedes Utility in `TK4CPP_KNOWN_MODULES`. Original description: `Utility → Thread` is missing from
    `TK4CPP_MODULE_DEPENDS_*` in the root `CMakeLists.txt`, which only declares `TK4CPP_MODULE_DEPENDS_XML`.
 8. **Metadata placeholders (still open, re-verified 2026-11-19).** The root `project()` has
    `HOMEPAGE_URL "https://github.com/OWNER/TK4CPP"`; `THIRD_PARTY_NOTICES.md` lacks entries for spdlog and
@@ -203,7 +203,7 @@ by building and running as described under *Working rules*.
    (`TK4CPP_PROCESS_SANITIZE`), the Doxygen builds, the `msvc` and `debug-clang` presets, the `Logging` and `Process`
    standalone builds. Zip is verified on Linux only, with libzip 1.12.1 built from `3rdParty/libzip` (see the table below);
    other libzip versions are not verified.
-10. **Scheduler is not part of the root build (found 2026-11-24).** `modules/Scheduler` exists with its own CMake, but
+10. **Fixed 2026-12-06 (`chore/open-points-zip-scheduler-deps`): Scheduler is in the root build** and passes its 47 GoogleTest cases with SQLite3 and Thread. Original description (found 2026-11-24): `modules/Scheduler` exists with its own CMake, but
     `Scheduler` is not in `TK4CPP_KNOWN_MODULES`, so `add_subdirectory` never reaches it and the installed
     `TK4CPPConfig.cmake` does not list it. Its README describes a Quartz-style scheduler with SQLite persistence
     (`SqliteJobStore`) and a ThreadPool executor; none of that was built or tested in this session.
