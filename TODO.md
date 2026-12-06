@@ -20,13 +20,17 @@ before working on it: some entries were verified on earlier commits.
 
 4. **Metadata placeholders.** Replace `OWNER` in `HOMEPAGE_URL` (root `CMakeLists.txt`) with the
    real owner, and add spdlog and libzip to `THIRD_PARTY_NOTICES.md`.
-5. **Aggregate package for Logging, Process and Zip.** `find_package(TK4CPP REQUIRED COMPONENTS
-   Logging)` fails because these modules install `TK4CPP_<Module>Config.cmake` instead of the
-   `Deps`/`Targets` pair. *Closing criterion:* the aggregate lookup works without setting `*_DIR`.
+5. **Aggregate package for Zip.** `find_package(TK4CPP REQUIRED COMPONENTS Zip)` fails because Zip
+   installs `TK4CPP_ZipConfig.cmake` but no `TK4CPP_ZipDeps.cmake`. Logging (fixed on branch
+   `chore/module-status-logging-packaging`, verified with a static install and a consumer project)
+   and Process (`TK4CPP_ProcessDeps.cmake`) already load through the aggregate. *Closing criterion:*
+   the aggregate lookup works for Zip without setting `TK4CPP_Zip_DIR`, verified against an installed
+   libzip.
 6. **Verify Zip with the documented libzip version.** Install libzip 1.11 or newer and run
    `zip_tests` and `zip_highlevel_tests`.
-7. **FolderHandler integration.** `FolderHandler` in Utility was excluded for its Poco dependency
-   and must be integrated (`modules/Utility/include/TK4CPP/Utility/FolderHandler.hpp`).
+7. ~~**FolderHandler integration.**~~ Closed: `FolderHandler` is compiled into Utility
+   (`modules/Utility/CMakeLists.txt`) and covered by `FileHandlerTest.cpp` and `SearchSupportTest.cpp`;
+   it has no Poco dependency. The Poco-based `modules/Utility/wip/` drafts were removed.
 8. **Thread examples.** `modules/Thread/examples/CMakeLists.txt` references `TK4CPP::ThreadPool`
    but the directory is never added to the build.
 9. **Leftover standalone CMake files.** Remove or unify the duplicate `*Config.cmake.in`
