@@ -1,3 +1,10 @@
+/**
+ * @file SizeFormat.cpp
+ * @brief Implementation of formatSize() and parseSize().
+ * @details The algorithms are documented with the declarations in SizeFormat.hpp. This file holds the
+ *          label tables (static constexpr, so no run-time initialisation and no locking) and the code.
+ */
+
 #include <TK4CPP/Utility/SizeFormat.hpp>
 
 #include <algorithm>
@@ -7,6 +14,13 @@
 
 namespace TK4CPP::Utility {
 
+/**
+ * @brief Format a byte count into text; see the declaration in SizeFormat.hpp for the algorithm.
+ * @param bytes     Value to format.
+ * @param units     Unit system.
+ * @param precision Digits after the decimal point for values of one kilo-unit or more.
+ * @return The formatted text.
+ */
 std::string formatSize(std::uintmax_t bytes, SizeUnits units, int precision)
 {
     static constexpr char const* binary[]  = {"B", "KB",  "MB",  "GB",  "TB",  "PB"};
@@ -30,6 +44,11 @@ std::string formatSize(std::uintmax_t bytes, SizeUnits units, int precision)
     return buffer;
 }
 
+/**
+ * @brief Parse a size string into a byte count; see the declaration in SizeFormat.hpp for the syntax.
+ * @param text Text to parse.
+ * @return The byte count, or std::nullopt if @p text is not understood.
+ */
 std::optional<std::uintmax_t> parseSize(std::string_view text)
 {
     std::size_t split = 0;

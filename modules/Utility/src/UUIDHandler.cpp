@@ -1,3 +1,10 @@
+/**
+ * @file UUIDHandler.cpp
+ * @brief Implementation of the RFC 9562 UUID generators.
+ * @details Byte-level helpers are in an anonymous namespace. Versions 6 and 7 keep their ordering state in file-scope
+ *          variables guarded by g_stateMutex. The layouts and the algorithms are described in UUIDHandler.h.
+ */
+
 #include "TK4CPP/Utility/UUIDHandler.h"
 
 #include <array>
@@ -11,9 +18,17 @@ using namespace TK4CPP::Utility;
 
 namespace
 {
+	/// Sixteen octets of a UUID in network (big-endian) order.
 	using Bytes = std::array<std::uint8_t, 16>;
 
-	/// Fills @p out[from, to) with random bytes.
+	/**
+	 * @brief Fills out[from, to) with random octets.
+	 * @details Draws 32-bit words from a thread-local std::random_device and writes four octets per word,
+	 *          least significant octet first.
+	 * @param out  Octet array to fill.
+	 * @param from First index to write (inclusive).
+	 * @param to   One past the last index to write.
+	 */
 	void fillRandom(Bytes& out, std::size_t from, std::size_t to)
 	{
 		static thread_local std::random_device rd;
@@ -25,13 +40,25 @@ namespace
 		}
 	}
 
-	/// Sets the 4-bit version in byte 6 and the RFC variant (10xx) in byte 8.
+	/**
+	 * @brief Sets the 4-bit version in octet 6 and the RFC variant (10xx) in octet 8.
+	 * @details Octet 6 keeps its low nibble, which holds timestamp or random bits, and receives the version in
+	 *          its high nibble. Octet 8 keeps its low six bits and receives the variant 10 in its two high bits.
+	 * @param b       Octet array to modify.
+	 * @param version Version number 0..15.
+	 */
 	void setVersionAndVariant(Bytes& b, std::uint8_t version)
 	{
 		b[6] = static_cast<std::uint8_t>((b[6] & 0x0Fu) | (version << 4));
 		b[8] = static_cast<std::uint8_t>((b[8] & 0x3Fu) | 0x80u);
 	}
 
+	/**
+	 * @brief Formats the octets as the canonical 36-character lower-case UUID string.
+	 * @details Two hex digits per octet, with a dash inserted before octets 4, 6, 8 and 10.
+	 * @param b Octets to format.
+	 * @return The UUID text.
+	 */
 	std::string toString(const Bytes& b)
 	{
 		static constexpr char hex[] = "0123456789abcdef";
@@ -46,12 +73,20 @@ namespace
 		return s;
 	}
 
+	/// Guards the three state variables below; taken by Generate_V6() and Generate_V7() only.
 	std::mutex g_stateMutex;
+	/// Last 100 ns tick value issued by Generate_V6(), counted from the Gregorian epoch.
 	std::uint64_t g_lastV6Ticks = 0;   // 100 ns ticks since 1582-10-15
+	/// Millisecond value of the last version 7 UUID, Unix epoch.
 	std::uint64_t g_lastV7Millis = 0;  // ms since the Unix epoch
+	/// Per-millisecond counter of version 7, 12 bits used.
 	std::uint16_t g_v7Counter = 0;     // 12-bit counter used within the same millisecond
 }
 
+/**
+ * @brief Generate a version 4 UUID; see UUIDHandler.h for the algorithm.
+ * @return 36-character lower-case UUID text.
+ */
 std::string UUIDHandler::Generate_V4()
 {
 	Bytes b{};
@@ -60,6 +95,12 @@ std::string UUIDHandler::Generate_V4()
 	return toString(b);
 }
 
+/**
+ * @brief Generate a version 6 UUID; see UUIDHandler.h for the layout and the monotonicity rule.
+ * @details The clock is read before the mutex is taken. Inside the mutex the value is raised to at least one tick
+ *          above the last value issued, so the sequence is strictly increasing in this process.
+ * @return 36-character lower-case UUID text.
+ */
 std::string UUIDHandler::Generate_V6()
 {
 	using namespace std::chrono;
@@ -94,6 +135,12 @@ std::string UUIDHandler::Generate_V6()
 	return toString(b);
 }
 
+/**
+ * @brief Generate a version 7 UUID; see UUIDHandler.h for the layout and the counter rule.
+ * @details The counter and the millisecond value are updated under the mutex. A repeated millisecond increments
+ *          the counter. When the counter overflows 4095, the generator borrows the next millisecond.
+ * @return 36-character lower-case UUID text.
+ */
 std::string UUIDHandler::Generate_V7()
 {
 	using namespace std::chrono;

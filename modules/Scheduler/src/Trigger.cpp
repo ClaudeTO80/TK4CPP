@@ -1,3 +1,8 @@
+/**
+ * @file Trigger.cpp
+ * @brief Trigger factories, schedule arithmetic (firstFire, nextFireAfter) and spec persistence (encodeSpec, decodeSpec).
+ * @details The public contract is documented in Types.h.
+ */
 #include <TK4CPP/Scheduler/CronExpression.h>
 #include <TK4CPP/Scheduler/Types.h>
 
@@ -7,16 +12,29 @@ namespace TK4CPP::Scheduler {
 namespace {
 
 template <class... Ts>
+/// Visitor helper: inherits the call operators of every lambda so that std::visit accepts a set of lambdas.
 struct Overloaded : Ts... {
     using Ts::operator()...;
 };
 template <class... Ts>
+/// Deduction guide for Overloaded.
 Overloaded(Ts...) -> Overloaded<Ts...>;
 
+/**
+ * @brief Truncates an instant to whole milliseconds, rounding toward negative infinity.
+ * @param tp Instant to truncate.
+ * @return The largest millisecond-aligned instant not after tp.
+ * @note Differs from toEpochMillis for negative instants with a sub-millisecond part (toEpochMillis truncates toward zero).
+ */
 TimePoint truncMs(TimePoint tp) {
     return std::chrono::floor<Millis>(tp);
 }
 
+/**
+ * @brief Parses a whole string as a signed 64-bit decimal integer.
+ * @param text Text to parse.
+ * @return The value, or empty for empty text, a leading '+', spaces, trailing characters or overflow.
+ */
 std::optional<std::int64_t> parseInt(std::string_view text) {
     std::int64_t value = 0;
     const char* end = text.data() + text.size();

@@ -1,3 +1,9 @@
+/**
+ * @file RamJobStore.cpp
+ * @brief Implementation of RamJobStore: three ordered maps guarded by one mutex.
+ * @details Each method holds the mutex for its whole body, so each call is atomic. The public contract is
+ * documented in JobStore.h.
+ */
 #include <TK4CPP/Scheduler/JobStore.h>
 
 namespace TK4CPP::Scheduler {

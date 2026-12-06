@@ -1,3 +1,9 @@
+/**
+ * @file CronExpression.cpp
+ * @brief Implementation of the cron parser and of the next-occurrence search.
+ * @details Field parsing (parseField, parseValue, parseNumber), the day rule (dayMatches), the second-by-second
+ * matcher (matches) and the calendar-skipping search (next). The public contract is documented in CronExpression.h.
+ */
 #include <TK4CPP/Scheduler/CronExpression.h>
 
 #include <array>
@@ -9,12 +15,22 @@
 namespace TK4CPP::Scheduler {
 namespace {
 
+/// Result of parsing one field: the bit mask of the selected values, or an error text that names the offending part.
 using FieldResult = std::expected<std::uint64_t, std::string>;
 
+/// Upper-case month names. Index i maps to month i + 1.
 constexpr std::array<std::string_view, 12> kMonthNames{"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
                                                        "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+/// Upper-case weekday names. Index i maps to weekday i (0 = Sunday).
 constexpr std::array<std::string_view, 7> kWeekdayNames{"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
 
+/**
+ * @brief Parses a decimal unsigned number that must consume the whole token.
+ * @param token Text to parse.
+ * @return The value, or empty for an empty token, a non-digit character (including a sign), or overflow.
+ * @par Complexity
+ * O(length of token).
+ */
 std::optional<unsigned> parseNumber(std::string_view token) {
     if (token.empty()) {
         return std::nullopt;
@@ -28,6 +44,15 @@ std::optional<unsigned> parseNumber(std::string_view token) {
     return value;
 }
 
+/**
+ * @brief Parses one value: a decimal number, or a name from a table.
+ * @param token    Text of the value. A token that starts with a letter is looked up, case-insensitively, in names.
+ * @param names    Name table; the index of a match plus nameBase is the value. Empty for numeric fields.
+ * @param nameBase Value of names[0]: 1 for months, 0 for weekdays.
+ * @return The value, or empty if the token is empty, unknown or not a number.
+ * @par Complexity
+ * O(length of token + names.size()).
+ */
 std::optional<unsigned> parseValue(std::string_view token, std::span<const std::string_view> names,
                                    unsigned nameBase) {
     if (token.empty()) {
@@ -48,6 +73,29 @@ std::optional<unsigned> parseValue(std::string_view token, std::span<const std::
     return parseNumber(token);
 }
 
+/**
+ * @brief Parses one cron field into a bit mask of the values it selects.
+ * @param field    Field text without whitespace, for example "1-5/2,10".
+ * @param lo       Smallest value allowed in the field.
+ * @param hi       Largest value allowed in the field.
+ * @param names    Optional name table (months or weekdays); empty for numeric fields.
+ * @param nameBase Value of names[0].
+ * @return The mask (bit v set for each selected value v), or an error text naming the failing part.
+ * @par Algorithm
+ * -# Let pos := 0. Repeat until the field is consumed:
+ *    1. Take the part up to the next comma. An empty part is invalid.
+ *    2. If the part contains a slash, split off the step. The step must be a positive integer.
+ *    3. Range: "*" gives [lo, hi]; "a-b" gives [a, b]; a single value a gives [a, a], or [a, hi] when a step is present.
+ *    4. Reject unless lo <= first <= last <= hi.
+ *    5. Set bit v for v = first, first + step, ... up to last. The loop stops before an addition would pass last,
+ *       so the unsigned counter cannot overflow.
+ *    6. Continue after the comma.
+ * -# Return the mask.
+ * @par Formulas
+ * The selected values of a step over a range are \f$ \{\, first + j\,step \;:\; j \ge 0,\ first + j\,step \le last \,\} \f$.
+ * @par Complexity
+ * O(v + L) for v selected values in the field and a field text of length L.
+ */
 FieldResult parseField(std::string_view field, unsigned lo, unsigned hi,
                        std::span<const std::string_view> names, unsigned nameBase) {
     std::uint64_t mask = 0;
@@ -114,6 +162,12 @@ FieldResult parseField(std::string_view field, unsigned lo, unsigned hi,
     return mask;
 }
 
+/**
+ * @brief Tests one bit of a mask.
+ * @param mask     Bit mask to test.
+ * @param position Bit index. The masks used here have at most 64 bits.
+ * @return true if the bit is set.
+ */
 [[nodiscard]] bool bit(std::uint64_t mask, long position) noexcept {
     return ((mask >> static_cast<unsigned>(position)) & 1U) != 0U;
 }

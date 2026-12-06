@@ -1,3 +1,9 @@
+/**
+ * @file JobScheduler.cpp
+ * @brief Implementation of JobScheduler: lifecycle, dispatch loop, misfire handling, execution and recovery.
+ * @details The public contract and the algorithms (start, dispatchLoop, processDue, submit, runFire, shutdown) are
+ * documented in JobScheduler.h. Store calls made here run under the scheduler mutex unless stated otherwise.
+ */
 #include <TK4CPP/Scheduler/JobScheduler.h>
 
 #include <TK4CPP/Scheduler/CronExpression.h>
@@ -9,16 +15,31 @@
 namespace TK4CPP::Scheduler {
 namespace {
 
+/// Enables the duration suffixes used here (30s, the dispatcher's maximum sleep).
 using namespace std::chrono_literals;
 
+/**
+ * @brief Current UTC instant truncated to whole milliseconds (floor).
+ * @return The instant, with the sub-millisecond part removed.
+ */
 TimePoint nowMs() {
     return std::chrono::floor<Millis>(Clock::now());
 }
 
+/**
+ * @brief Truncates an instant to whole milliseconds (floor), as used for stored instants.
+ * @param tp Instant to truncate.
+ * @return The millisecond-aligned instant not after tp.
+ */
 TimePoint truncMs(TimePoint tp) {
     return std::chrono::floor<Millis>(tp);
 }
 
+/**
+ * @brief Random 16-digit hexadecimal string, one per scheduler instance.
+ * @return The text of a 64-bit value taken from std::random_device.
+ * @note Makes execution ids distinct across restarts of the same database.
+ */
 std::string randomNonce() {
     std::random_device rd;
     const std::uint64_t value = (static_cast<std::uint64_t>(rd()) << 32) ^ rd();

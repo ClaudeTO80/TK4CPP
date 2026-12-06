@@ -1,6 +1,16 @@
 /**
  * @file JWTHandler.h
  * @brief Creation and validation of JSON Web Tokens (HS256).
+ * @details
+ * This header declares `TK4CPP::JWT::JWTHandler`, a static-only facade that creates and validates
+ * compact JSON Web Tokens (JWT, RFC 7519) in the JWS compact serialization (RFC 7515) signed with the
+ * `HS256` algorithm (HMAC with SHA-256, RFC 2104). The implementation is in `src/JWTHandler.cpp`. It
+ * delegates encoding, signing and claim checks to the vendored, header-only jwt-cpp library, which is
+ * not part of the public interface of this module.
+ *
+ * The class has no constructors and no way to set the signing key or the issuer: the key is a literal
+ * in the implementation and the issuer is fixed.
+ * Read the class documentation before using the module.
  * @since 0.1.0
  */
 
@@ -13,59 +23,293 @@
 
 #include "TK4CPP/JWT/Export.h"
 
+/**
+ * @namespace TK4CPP
+ * @brief Root namespace of the TK4CPP framework.
+ */
 namespace TK4CPP
 {
+	/**
+	 * @namespace TK4CPP::JWT
+	 * @brief JSON Web Token creation and validation (HS256).
+	 */
 	namespace JWT
 	{
 		/**
 		 * @class JWTHandler
 		 * @brief A utility class for handling JSON Web Tokens (JWT).
+		 * @details
+		 * `JWTHandler` is a `final` facade with only static members. It has no constructors and no
+		 * per-object state. It issues tokens with `create()` and checks them with `validate()` and
+		 * `getUser()`. The process-wide default lifetime is the only mutable state, and it is set with
+		 * `setTokenDuration()`.
+		 *
+		 * @par Token structure
+		 * A token is three base64url strings joined by dots: `header.payload.signature`. The header is
+		 * the JOSE header and the payload is the claim set. The signature is the HMAC of the first two
+		 * parts. The next diagram shows the three parts and what `create()` writes into them.
+		 * @dot
+		 * digraph token_structure {
+		 *   rankdir=LR;
+		 *   node [shape=box, fontname="Helvetica", fontsize=10];
+		 *   edge [fontname="Helvetica", fontsize=9];
+		 *   token [label="token = part1 . part2 . part3", shape=ellipse];
+		 *   h [label="part 1: header\nbase64url(JSON)"];
+		 *   p [label="part 2: payload\nbase64url(JSON)"];
+		 *   s [label="part 3: signature\nbase64url(32 bytes)"];
+		 *   hc [label="alg = HS256\ntyp = JWS"];
+		 *   pc [label="exp, nbf, iss, user, roles"];
+		 *   sc [label="HMAC-SHA256(key, part1 . part2)"];
+		 *   token -> h [label="1st segment"];
+		 *   token -> p [label="2nd segment"];
+		 *   token -> s [label="3rd segment"];
+		 *   h -> hc [label="holds"];
+		 *   p -> pc [label="holds"];
+		 *   s -> sc [label="computed over parts 1 and 2"];
+		 * }
+		 * @enddot
+		 *
+		 * @par Encoding and signing
+		 * The encoding is base64url without padding (RFC 7515, section 2). The formulas below describe
+		 * the bytes produced by `create()`. Let `H` be the header JSON, `P` the payload JSON,
+		 * `K` the key bytes of the string `"HiAll"`, and `||` the concatenation of bytes.
+		 * \f[ \mathrm{b64u}(x) = \mathrm{base64}(x)\ \text{with}\ \texttt{+}\to\texttt{-},\quad \texttt{/}\to\texttt{\_},\quad \text{trailing}\ \texttt{=}\ \text{removed} \f]
+		 * \f[ S = \mathrm{b64u}(H)\ \Vert\ \texttt{.}\ \Vert\ \mathrm{b64u}(P) \f]
+		 * \f[ \sigma = \mathrm{HMAC\text{-}SHA256}_{K}(S) \f]
+		 * \f[ T = S\ \Vert\ \texttt{.}\ \Vert\ \mathrm{b64u}(\sigma) \f]
+		 *
+		 * The signing input `S` is the ASCII text of the first two segments, so the MAC covers the
+		 * base64url text and not the decoded JSON. This is what RFC 7515 requires for JWS.
+		 *
+		 * @par Claims written by create()
+		 * - `exp`: the issue time plus the lifetime, in whole seconds since the Unix epoch.
+		 * - `nbf`: the issue time, in whole seconds since the Unix epoch.
+		 * - `iss`: the fixed string `auth0`.
+		 * - `user`: the username passed to `create()`.
+		 * - `roles`: a JSON array of strings, in the order given to `create()`.
+		 *
+		 * The header is `{"alg":"HS256","typ":"JWS"}`. No `iat`, `sub`, `aud` or `jti` claim is written.
+		 *
+		 * @par Verification
+		 * A token is accepted only if all of the following hold. The sequence is detailed in
+		 * `validate(const std::string&, const std::string&, const std::map<std::string, std::string>&)`.
+		 * \f[ \mathrm{valid}(T) \iff \mathrm{alg}(H) = \texttt{HS256} \wedge \mathrm{HMAC}_{K}(S) = \sigma \wedge \mathrm{time}(P, t_{now}) \wedge \mathrm{match}(P, \mathit{issuer}, C) \f]
+		 * Here `t_now` is the current system time, `time(P, t_now)` holds when the
+		 * time claims present in `P` pass, and `match(P, issuer, C)` holds when
+		 * the issuer and the required claims `C` match. The time checks are:
+		 * \f$ t_{now} \le \mathit{exp} \f$ (token not expired, leeway 0), and
+		 * \f[ t_{now} \ge \mathit{nbf} \f]
+		 * The leeway is 0 in the module, so the comparisons are exact.
+		 *
+		 * @par Lifetime
+		 * When `create()` is given a lifetime `D` in whole seconds, the two time claims satisfy
+		 * \f[ \mathit{exp} - \mathit{nbf} = D \f]
+		 * Both values are truncated to whole seconds when they are stored, so the relation holds exactly.
+		 *
+		 * @warning The signing key is a hardcoded literal, `"HiAll"`, in `src/JWTHandler.cpp`. Anyone who
+		 * can read the source or the binary can sign tokens that this module accepts. The key cannot be
+		 * changed at run time. The module is a demonstration until the key is injectable. Never put a
+		 * production secret in source code. See CLAUDE.md, "Known problems", item 6.
+		 *
+		 * @warning The issuer written by `create()` is the fixed string `auth0`. `validate()` checks the
+		 * issuer only when the caller passes a non-empty issuer, and `validate(token)` and `getUser()`
+		 * do not check it at all.
+		 *
+		 * @todo Make the signing key injectable, for example through a key setter or a configuration
+		 * object, so that the key is not a literal in the source.
+		 * @todo Decide whether tokens should carry an `iat` claim (issue time) and a `jti` claim
+		 * (identifier). Neither is written today, so there is no replay protection.
+		 * @todo Decide whether the issuer should be configurable instead of the fixed `auth0`.
+		 *
+		 * @par References
+		 * - RFC 7519, [JSON Web Token (JWT)](https://www.rfc-editor.org/rfc/rfc7519)
+		 * - RFC 7515, [JSON Web Signature (JWS)](https://www.rfc-editor.org/rfc/rfc7515)
+		 * - RFC 2104, [HMAC: Keyed-Hashing for Message Authentication](https://www.rfc-editor.org/rfc/rfc2104)
+		 *
+		 * @sa create(), validate(), getUser(), setTokenDuration()
 		 */
 		class TK4CPP_JWT_EXPORT JWTHandler final
 		{
 		public:
 			/**
 			 * @brief Sets the token duration.
+			 * @details
+			 * Sets the process-wide default lifetime that the two-argument overload of `create()` uses. The
+			 * new value affects only tokens issued after the call. Tokens already issued keep the `exp`
+			 * claim they were created with.
+			 *
+			 * The value is stored as whole seconds (`std::chrono::duration<int>`). It is not validated, so a
+			 * zero or negative value is accepted. A zero value gives a token whose `exp` equals its `nbf`,
+			 * which is already in the past when the token is validated. A negative value gives a token whose
+			 * `exp` is before its `nbf` and which is never valid. The default lifetime is 24 hours.
+			 *
 			 * @param tokenDuration The duration for which the token is valid.
+			 * @pre None. The function has no precondition in the code.
+			 * @post Each later call to `create(const std::string&, const std::vector<std::string>&)` uses
+			 * `tokenDuration` as its lifetime until this function is called again.
+			 * @warning The write to the static member is not synchronised. Calling this function while
+			 * another thread calls `create()` is a data race, which is undefined behaviour. Call it once at
+			 * start-up, before other threads use the class.
+			 * @sa create(), `TK4CPP::JWT::JWTHandler::m_tokenDuration`
 			 */
 			static void setTokenDuration(std::chrono::duration<int> tokenDuration);
 
 			/**
 			 * @brief Validates a JWT token.
+			 * @details
+			 * Equivalent to `validate(token, "", {})`. The signature, the `exp`, `nbf` and `iat` time
+			 * claims when present, and the `HS256` algorithm are checked. The issuer and custom claims are not
+			 * checked. See `validate(const std::string&, const std::string&, const std::map<std::string, std::string>&)`
+			 * for the full sequence.
 			 * @param token The JWT token to validate.
 			 * @return True if the token is valid, false otherwise.
+			 * @note Any error, including an empty string or a malformed token, results in `false`. The function
+			 * does not throw for an invalid token. It can throw `std::bad_alloc`, because the verifier is built
+			 * outside the `try` block.
+			 * @sa validate(const std::string&, const std::string&, const std::map<std::string, std::string>&)
 			 */
 			static bool validate(const std::string& token);
 
 			/**
 			 * @brief Validates a JWT token with a specific issuer.
+			 * @details
+			 * Equivalent to `validate(token, issuer, {})`. In addition to the checks of the one-argument
+			 * overload, the `iss` claim must be present and equal to `issuer`. An empty `issuer` disables the
+			 * issuer check, so this overload then behaves like `validate(const std::string&)`.
 			 * @param token The JWT token to validate.
 			 * @param issuer The expected issuer of the token.
 			 * @return True if the token is valid and the issuer matches, false otherwise.
+			 * @note The issuer of a token created by `create()` is `auth0`.
+			 * @sa validate(const std::string&, const std::string&, const std::map<std::string, std::string>&)
 			 */
 			static bool validate(const std::string& token, const std::string& issuer);
 
 			/**
 			 * @brief Validates a JWT token with specific claims.
+			 * @details
+			 * Equivalent to `validate(token, "", claims)`. Each entry of `claims` must be present in the
+			 * payload as a JSON string equal to the entry value. An empty map adds no requirement. Only
+			 * string-valued claims can match. A claim that is an array, such as `roles`, cannot match an entry
+			 * of this map because the types differ.
 			 * @param token The JWT token to validate.
 			 * @param claims The expected claims in the token.
 			 * @return True if the token is valid and the claims match, false otherwise.
+			 * @note Claim names are case sensitive. The map is not ordered in a meaningful way, and the
+			 * claims are checked in no defined order.
+			 * @sa validate(const std::string&, const std::string&, const std::map<std::string, std::string>&)
 			 */
 			static bool validate(const std::string& token, const std::map<std::string, std::string>& claims);
 
 			/**
 			 * @brief Validates a JWT token with a specific issuer and claims.
+			 * @details
+			 * This is the complete validation entry point. The other overloads forward to it. The
+			 * function checks, in this order of intent:
+			 * 1. The token has three dot-separated base64url parts, and the header and payload are JSON.
+			 * 2. The header `alg` is `HS256`. No other algorithm is accepted, so the `none` algorithm is
+			 *    rejected.
+			 * 3. The signature equals the HMAC-SHA256 of the first two parts, with the key `"HiAll"`.
+			 * 4. The time claims present in the payload pass: `exp`, `iat` and `nbf`, with leeway 0.
+			 * 5. If `issuer` is not empty, the `iss` claim equals `issuer`.
+			 * 6. Each entry of `claims` matches a string claim of the payload.
+			 *
+			 * The checks in steps 4 to 6 are entries of one unordered set in the implementation. Their
+			 * execution order is not defined, but the result is the same, because the function accepts only
+			 * when every check passes.
+			 *
+			 * @par Validation decision tree
+			 * The tree shows the logical conjunction of the checks. In the implementation, steps 4 to 6 are entries of one
+			 * unordered set, so their execution order is not defined. The result is the same in every order.
+			 * @dot
+			 * digraph validate_tree {
+			 *   rankdir=TB;
+			 *   node [shape=box, fontname="Helvetica", fontsize=10];
+			 *   edge [fontname="Helvetica", fontsize=9];
+			 *   start [label="token, issuer, claims"];
+			 *   decode [label="decode parts 1 and 2\n(base64url, JSON)"];
+			 *   alg [label="alg == HS256 ?"];
+			 *   sig [label="HMAC-SHA256(HiAll, parts 1 . 2)\n== signature ?"];
+			 *   time [label="time claims present:\nnow <= exp, iat <= now, nbf <= now ?"];
+			 *   iss [label="issuer empty, or iss == issuer ?"];
+			 *   cl [label="every claim entry matches\na string claim ?"];
+			 *   ok [label="return true", shape=ellipse];
+			 *   ko [label="return false", shape=ellipse];
+			 *   start -> decode [label="inside try block"];
+			 *   decode -> ko [label="exception"];
+			 *   decode -> alg [label="parsed"];
+			 *   alg -> ko [label="no"];
+			 *   alg -> sig [label="yes"];
+			 *   sig -> ko [label="no"];
+			 *   sig -> time [label="yes"];
+			 *   time -> ko [label="a check fails"];
+			 *   time -> iss [label="all pass"];
+			 *   iss -> ko [label="no"];
+			 *   iss -> cl [label="yes"];
+			 *   cl -> ko [label="no"];
+			 *   cl -> ok [label="yes"];
+			 * }
+			 * @enddot
+			 *
+			 * @par Algorithm
+			 * -# Build a verifier with the default leeway of 0 and the default time checks for `exp`, `iat` and `nbf`.
+			 * -# If `issuer` is not empty, add a check that the `iss` claim equals `issuer`.
+			 * -# For each entry of `claims`, add a check that the payload has the claim as a string equal to the value.
+			 * -# Allow only the `HS256` algorithm with the key `"HiAll"`.
+			 * -# Inside a `try` block, decode the token. The decoder splits the token at the dots, decodes both base64url parts and parses the JSON. A malformed token raises an exception.
+			 * -# Verify the decoded token. The verifier first checks that the header algorithm is allowed. It then recomputes the HMAC over the original base64url text of the first two parts and compares it with the decoded signature. Only after the signature passes, it runs the added checks.
+			 * -# The time check of `exp` rejects the token when \f$ t_{now} > \mathit{exp} \f$. The check of `nbf` rejects it when `t_now < nbf`. The check of `iat` rejects it when `t_now < iat`. A check is skipped when its claim is absent.
+			 * -# Return `true` if no exception was raised. Any exception, including a signature or claim failure, gives `false`.
+			 *
+			 * @par Complexity
+			 * Time O(n + k), where `n` is the length of the token and `k` is the number of
+			 * entries in `claims`. The cost is dominated by one HMAC-SHA256 pass over the signing input and one
+			 * JSON parse of the payload. Memory is O(n) for the decoded parts.
+			 *
 			 * @param token The JWT token to validate.
-			 * @param issuer The expected issuer of the token.
-			 * @param claims The expected claims in the token.
+			 * @param issuer The expected issuer of the token. An empty string disables the issuer check.
+			 * @param claims The expected string claims in the token.
 			 * @return True if the token is valid, the issuer matches, and the claims match, false otherwise.
+			 * @pre None. An empty token, an empty issuer or an empty map is accepted and gives `false` or
+			 * skips the check, as described above.
+			 * @note The signature is compared with a loop over the bytes of the two values, without an early
+			 * exit. The comparison is in jwt-cpp and is not a dedicated constant-time primitive, so constant
+			 * time is not guaranteed.
+			 * @note The time checks use the system clock, which is not monotonic. A clock change can make a
+			 * fresh token invalid.
+			 * @warning The key `"HiAll"` in the implementation is the only key accepted. See the class
+			 * documentation.
+			 * @sa create(), getUser(), JWTHandler
 			 */
 			static bool validate(const std::string& token, const std::string& issuer, const std::map<std::string, std::string>& claims);
 
 			/**
 			 * @brief Retrieves the user from a JWT token.
+			 * @details
+			 * Validates the token with `validate(const std::string&)`. If the token is valid, the function
+			 * decodes it a second time and returns the `user` payload claim. The issuer and the custom claims
+			 * are not checked, so a valid token from any issuer that is signed with the same key yields its
+			 * `user` claim.
+			 *
+			 * @par Algorithm
+			 * -# Call `validate(token)`. If it returns `false`, return an empty string.
+			 * -# Decode the token. Read the `user` payload claim and return it as a string.
+			 *
+			 * @par Complexity
+			 * Time O(n), where `n` is the length of the token. The token is decoded twice, but the
+			 * HMAC is computed once, inside `validate()`.
+			 *
 			 * @param token The JWT token.
-			 * @return The username extracted from the token.
+			 * @return The username extracted from the token, or an empty string if the token is not valid.
+			 * @throws std::out_of_range If the token is valid but has no `user` claim. The exception is
+			 * raised by jwt-cpp (`claim not found`).
+			 * @throws std::exception If the `user` claim is not a string. The exact type is raised by jwt-cpp.
+			 * @warning An empty string is returned for an invalid token, and a valid token with an empty
+			 * `user` also returns an empty string. The caller cannot tell these two cases apart from the return
+			 * value, so call `validate(token)` first when that distinction matters.
+			 * @warning The exception behaviour above is not documented by the function. A token that is valid
+			 * for the module can therefore make this function throw, even though its contract is to return a
+			 * string.
+			 * @sa validate(const std::string&)
 			 */
 			static std::string getUser(const std::string& token);
 
@@ -74,24 +318,89 @@ namespace TK4CPP
 		public:
 			/**
 			 * @brief Creates a JWT token for a user with specific roles.
+			 * @details
+			 * Uses the process-wide default lifetime, which is 24 hours until `setTokenDuration()` changes it.
+			 * The function is equivalent to `create(username, roles, m_tokenDuration)`.
 			 * @param username The username for which the token is created.
 			 * @param roles The roles assigned to the user.
 			 * @return The created JWT token.
+			 * @sa create(const std::string&, const std::vector<std::string>&, const std::chrono::duration<int>&), setTokenDuration()
 			 */
 			static std::string create(const std::string& username, const std::vector<std::string>& roles);
 
 			/**
 			 * @brief Creates a JWT token for a user with specific roles and token duration.
-			 * @param username The username for which the token is created.
-			 * @param roles The roles assigned to the user.
-			 * @param tokenDuration The duration for which the token is valid.
+			 * @details
+			 * Issues an `HS256` token whose claims are described in the class documentation. The issue time is
+			 * taken from `std::chrono::system_clock` when the function is called. The token is signed with the
+			 * key `"HiAll"` and carries the fixed issuer `auth0`.
+			 *
+			 * @par Algorithm
+			 * -# Read the current time `t_now` from `std::chrono::system_clock`.
+			 * -# Compute the expiry `exp = t_now + D`, where `D` is `tokenDuration`.
+			 * -# Build the header with `typ` set to `JWS`. jwt-cpp adds `alg` set to `HS256`.
+			 * -# Set the payload claims `nbf` to `t_now`, `exp` to `exp`, `iss` to `auth0`, `user` to `username` and `roles` to a JSON array of `roles`.
+			 * -# Serialize the header and payload to JSON, and base64url-encode each one without padding.
+			 * -# Join the two encoded parts with a dot to form the signing input `S`.
+			 * -# Compute `sigma = HMAC-SHA256_K(S)` with `K` the bytes of `"HiAll"`.
+			 * -# Return `S || . || b64u(sigma)`.
+			 *
+			 * @par Creation pipeline
+			 * @dot
+			 * digraph create_pipeline {
+			 *   rankdir=LR;
+			 *   node [shape=box, fontname="Helvetica", fontsize=10];
+			 *   edge [fontname="Helvetica", fontsize=9];
+			 *   now [label="now = system_clock::now()"];
+			 *   claims [label="payload claims:\nnbf, exp, iss, user, roles"];
+			 *   hdr [label="header:\n{alg: HS256, typ: JWS}"];
+			 *   b64h [label="base64url(header JSON)"];
+			 *   b64p [label="base64url(payload JSON)"];
+			 *   signin [label="S = part1 . part2"];
+			 *   hmac [label="HMAC-SHA256, key HiAll"];
+			 *   b64s [label="base64url(signature)"];
+			 *   tok [label="token = S . signature", shape=ellipse];
+			 *   now -> claims [label="exp = now + D, nbf = now"];
+			 *   claims -> b64p [label="serialise JSON"];
+			 *   hdr -> b64h [label="serialise JSON"];
+			 *   b64h -> signin [label="join with ."];
+			 *   b64p -> signin [label="join with ."];
+			 *   signin -> hmac [label="message"];
+			 *   hmac -> b64s [label="32-byte digest"];
+			 *   signin -> tok [label="prefix"];
+			 *   b64s -> tok [label="append after ."];
+			 * }
+			 * @enddot
+			 *
+			 * @par Complexity
+			 * Time O(n + R), where `n` is the length of the token and `R` is the total length
+			 * of the role strings. Memory is O(n).
+			 *
+			 * @param username The username for which the token is created. It is stored as is, without
+			 * validation, and an empty username is accepted.
+			 * @param roles The roles assigned to the user. They are stored in the given order, and an empty
+			 * list gives an empty `roles` array.
+			 * @param tokenDuration The duration for which the token is valid, in whole seconds. A zero or
+			 * negative duration is accepted and gives a token that is not valid. See `setTokenDuration()`.
 			 * @return The created JWT token.
+			 * @post The returned token is signed with the key `"HiAll"`, with the header `{"alg":"HS256","typ":"JWS"}`,
+			 * and with `exp - nbf = D`.
+			 * @throws std::bad_alloc If memory for the token cannot be allocated. The function does not catch it.
+			 * @warning The issuer `auth0` and the key `"HiAll"` are literals in the implementation. Tokens issued
+			 * here can be forged by anyone who knows the key. See the class documentation.
+			 * @todo Add an `iat` claim, so that the issue time is recorded in the token.
+			 * @sa validate(), setTokenDuration()
 			 */
 			static std::string create(const std::string& username, const std::vector<std::string>& roles, const std::chrono::duration<int>& tokenDuration);
 
 		private:
 			/**
 			 * @brief The duration for which the token is valid.
+			 * @details
+			 * Process-wide default lifetime in whole seconds. It is used by the two-argument overload of
+			 * `create()`. It is initialised to 24 hours in `src/JWTHandler.cpp` and written by
+			 * `setTokenDuration()`. `validate()` does not read it.
+			 * @warning The member is not synchronised. See `setTokenDuration()`.
 			 */
 			static std::chrono::duration<int> m_tokenDuration;
 		};

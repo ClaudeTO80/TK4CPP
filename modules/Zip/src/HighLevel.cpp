@@ -4,6 +4,10 @@
 /**
  * @file HighLevel.cpp
  * @brief Implementation of the high-level layer declared in HighLevel.h.
+ * @details
+ * Most functions here compose the core classes: a walk produces items, the items
+ * are written with one Archive, and reads go through Entry and File. The notes
+ * below name the steps so that the documented behaviour can be traced here.
  */
 
 #include <ZipWrapper/HighLevel.h>
@@ -17,12 +21,16 @@
 
 namespace Zip {
 
+/// @brief Implementation of PathFilter::excludes(): any exclude pattern, via
+/// detail::matchesTree().
 bool PathFilter::excludes(std::string_view relPath) const {
     return std::ranges::any_of(exclude, [&](const std::string& p) {
         return detail::matchesTree(p, relPath);
     });
 }
 
+/// @brief Implementation of PathFilter::includes(): an empty list accepts all;
+/// a directory is rejected by a non-empty list; otherwise detail::matchesName().
 bool PathFilter::includes(std::string_view relPath, bool isDirectory) const {
     if (include.empty()) return true;
     if (isDirectory) return false;
@@ -31,10 +39,12 @@ bool PathFilter::includes(std::string_view relPath, bool isDirectory) const {
     });
 }
 
+/// @brief Implementation of PathFilter::accepts(): `!excludes() && includes()`.
 bool PathFilter::accepts(std::string_view relPath, bool isDirectory) const {
     return !excludes(relPath) && includes(relPath, isDirectory);
 }
 
+/// @brief Implementation of listEntries(archive): one stat() per entry, copied into an EntryInfo.
 std::vector<EntryInfo> listEntries(Archive& archive, const ListOptions& options) {
     std::vector<EntryInfo> out;
     for (const auto& entry : archive) {
@@ -49,11 +59,13 @@ std::vector<EntryInfo> listEntries(Archive& archive, const ListOptions& options)
     return out;
 }
 
+/// @brief Implementation of listEntries(path): opens the archive read-only, then lists it.
 std::vector<EntryInfo> listEntries(const std::filesystem::path& path, const ListOptions& options) {
     auto archive = Archive::open(path, OpenFlag::ReadOnly);
     return listEntries(archive, options);
 }
 
+/// @brief Implementation of listFiles(): sets filesOnly and, if given, one include pattern.
 std::vector<EntryInfo> listFiles(const std::filesystem::path& path, std::string_view includePattern) {
     ListOptions o;
     o.filesOnly = true;
@@ -61,6 +73,7 @@ std::vector<EntryInfo> listFiles(const std::filesystem::path& path, std::string_
     return listEntries(path, o);
 }
 
+/// @brief Implementation of summarize(span): one pass that accumulates the counts and sums.
 ArchiveSummary summarize(std::span<const EntryInfo> entries) {
     ArchiveSummary s;
     for (const auto& e : entries) {
@@ -73,11 +86,16 @@ ArchiveSummary summarize(std::span<const EntryInfo> entries) {
     return s;
 }
 
+/// @brief Implementation of summarize(path): listEntries() then summarize(span).
 ArchiveSummary summarize(const std::filesystem::path& path) {
     const auto entries = listEntries(path);
     return summarize(entries);
 }
 
+/// @brief Implementation of formatListing(), using std::format.
+/// @details The modification time is a `sys_seconds` value, so `%H:%M` prints UTC.
+/// The header row and each entry use the same column widths. The saved percentage
+/// is computed as described in formatListing() in HighLevel.h.
 std::string formatListing(std::span<const EntryInfo> entries) {
     const auto method = [](std::uint16_t m) -> std::string_view {
         switch (m) {
@@ -111,6 +129,9 @@ std::string formatListing(std::span<const EntryInfo> entries) {
     return out;
 }
 
+/// @brief Implementation of readBytes(archive, ...): openTransparent(), readAll(), close().
+/// @details close() is called explicitly so that CRC and authentication errors
+/// are raised here rather than being lost in the destructor.
 std::vector<std::byte> readBytes(Archive& archive, std::string_view name, const std::optional<std::string>& password) {
     File file = detail::openTransparent(archive.entry(name), password);
     auto data = file.readAll();
@@ -118,16 +139,22 @@ std::vector<std::byte> readBytes(Archive& archive, std::string_view name, const 
     return data;
 }
 
+/// @brief Implementation of readBytes(path, ...): opens the archive read-only, then readBytes().
 std::vector<std::byte> readBytes(const std::filesystem::path& path, std::string_view name, const std::optional<std::string>& password) {
     auto archive = Archive::open(path, OpenFlag::ReadOnly);
     return readBytes(archive, name, password);
 }
 
+/// @brief Implementation of readText(): readBytes() copied byte for byte into a std::string.
 std::string readText(const std::filesystem::path& path, std::string_view name, const std::optional<std::string>& password) {
     const auto bytes = readBytes(path, name, password);
     return std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
 }
 
+/// @brief Implementation of verifyArchive(archive), as described in HighLevel.h.
+/// @details Only the stat() call of an entry is outside the per-entry try block,
+/// so only metadata errors propagate; every read, decryption or CRC error is
+/// caught and turned into a problem string.
 VerifyReport verifyArchive(Archive& archive, const std::optional<std::string>& password) {
     VerifyReport report;
     for (const auto& entry : archive) {
@@ -163,11 +190,16 @@ VerifyReport verifyArchive(Archive& archive, const std::optional<std::string>& p
     return report;
 }
 
+/// @brief Implementation of verifyArchive(path): opens the archive read-only, then verifies it.
 VerifyReport verifyArchive(const std::filesystem::path& path, const std::optional<std::string>& password) {
     auto archive = Archive::open(path, OpenFlag::ReadOnly);
     return verifyArchive(archive, password);
 }
 
+/// @brief Implementation of archiveDirectory().
+/// @details The existence and directory checks run before the protection checks,
+/// and both run before the tree is walked. The walk fills the items; the writer
+/// does everything after that.
 ArchiveReport archiveDirectory(const std::filesystem::path& directory, const std::filesystem::path& output, const ArchiveOptions& options) {
     namespace fs = std::filesystem;
     std::error_code ec;
@@ -185,6 +217,10 @@ ArchiveReport archiveDirectory(const std::filesystem::path& directory, const std
     return detail::writeArchive(items, output, options, std::move(report));
 }
 
+/// @brief Implementation of archiveFiles().
+/// @details Each path is checked with `symlink_status()` (so a final symbolic link
+/// counts as existing), then walked with the same collector used for directories.
+/// The output's canonical path is computed once and shared by all walks.
 ArchiveReport archiveFiles(std::span<const std::filesystem::path> paths, const std::filesystem::path& base, const std::filesystem::path& output, const ArchiveOptions& options) {
     namespace fs = std::filesystem;
     detail::validateProtection(options.password, options.encryption);
@@ -203,6 +239,10 @@ ArchiveReport archiveFiles(std::span<const std::filesystem::path> paths, const s
     return detail::writeArchive(items, output, options, std::move(report));
 }
 
+/// @brief Implementation of extractArchive(): selection pass, then extraction pass.
+/// @details The two passes exist so that the progress callback knows the total.
+/// Progress is called before each entry. Exceptions from the progress callback are
+/// not caught by the extraction catch blocks and propagate unchanged.
 UnpackReport extractArchive(const std::filesystem::path& archivePath, const std::filesystem::path& destination, const UnpackOptions& options) {
     auto archive = Archive::open(archivePath, OpenFlag::ReadOnly);
 
@@ -242,6 +282,10 @@ UnpackReport extractArchive(const std::filesystem::path& archivePath, const std:
     return report;
 }
 
+/// @brief Implementation of changeProtection(input, output, options).
+/// @details The output archive is closed last, after every copyFrom() call, because
+/// copyFrom() reads the data lazily at close. The source archive therefore stays open
+/// until then.
 void changeProtection(const std::filesystem::path& input, const std::filesystem::path& output, const ProtectOptions& options) {
     namespace fs = std::filesystem;
     detail::validateProtection(options.newPassword, options.encryption);
@@ -277,6 +321,11 @@ void changeProtection(const std::filesystem::path& input, const std::filesystem:
     dst.close();  // reads from src, which is still open here
 }
 
+/// @brief Implementation of the in-place changeProtection(): a temporary file next to
+/// the archive, renamed over it on success.
+/// @details fs::remove() on the temporary runs first and ignores errors. The rename
+/// replaces the original, which is atomic on POSIX systems and may not be on other
+/// platforms. The catch block removes the temporary and rethrows.
 void changeProtection(const std::filesystem::path& archivePath, const ProtectOptions& options) {
     namespace fs = std::filesystem;
     const fs::path temp = archivePath.parent_path() /

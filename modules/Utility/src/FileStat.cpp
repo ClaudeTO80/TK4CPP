@@ -1,11 +1,23 @@
+/**
+ * @file FileStat.cpp
+ * @brief Implementation of probeFile() for POSIX (lstat/statx/birth time) and a portable fallback.
+ * @details Two implementations of probeFile() are compiled, selected by the preprocessor. The POSIX variant
+ *          uses one lstat() call and an optional statx() call for the birth time. The fallback uses
+ *          std::filesystem and therefore cannot report the device, the symlink-aware size, or the birth time.
+ */
+
 #include <TK4CPP/Utility/FileStat.hpp>
 
 #include <chrono>
 #include <system_error>
 
+/// @def TK4CPP_UTILITY_POSIX_STAT
+/// Defined to 1 when the POSIX lstat() implementation of probeFile() is compiled.
 #if defined(__unix__) || defined(__APPLE__)
 #define TK4CPP_UTILITY_POSIX_STAT 1
 #include <sys/stat.h>
+/// @def TK4CPP_UTILITY_HAS_STATX
+/// Defined to 1 on Linux when the C library declares STATX_BTIME, enabling the birth-time query.
 #if defined(__linux__) && defined(STATX_BTIME)
 #define TK4CPP_UTILITY_HAS_STATX 1
 #include <fcntl.h>
@@ -16,6 +28,14 @@ namespace TK4CPP::Utility {
 
 namespace {
 
+/**
+ * @brief Convert a std::filesystem::file_time_type to whole Unix seconds (portable fallback only).
+ * @details Uses clock_cast() to system_clock when the standard library provides it (C++20 chrono calendar support).
+ *          Otherwise it shifts the file clock by the difference between file_clock::now() and system_clock::now().
+ *          The result is rounded down with floor<seconds>.
+ * @param time Modification time in the file clock.
+ * @return Seconds since the Unix epoch (floor).
+ */
 [[maybe_unused]] std::int64_t toUnixSeconds(std::filesystem::file_time_type time)
 {
     using namespace std::chrono;
@@ -30,6 +50,12 @@ namespace {
 } // namespace
 
 #if defined(TK4CPP_UTILITY_POSIX_STAT)
+/**
+ * @brief POSIX implementation of probeFile(); see the declaration in FileStat.hpp for the algorithm.
+ * @param path         Entry to examine (not followed if it is a symbolic link).
+ * @param withCreation Also request the birth time.
+ * @return The metadata; ok is false if lstat() fails.
+ */
 FileStat probeFile(std::filesystem::path const& path, bool withCreation) noexcept
 {
     FileStat result;
@@ -60,6 +86,14 @@ FileStat probeFile(std::filesystem::path const& path, bool withCreation) noexcep
     return result;
 }
 #else
+/**
+ * @brief Portable implementation of probeFile() built on std::filesystem.
+ * @details Uses symlink_status() for the type, file_size() for regular files and last_write_time() for regular
+ *          files and directories. Errors clear ok. The device and the creation time are never filled.
+ * @param path Entry to examine.
+ * @param     Unused; the birth time is not available through std::filesystem.
+ * @return The metadata; ok is false if the entry cannot be examined.
+ */
 FileStat probeFile(std::filesystem::path const& path, bool) noexcept
 {
     FileStat result;

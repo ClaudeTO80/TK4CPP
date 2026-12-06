@@ -1,3 +1,17 @@
+/**
+ * @file FolderHandler.cpp
+ * @brief Implementation of FolderHandler (folder operations, queries, walks and statistics).
+ * @details The class contract, the error model and the per-method algorithms are documented in FolderHandler.hpp
+ *          and FolderEntry.hpp. This file adds the implementation notes: which iteration style each routine uses
+ *          (range-for, or iterator with an error code), and where errors are reported or lost.
+ *
+ *          Iteration styles, which decide the error behaviour:
+ *          - Range-based for over fs::directory_iterator(path, ec): the error code given at construction is never
+ *            checked, so an unopenable folder yields an empty loop. Increment errors throw.
+ *          - Explicit iterator with ec and it.increment(ec): errors are reported through reportError().
+ * @since 0.1.0
+ */
+
 #include <TK4CPP/Utility/FolderHandler.hpp>
 
 #include <TK4CPP/Utility/FileStat.hpp>
@@ -97,27 +111,54 @@ void requireRoot(fs::path const& root)
 // Construction / configuration
 // ===========================================================================
 
+/**
+ * @brief Construct a handler with the given root and error mode; see the header for the contract.
+ * @param root         Root folder, stored unchanged.
+ * @param throwOnError Error mode.
+ */
 FolderHandler::FolderHandler(fs::path root, bool throwOnError)
     : m_root(std::move(root))
     , m_throwOnError(throwOnError)
 {
 }
 
+/**
+ * @brief Named constructor; returns a handler bound to @p root with throwOnError false.
+ * @param root Root folder.
+ * @return The handler.
+ */
 FolderHandler FolderHandler::at(fs::path root)
 {
     return FolderHandler(std::move(root));
 }
 
+/**
+ * @brief Install the log callback and its minimum level; see the header.
+ * @param cb       Callback, moved into the handler.
+ * @param minLevel Lowest level delivered.
+ */
 void     FolderHandler::setLogCallback (LogCallback cb, LogLevel minLevel)
 { m_log = std::move(cb); m_logMinLevel = minLevel; }
+/** @brief Set the error mode; see setThrowOnError() in the header. */
 void     FolderHandler::setThrowOnError(bool value)   { m_throwOnError = value; }
+/** @brief Replace the root folder; see setRoot() in the header. */
 void     FolderHandler::setRoot        (fs::path root){ m_root         = std::move(root); }
+/** @brief The root folder; see root() in the header. */
 fs::path FolderHandler::root() const                  { return m_root; }
 
 // ===========================================================================
 // Internal helpers
 // ===========================================================================
 
+/**
+ * @brief Single error sink for the class; see reportError() in the header.
+ * @details Logs "<context>: <message>" at Error level when a callback is set and the level passes, then throws or
+ *          returns according to m_throwOnError.
+ * @param ec      Error code; a clear code returns true without logging.
+ * @param context Operation name.
+ * @return True if @p ec is clear.
+ * @throws fs::filesystem_error when @p ec is set and m_throwOnError is true.
+ */
 bool FolderHandler::reportError(std::error_code const& ec, std::string const& context) const
 {
     if (!ec) return true;
@@ -130,6 +171,22 @@ bool FolderHandler::reportError(std::error_code const& ec, std::string const& co
     return false;
 }
 
+/**
+ * @brief Apply a FolderFilter to one entry; see the test order on FolderFilter.
+ * @details Depth and hidden tests run first. Name tests use the file name and are free. The metadata tests call
+ *          probeFile() once, with the creation time only when a creation bound is set. The predicate runs last.
+ * @par Algorithm
+ *      1. Reject if depth is below minDepth or above maxDepth.
+ *      2. Reject if excludeHidden and the name starts with '.'.
+ *      3. Apply namePattern, nameContains, namePatterns (any) and excludePatterns (none), all with caseSensitive.
+ *      4. If needsMetadata(): probe the entry; reject if the probe fails, the kind differs, a size bound fails
+ *         (regular files only), or a time bound fails (an unknown time never passes a bound).
+ *      5. Call the predicate, if set; reject if it returns false.
+ * @param path   Entry path.
+ * @param filter Criteria.
+ * @param depth  Depth of the entry below the query root.
+ * @return True if the entry is selected.
+ */
 bool FolderHandler::matchFilter(fs::path const& path, FolderFilter const& filter, int depth)
 {
     if (depth < filter.minDepth)
@@ -189,6 +246,12 @@ bool FolderHandler::matchFilter(fs::path const& path, FolderFilter const& filter
 // Creation / deletion
 // ===========================================================================
 
+/**
+ * @brief Create a folder; see create() in the header.
+ * @param path          Folder to create.
+ * @param createParents Use create_directories() when true, create_directory() otherwise.
+ * @return True on success or if the folder already exists.
+ */
 bool FolderHandler::create(fs::path const& path, bool createParents)
 {
     std::error_code ec;
@@ -202,6 +265,13 @@ bool FolderHandler::create(fs::path const& path, bool createParents)
     return reportError(ec, "create(" + path.string() + ")");
 }
 
+/**
+ * @brief Remove a folder; see remove() in the header.
+ * @details A failed existence probe (the error code of fs::exists) is treated as "absent" and returns true.
+ * @param path      Folder to remove.
+ * @param recursive Use remove_all() when true, remove() otherwise.
+ * @return True if the path no longer exists.
+ */
 bool FolderHandler::remove(fs::path const& path, bool recursive)
 {
     std::error_code ec;
@@ -223,6 +293,14 @@ bool FolderHandler::remove(fs::path const& path, bool recursive)
     return reportError(ec, "remove(" + path.string() + ")");
 }
 
+/**
+ * @brief Empty a folder; see clear() in the header.
+ * @details Each direct entry is removed with remove_all(). The loop stops at the first failed entry. The
+ *          range-for over directory_iterator means that an iteration error throws, while a construction error is
+ *          reported after the loop through the error code.
+ * @param path Folder to empty.
+ * @return True if all direct entries were removed.
+ */
 bool FolderHandler::clear(fs::path const& path)
 {
     std::error_code ec;
@@ -241,6 +319,11 @@ bool FolderHandler::clear(fs::path const& path)
     return reportError(ec, "clear/iterate(" + path.string() + ")");
 }
 
+/**
+ * @brief Create the folder unless it already exists as a directory; see ensureExists() in the header.
+ * @param path Folder that must exist afterwards.
+ * @return True if the folder exists afterwards.
+ */
 bool FolderHandler::ensureExists(fs::path const& path)
 {
     std::error_code ec;
@@ -253,6 +336,25 @@ bool FolderHandler::ensureExists(fs::path const& path)
 // Copy / move
 // ===========================================================================
 
+/**
+ * @brief Recursive copy used by copy(); see copyRecursive() in the header for the per-entry flow.
+ * @details Uses an iterator with an error code, so the first failure is reported through reportError() and the
+ *          loop stops. Timestamps are copied for files only, and only when preserveTimestamps is set.
+ * @par Algorithm
+ *      1. Open the source with recursive_directory_iterator(src, options) where options follow directory links only if
+ *         followSymlinks is set.
+ *      2. For each entry: compute rel and depth; skip hidden subtrees and filter-rejected entries.
+ *      3. Symbolic link (not followed): create the parent and recreate the link.
+ *      4. Directory: create the target directory.
+ *      5. Other entries: create the parent and copy the file, then copy the timestamp when requested.
+ *      6. Report the first error and return false, otherwise report any iteration error at the end.
+ * @par Complexity
+ *      O(N) entries, with one or two system calls for each.
+ * @param src  Source folder.
+ * @param dst  Destination folder.
+ * @param opts Options.
+ * @return True if every selected entry was copied.
+ */
 bool FolderHandler::copyRecursive(fs::path const& src,
                                   fs::path const& dst,
                                   CopyOptions const& opts) const
@@ -299,6 +401,16 @@ bool FolderHandler::copyRecursive(fs::path const& src,
     return reportError(ec, "copyRecursive/iterate(" + src.string() + ")");
 }
 
+/**
+ * @brief Copy a folder tree or the direct children of a folder; see copy() in the header.
+ * @details The source must exist. The destination is created first. Non-recursive copies use the iterator with
+ *          the error code, but the iterator is used in a range-for, so a failure to open the source is not checked
+ *          (see the warning in the header). The non-recursive path ignores preserveTimestamps.
+ * @param src  Source path.
+ * @param dst  Destination path.
+ * @param opts Options.
+ * @return True on success.
+ */
 bool FolderHandler::copy(fs::path const& src, fs::path const& dst, CopyOptions const& opts)
 {
     std::error_code ec;
@@ -331,6 +443,15 @@ bool FolderHandler::copy(fs::path const& src, fs::path const& dst, CopyOptions c
     return copyRecursive(src, dst, opts);
 }
 
+/**
+ * @brief Move or rename a path; see move() in the header.
+ * @details An existing destination is removed recursively when @p overwrite is set, before the rename. The rename
+ *          is the only data-moving step, so there is no copy fallback.
+ * @param src       Source path.
+ * @param dst       Destination path.
+ * @param overwrite Replace an existing destination.
+ * @return True on success.
+ */
 bool FolderHandler::move(fs::path const& src, fs::path const& dst, bool overwrite)
 {
     std::error_code ec;
@@ -350,6 +471,15 @@ bool FolderHandler::move(fs::path const& src, fs::path const& dst, bool overwrit
     return reportError(ec, "move(" + src.string() + " -> " + dst.string() + ")");
 }
 
+/**
+ * @brief Merge a folder tree into another; see merge() in the header.
+ * @details Always recursive. Existing destination directories are reused. Existing destination files are kept
+ *          unless opts.overwrite is set (copyOne() with skipExisting). Timestamps are not preserved.
+ * @param src  Source directory.
+ * @param dst  Destination directory.
+ * @param opts Options.
+ * @return True if every selected entry is present afterwards.
+ */
 bool FolderHandler::merge(fs::path const& src, fs::path const& dst, CopyOptions const& opts)
 {
     std::error_code ec;
@@ -397,18 +527,35 @@ bool FolderHandler::merge(fs::path const& src, fs::path const& dst, CopyOptions 
 // Analysis / query
 // ===========================================================================
 
+/**
+ * @brief Existence test that follows links; see exists() in the header.
+ * @param path Path to test.
+ * @return True if the entry exists and no error occurred.
+ */
 bool FolderHandler::exists(fs::path const& path) const
 {
     std::error_code ec;
     return fs::exists(path, ec) && !ec;
 }
 
+/**
+ * @brief Emptiness test; see isEmpty() in the header.
+ * @param path Path to test.
+ * @return True only if the entry exists, is empty and no error occurred.
+ */
 bool FolderHandler::isEmpty(fs::path const& path) const
 {
     std::error_code ec;
     return fs::is_empty(path, ec) && !ec;
 }
 
+/**
+ * @brief List direct subfolder names; see listFolders() in the header.
+ * @details Uses an iterator with an error code, so an iteration error is reported and the partial result is returned.
+ *          A symbolic link to a folder is included, because directory_entry::is_directory() follows links.
+ * @param path Folder to inspect.
+ * @return File names of the subfolders.
+ */
 std::vector<fs::path> FolderHandler::listFolders(fs::path const& path) const
 {
     FH_LOG(LogLevel::Debug, "listFolders: {}", path.string());
@@ -430,6 +577,16 @@ std::vector<fs::path> FolderHandler::listFolders(fs::path const& path) const
     return result;
 }
 
+/**
+ * @brief Accumulate the counts of one folder into @p out; see stats() in the header.
+ * @details Range-for over directory_iterator: an unopenable folder counts as empty, and iteration errors throw.
+ *          Entries are classified with is_directory() and is_regular_file(), both of which follow links, and the
+ *          recursion does not check for cycles.
+ * @param path      Folder to scan.
+ * @param out       Accumulator.
+ * @param recursive Recurse into subfolders.
+ * @param depth     Depth of the direct entries of @p path.
+ */
 void FolderHandler::collectStats(fs::path const& path, FolderStats& out,
                                  bool recursive, int depth) const
 {
@@ -460,6 +617,12 @@ void FolderHandler::collectStats(fs::path const& path, FolderStats& out,
     if (!hasChildren) ++out.emptyFolders;
 }
 
+/**
+ * @brief Statistics of a folder; see stats() in the header.
+ * @param path      Folder to inspect.
+ * @param recursive Recurse into subfolders.
+ * @return The statistics.
+ */
 FolderStats FolderHandler::stats(fs::path const& path, bool recursive) const
 {
     FolderStats out;
@@ -468,6 +631,16 @@ FolderStats FolderHandler::stats(fs::path const& path, bool recursive) const
     return out;
 }
 
+/**
+ * @brief Build one tree node and its kept children; see tree() in the header.
+ * @details Every child is built before the filter is applied, so the traversal cost does not depend on the filter.
+ *          The node size is the file size for a regular file (following links), and the sum of the kept children for a
+ *          directory.
+ * @param path   Node path.
+ * @param filter Criteria applied to the children.
+ * @param depth  Depth of the node.
+ * @return The node.
+ */
 FolderEntry FolderHandler::buildTree(fs::path const& path, FolderFilter const& filter,
                                      int depth) const
 {
@@ -503,12 +676,28 @@ FolderEntry FolderHandler::buildTree(fs::path const& path, FolderFilter const& f
     return node;
 }
 
+/**
+ * @brief Build the filtered tree of a folder; see tree() in the header.
+ * @param path   Root folder.
+ * @param filter Criteria for the children.
+ * @return The root node.
+ */
 FolderEntry FolderHandler::tree(fs::path const& path, FolderFilter const& filter) const
 {
     FH_LOG(LogLevel::Debug, "tree: {}", path.string());
     return buildTree(path, filter, 0);
 }
 
+/**
+ * @brief Recursive visitor walk; see walkImpl() in the header.
+ * @details Range-for over directory_iterator: an unopenable folder yields no calls and no error. Hidden entries
+ *          are pruned before any test. The filter is evaluated for each entry before the descent decision.
+ * @param path      Folder to visit.
+ * @param visitor   Callback.
+ * @param recursive Descend into subfolders.
+ * @param filter    Criteria.
+ * @param depth     Depth of the direct entries of @p path.
+ */
 void FolderHandler::walkImpl(fs::path const& path, Visitor const& visitor, bool recursive,
                              FolderFilter const& filter, int depth) const
 {
@@ -540,6 +729,13 @@ void FolderHandler::walkImpl(fs::path const& path, Visitor const& visitor, bool 
     }
 }
 
+/**
+ * @brief Visit a folder tree depth-first; see walk() in the header.
+ * @param path      Folder to visit.
+ * @param visitor   Callback.
+ * @param recursive Descend into subfolders.
+ * @param filter    Criteria.
+ */
 void FolderHandler::walk(fs::path const& path, Visitor visitor, bool recursive,
                          FolderFilter const& filter) const
 {
@@ -547,6 +743,23 @@ void FolderHandler::walk(fs::path const& path, Visitor visitor, bool recursive,
     walkImpl(path, visitor, recursive, filter, 1);
 }
 
+/**
+ * @brief Parallel visitor walk; see walkParallel() in the header for the contract.
+ * @details The first level is visited on the calling thread. Each direct subfolder that is within the depth limit is
+ *          walked by a std::async task (launch::async), and at most @p nThreads tasks are kept in flight. The
+ *          futures are waited on but never get()-ed, so worker exceptions are discarded.
+ * @par Algorithm
+ *      1. Resolve nThreads (0 means hardware concurrency, at least 1).
+ *      2. Iterate the first level: visit matches immediately, queue the real directories allowed by the depth limit.
+ *      3. Wrap the visitor in a mutex-protected lambda (safeVisitor).
+ *      4. For each queued folder, start a task running walkImpl() at depth 2; before starting one, wait for the oldest
+ *         task if nThreads tasks are already in flight.
+ *      5. Wait for all tasks.
+ * @param path     Folder to visit.
+ * @param visitor  Callback, serialised across workers.
+ * @param nThreads Concurrency bound (0 = hardware concurrency).
+ * @param filter   Criteria.
+ */
 void FolderHandler::walkParallel(fs::path const& path, Visitor visitor, unsigned int nThreads,
                                  FolderFilter const& filter) const
 {
@@ -604,6 +817,13 @@ void FolderHandler::walkParallel(fs::path const& path, Visitor visitor, unsigned
     for (auto& f : futures) f.wait();
 }
 
+/**
+ * @brief Collect the paths selected by walk(); see list() in the header.
+ * @param path      Folder to list.
+ * @param recursive Include nested entries.
+ * @param filter    Criteria.
+ * @return The matching paths in walk order.
+ */
 std::vector<fs::path> FolderHandler::list(fs::path const& path, bool recursive,
                                           FolderFilter const& filter) const
 {
@@ -612,12 +832,30 @@ std::vector<fs::path> FolderHandler::list(fs::path const& path, bool recursive,
     return result;
 }
 
+/**
+ * @brief Recursive search without cancellation; see find() in the header.
+ * @param path   Folder to search.
+ * @param filter Criteria.
+ * @return Matching paths.
+ */
 std::vector<fs::path> FolderHandler::find(fs::path const& path, FolderFilter const& filter) const
 {
     FH_LOG(LogLevel::Debug, "find: {} pattern={}", path.string(), filter.namePattern);
     return list(path, /*recursive=*/true, filter);
 }
 
+/**
+ * @brief Recursive search with cancellation and a result cap; see findImpl() in the header.
+ * @details Uses the iterator with an error code, so each failure is reported through reportError() and the search of
+ *          that folder returns. The increment uses the error code, so no exception is thrown from here unless
+ *          reportError() throws.
+ * @param path       Folder to search.
+ * @param filter     Criteria.
+ * @param depth      Depth of the entries in @p path.
+ * @param stop       Cancellation token.
+ * @param maxResults Cap (0 = none).
+ * @param out        Matches are appended.
+ */
 void FolderHandler::findImpl(fs::path const& path, FolderFilter const& filter, int depth,
                              std::stop_token const& stop, std::size_t maxResults, std::vector<fs::path>& out) const
 {
@@ -644,6 +882,14 @@ void FolderHandler::findImpl(fs::path const& path, FolderFilter const& filter, i
     }
 }
 
+/**
+ * @brief Cancellable search with a result cap; see the header for the contract.
+ * @param path       Folder to search.
+ * @param filter     Criteria.
+ * @param stop       Cancellation token.
+ * @param maxResults Cap (0 = none).
+ * @return Matches found before the search ended.
+ */
 std::vector<fs::path> FolderHandler::find(fs::path const& path, FolderFilter const& filter,
                                           std::stop_token stop, std::size_t maxResults) const
 {
@@ -654,6 +900,13 @@ std::vector<fs::path> FolderHandler::find(fs::path const& path, FolderFilter con
 }
 
 std::map<std::string, std::vector<fs::path>>
+/**
+ * @brief Group regular files by "name:size"; see findDuplicates() in the header.
+ * @details Uses range-for over recursive_directory_iterator: an unopenable root gives an empty map without an error,
+ *          and iteration errors throw.
+ * @param path Root folder.
+ * @return The groups with at least two paths.
+ */
 FolderHandler::findDuplicates(fs::path const& path) const
 {
     FH_LOG(LogLevel::Debug, "findDuplicates: {}", path.string());
@@ -680,6 +933,14 @@ FolderHandler::findDuplicates(fs::path const& path) const
     return index;
 }
 
+/**
+ * @brief Compare two folder trees by relative path and size; see diff() in the header.
+ * @details Two maps are built from the regular files of each tree, then compared. A failing root contributes no entries
+ *          and no error is reported.
+ * @param pathA First folder.
+ * @param pathB Second folder.
+ * @return The three lists.
+ */
 FolderDiff FolderHandler::diff(fs::path const& pathA, fs::path const& pathB) const
 {
     FH_LOG(LogLevel::Debug, "diff: {} vs {}", pathA.string(), pathB.string());
@@ -714,6 +975,8 @@ FolderDiff FolderHandler::diff(fs::path const& pathA, fs::path const& pathB) con
 
 // ===========================================================================
 // Contextual overloads (use m_root)
+// Each function below calls requireRoot(), which throws std::logic_error when the root is empty, and then forwards
+// to the path overload with m_root. Their contracts are those of the path overloads; see FolderHandler.hpp.
 // ===========================================================================
 
 bool FolderHandler::create      (bool createParents) { requireRoot(m_root); return create(m_root, createParents); }
@@ -746,12 +1009,23 @@ void FolderHandler::walkParallel(Visitor v, unsigned int n, FolderFilter const& 
 // Static utilities
 // ===========================================================================
 
+/**
+ * @brief Directory test that follows links; see isFolder() in the header.
+ * @param path Path to test.
+ * @return True if the path is, or points to, a directory.
+ */
 bool FolderHandler::isFolder(fs::path const& path)
 {
     std::error_code ec;
     return fs::is_directory(path, ec);
 }
 
+/**
+ * @brief Canonicalise a path where possible; see normalize() in the header.
+ * @details Tries weakly_canonical() and falls back to lexically_normal() on error.
+ * @param path Path to normalise.
+ * @return The normalised path.
+ */
 fs::path FolderHandler::normalize(fs::path const& path)
 {
     std::error_code ec;
@@ -759,12 +1033,27 @@ fs::path FolderHandler::normalize(fs::path const& path)
     return ec ? path.lexically_normal() : canonical;
 }
 
+/**
+ * @brief Relative path from one path to another; see relative() in the header.
+ * @param from Base path.
+ * @param to   Target path.
+ * @return The relative path, or an empty path on error.
+ */
 fs::path FolderHandler::relative(fs::path const& from, fs::path const& to)
 {
     std::error_code ec;
     return fs::relative(to, from, ec);
 }
 
+/**
+ * @brief Common ancestor of several paths; see commonAncestor() in the header.
+ * @details Starts from the first normalised path and lifts it one component at a time until isSubPath() accepts every
+ *          other path. If the lift reaches a root, the root is returned.
+ * @par Complexity
+ *      O(k * d) comparisons for k paths of depth d, plus the normalisation of each path.
+ * @param paths Paths to compare.
+ * @return The common ancestor, or an empty path for an empty list.
+ */
 fs::path FolderHandler::commonAncestor(std::vector<fs::path> const& paths)
 {
     if (paths.empty()) return {};
@@ -788,6 +1077,14 @@ fs::path FolderHandler::commonAncestor(std::vector<fs::path> const& paths)
     return ancestor;
 }
 
+/**
+ * @brief Component-wise prefix test on normalised paths; see isSubPath() in the header.
+ * @details std::mismatch() walks both component sequences. The result is true when the parent sequence is exhausted
+ *          without a mismatch.
+ * @param parent Candidate ancestor.
+ * @param child  Candidate descendant.
+ * @return True if @p parent is a component prefix of @p child.
+ */
 bool FolderHandler::isSubPath(fs::path const& parent, fs::path const& child)
 {
     auto normParent = normalize(parent);
@@ -798,6 +1095,11 @@ bool FolderHandler::isSubPath(fs::path const& parent, fs::path const& child)
     return it == normParent.end();
 }
 
+/**
+ * @brief Binary-unit byte count with two decimals; see formatSize() in the header.
+ * @param bytes Byte count.
+ * @return The formatted text.
+ */
 std::string FolderHandler::formatSize(std::uintmax_t bytes)
 {
     return TK4CPP::Utility::formatSize(bytes, SizeUnits::Binary);

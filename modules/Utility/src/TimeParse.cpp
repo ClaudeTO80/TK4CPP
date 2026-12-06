@@ -1,3 +1,10 @@
+/**
+ * @file TimeParse.cpp
+ * @brief Implementation of parseTimestamp().
+ * @details The grammar and the algorithm are documented in TimeParse.hpp. The relative-age branch never touches
+ *          the C library time functions; only the absolute branch calls std::mktime().
+ */
+
 #include <TK4CPP/Utility/TimeParse.hpp>
 
 #include <charconv>
@@ -8,14 +15,28 @@
 namespace TK4CPP::Utility {
 
 namespace {
+
+/**
+ * @brief True if @p s is non-empty and every character is an ASCII decimal digit.
+ * @param s Text to test.
+ * @return True for a non-empty run of '0'..'9'.
+ */
 bool allDigits(std::string_view s)
 {
     if (s.empty()) return false;
     for (char c : s) if (c < '0' || c > '9') return false;
     return true;
 }
+
 } // namespace
 
+/**
+ * @brief Parse a point in time; see the declaration in TimeParse.hpp for the grammar and the algorithm.
+ * @param text     Text to parse.
+ * @param endOfDay Use 23:59:59 for a date without a time.
+ * @param now      Reference instant for relative forms.
+ * @return Unix seconds, or std::nullopt.
+ */
 std::optional<std::int64_t> parseTimestamp(std::string_view text, bool endOfDay,
                                            std::chrono::system_clock::time_point now)
 {

@@ -1,3 +1,10 @@
+/**
+ * @file System.cpp
+ * @brief Platform-specific implementation of the System queries.
+ * @details The Linux branch reads /proc, the macOS branch uses sysctl and Mach host calls, and the Windows branch uses
+ *          the Win32 memory and processor APIs. Platform headers are included only here, never in System.h.
+ */
+
 #include "TK4CPP/Utility/System.h"
 
 #include <cstddef>
@@ -29,7 +36,11 @@ using namespace TK4CPP::Utility;
 namespace
 {
 #if defined(__APPLE__)
-	/// Reads an integer value through sysctlbyname(); returns 0 on failure.
+	/**
+	 * @brief Reads an integer value through sysctlbyname().
+	 * @param name sysctl name, for example "hw.physicalcpu".
+	 * @return The value, or 0 if the call fails or the value is negative.
+	 */
 	unsigned int sysctlUInt(const char* name)
 	{
 		int value = 0;
@@ -39,7 +50,13 @@ namespace
 		return static_cast<unsigned int>(value);
 	}
 #elif !defined(_WIN32)
-	/// Returns the value (in kB) of a <tt>/proc/meminfo</tt> key such as "MemAvailable", 0 if missing.
+	/**
+	 * @brief Returns the value (in kB) of a <tt>/proc/meminfo</tt> key such as "MemAvailable".
+	 * @details Reads the file line by line and stops at the first line that starts with "key:". The number after the
+	 *          colon is parsed with a string stream, so a malformed line yields 0 rather than an error.
+	 * @param key Key name without the colon.
+	 * @return The value in kB, or 0 if the file or the key is missing.
+	 */
 	unsigned long long meminfoKb(const std::string& key)
 	{
 		std::ifstream meminfo("/proc/meminfo");
@@ -58,6 +75,10 @@ namespace
 #endif
 }
 
+/**
+ * @brief Available memory in bytes; see System::freeMemory() in System.h for the platform rules.
+ * @return Bytes available, or 0 when the platform query fails.
+ */
 unsigned long long System::freeMemory()
 {
 #if defined(_WIN32)
@@ -83,6 +104,10 @@ unsigned long long System::freeMemory()
 #endif
 }
 
+/**
+ * @brief Number of physical cores; see System::physicalCores() in System.h for the platform rules.
+ * @return The physical core count, or logicalCores() when it cannot be determined.
+ */
 unsigned int System::physicalCores()
 {
 #if defined(_WIN32)
@@ -126,6 +151,10 @@ unsigned int System::physicalCores()
 #endif
 }
 
+/**
+ * @brief Number of hardware threads; see System::logicalCores() in System.h.
+ * @return std::thread::hardware_concurrency(), or 1 when that value is 0.
+ */
 unsigned int System::logicalCores()
 {
 	const unsigned int n = std::thread::hardware_concurrency();

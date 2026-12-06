@@ -1,3 +1,10 @@
+/**
+ * @file SqliteJobStore.cpp
+ * @brief SQLite implementation of IJobStore: schema, statements and transactions.
+ * @details Every statement is prepared, bound and stepped through the RAII Statement helper. Multi-statement writes use
+ * the RAII Transaction helper (BEGIN IMMEDIATE, COMMIT, rollback on failure). The public contract and the algorithms
+ * are documented in SqliteJobStore.h.
+ */
 #include <TK4CPP/Scheduler/SqliteJobStore.h>
 
 #include <sqlite3.h>
@@ -9,37 +16,63 @@
 namespace TK4CPP::Scheduler {
 namespace {
 
+/// One bound parameter: NULL, a 64-bit integer, or text. Text is bound with SQLITE_TRANSIENT, so SQLite copies it.
 using Param = std::variant<std::nullptr_t, std::int64_t, std::string_view>;
 
 template <class... Ts>
+/// Visitor helper for std::visit over Param.
 struct Overloaded : Ts... {
     using Ts::operator()...;
 };
 template <class... Ts>
+/// Deduction guide for Overloaded.
 Overloaded(Ts...) -> Overloaded<Ts...>;
 
+/// Wraps an integer as a bound parameter.
 Param asInt(std::int64_t v) { return v; }
+/// Wraps text as a bound parameter. The view must stay valid until the statement is executed.
 Param asText(std::string_view v) { return v; }
+/// Epoch milliseconds of an instant, or NULL when the instant is absent.
 Param asOptMs(const std::optional<TimePoint>& tp) {
     return tp ? Param{toEpochMillis(*tp)} : Param{nullptr};
 }
 
+/**
+ * @brief Builds a StoreFailure error from a context string and SQLite's last error message.
+ * @param db      Database handle whose last error is reported.
+ * @param context Short description of the failed step.
+ * @return The error, with message "context: sqlite message".
+ */
 Error dbError(sqlite3* db, std::string_view context) {
     return Error{ErrorCode::StoreFailure, std::string(context) + ": " + sqlite3_errmsg(db)};
 }
 
-/// RAII prepared statement.
+/**
+ * @brief RAII prepared statement.
+ * @details Preparation happens in the constructor; a failure is kept and reported by bind(), so callers check one result.
+ * The statement is finalised in the destructor.
+ */
 class Statement {
 public:
+    /// Prepares sql. A preparation error is stored and returned by bind().
     Statement(sqlite3* db, const char* sql) : db_(db) {
         prepareRc_ = sqlite3_prepare_v2(db, sql, -1, &stmt_, nullptr);
     }
+    /// Finalises the statement (a null statement is harmless).
     ~Statement() { sqlite3_finalize(stmt_); }
     Statement(const Statement&) = delete;
     Statement& operator=(const Statement&) = delete;
 
+    /// The raw statement handle. Valid while this object lives; null if preparation failed.
     [[nodiscard]] sqlite3_stmt* get() const noexcept { return stmt_; }
 
+    /**
+     * @brief Binds the parameters to positions 1, 2, ... in order.
+     * @param params Values to bind, in statement order.
+     * @return Success, or StoreFailure with the SQLite message when preparation or a bind failed.
+     * @par Complexity
+     * O(n) for n parameters.
+     */
     [[nodiscard]] Result<void> bind(std::span<const Param> params) {
         if (prepareRc_ != SQLITE_OK) {
             return std::unexpected(dbError(db_, "prepare"));
@@ -63,12 +96,26 @@ public:
     }
 
 private:
+    /// Database handle used for error messages.
     sqlite3* db_;
+    /// The prepared statement; null if preparation failed.
     sqlite3_stmt* stmt_{nullptr};
+    /// Result code of sqlite3_prepare_v2.
     int prepareRc_{SQLITE_OK};
 };
 
 template <class RowFn>
+/**
+ * @brief Runs a query and calls onRow for every returned row.
+ * @tparam RowFn Callable taking sqlite3_stmt* (the current row).
+ * @param db     Database handle.
+ * @param sql    Statement text.
+ * @param params Parameters to bind.
+ * @param onRow  Called once per row, in order.
+ * @return Success when SQLITE_DONE is reached, or StoreFailure at the first failing step.
+ * @par Complexity
+ * O(rows) plus the statement cost.
+ */
 Result<void> query(sqlite3* db, const char* sql, std::initializer_list<Param> params, RowFn&& onRow) {
     Statement st(db, sql);
     if (auto r = st.bind(std::span<const Param>(params.begin(), params.size())); !r) {
@@ -86,15 +133,24 @@ Result<void> query(sqlite3* db, const char* sql, std::initializer_list<Param> pa
     }
 }
 
+/**
+ * @brief Runs a statement that returns no rows.
+ * @param db     Database handle.
+ * @param sql    Statement text.
+ * @param params Parameters to bind.
+ * @return Success, or StoreFailure.
+ */
 Result<void> exec(sqlite3* db, const char* sql, std::initializer_list<Param> params = {}) {
     return query(db, sql, params, [](sqlite3_stmt*) {});
 }
 
+/// Text of column col of the current row; empty for NULL.
 std::string colText(sqlite3_stmt* st, int col) {
     const auto* p = reinterpret_cast<const char*>(sqlite3_column_text(st, col));
     return p != nullptr ? std::string(p) : std::string();
 }
 
+/// Instant of column col (epoch milliseconds); empty for NULL.
 std::optional<TimePoint> colOptMs(sqlite3_stmt* st, int col) {
     if (sqlite3_column_type(st, col) == SQLITE_NULL) {
         return std::nullopt;
@@ -102,10 +158,16 @@ std::optional<TimePoint> colOptMs(sqlite3_stmt* st, int col) {
     return fromEpochMillis(sqlite3_column_int64(st, col));
 }
 
-/// RAII write transaction (BEGIN IMMEDIATE ... COMMIT, rollback on scope exit if not committed).
+/**
+ * @brief RAII write transaction: BEGIN IMMEDIATE, then COMMIT, with a rollback if the scope ends without a commit.
+ * @details Use begun() to check the BEGIN, and commit() as the last step. If a step fails the object is destroyed
+ * before commit() and rolls back.
+ */
 class Transaction {
 public:
+    /// Starts a write transaction (BEGIN IMMEDIATE). The outcome is kept for begun().
     explicit Transaction(sqlite3* db) : db_(db), begin_(exec(db, "BEGIN IMMEDIATE")) {}
+    /// Rolls back if the transaction began and was not committed.
     ~Transaction() {
         if (begin_ && !done_) {
             (void)exec(db_, "ROLLBACK");
@@ -114,7 +176,12 @@ public:
     Transaction(const Transaction&) = delete;
     Transaction& operator=(const Transaction&) = delete;
 
+    /// Result of BEGIN IMMEDIATE. Check it before issuing writes.
     [[nodiscard]] const Result<void>& begun() const noexcept { return begin_; }
+    /**
+     * @brief Commits the transaction.
+     * @return Success (the destructor will not roll back), or StoreFailure (the destructor will roll back).
+     */
     [[nodiscard]] Result<void> commit() {
         auto r = exec(db_, "COMMIT");
         if (r) {
@@ -124,11 +191,20 @@ public:
     }
 
 private:
+    /// Database handle the transaction runs on.
     sqlite3* db_;
+    /// Outcome of BEGIN IMMEDIATE.
     Result<void> begin_;
+    /// True after a successful COMMIT. The destructor rolls back when this is still false.
     bool done_{false};
 };
 
+/**
+ * @brief Writes one trigger row: insert, or update on conflict with the same id.
+ * @param db Database handle (the caller decides on the transaction).
+ * @param t  Trigger to write. Its spec is stored as (kind, text) by encodeSpec.
+ * @return Success, or StoreFailure (for example a foreign-key violation when the job row is missing).
+ */
 Result<void> upsertTrigger(sqlite3* db, const Trigger& t) {
     const auto [kind, spec] = encodeSpec(t.spec);
     return exec(db,
@@ -171,6 +247,7 @@ Result<void> SqliteJobStore::initSchema() {
             return r;
         }
     }
+    /// Schema statements run in order by initSchema: four tables, then the user_version marker.
     static constexpr const char* kSchema[] = {
         "CREATE TABLE IF NOT EXISTS jobs("
         " id TEXT PRIMARY KEY, type TEXT NOT NULL, recovery INTEGER NOT NULL)",

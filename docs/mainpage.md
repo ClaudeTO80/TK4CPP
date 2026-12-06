@@ -10,15 +10,29 @@ libraries so that you do not have to learn each library's quirks.
   library, or both.
 * **CMake first** — configurable with CMake options, consumable with `find_package()`.
 
+Current version: **1.0.0**.
+
 ## Modules
 
 | Module | Description |
 | ------ | ----------- |
 | `Utility` | Typed values and property bags, file helpers, versions, UUIDs, system information |
-| `JWT` | JSON Web Token creation and validation |
+| `Thread` | Thread pool with tasks, events and observers (`TK4CPP::TP`) |
+| `Encode` | Base64 and URL encoding codecs with a streaming base class |
+| `Logging` | Logging on top of spdlog, with observers and notifications |
+| `Process` | Launching and controlling external processes on POSIX and Windows |
+| `JWT` | JSON Web Token creation and validation (HS256) |
 | `XML` | XML documents: abstract interfaces and a libxml2 implementation |
+| `Zip` | RAII and high-level C++ API over libzip |
+| `Scheduler` | Quartz-style job scheduling with cron triggers and SQLite persistence (not yet in the root build) |
 
-More modules (Logging, DataLayer, Chart, ArgsParse, …) will be added over time.
+## Documentation map
+
+- \subpage md_README — project overview, build options and CMake usage.
+- \subpage md_TODO — open items and their closing criteria.
+- \subpage md_docs_2project_2STATUS — current verification status.
+- \subpage md_docs_2project_2ROADMAP — prioritised next steps.
+- \subpage md_docs_2project_2DECISIONS — architecture decision records.
 
 ## Building
 
@@ -27,6 +41,13 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure
 cmake --install build --prefix /path/to/install
+```
+
+The API documentation is generated with Doxygen and Graphviz:
+
+```sh
+cmake -S . -B build -DTK4CPP_BUILD_DOCS=ON
+cmake --build build --target docs      # output: build/docs/html/index.html
 ```
 
 Useful options:

@@ -1,3 +1,8 @@
+/**
+ * @file ThreadPoolAdapter.cpp
+ * @brief Implementation of ThreadPoolAdapter: task wrappers, bookkeeping of live tasks, and the shutdown wait.
+ * @details The public contract and the submit and shutdown algorithms are documented in ThreadPoolAdapter.h.
+ */
 #include <TK4CPP/Scheduler/ThreadPoolAdapter.h>
 
 #include <atomic>
@@ -10,17 +15,33 @@
 
 namespace TK4CPP::Scheduler {
 
-/// Book-keeping shared between the adapter and the task wrappers (which may outlive the adapter).
+/**
+ * @brief Bookkeeping shared between the adapter and its task wrappers.
+ * @details Held by shared_ptr by the adapter and by every wrapper, so a wrapper that runs after the adapter is
+ * destroyed still has valid state.
+ */
 struct ThreadPoolAdapter::State {
+    /// Guards live and closed.
     std::mutex mutex;
+    /// Notified when a wrapper ends, so that shutdown can recheck the live set.
     std::condition_variable cv;
-    /// Weak: the pool owns queued/running tasks, so no ownership cycle and a task destroyed by the
-    /// pool without running simply expires.
+    /**
+     * Live tasks keyed by id. Weak references: the pool owns queued and running tasks, so there is no ownership cycle,
+     * and a task that the pool destroys without running simply expires.
+     */
     std::unordered_map<std::uint64_t, std::weak_ptr<TP::ITask>> live;
+    /// Source of the ids used as keys of live.
     std::atomic<std::uint64_t> next{0};
+    /// Set by shutdown or by the adapter's destructor. Later submissions are refused.
     bool closed{false};
 
-    /// Drops entries of tasks that will never run or have ended. Caller holds @ref mutex.
+    /**
+     * @brief Drops the entries of tasks that will never run or have already ended.
+     * @pre The caller holds mutex.
+     * @details An entry is dropped when its task has expired or is Cancelled, Completed or Failed.
+     * @par Complexity
+     * O(n) for n entries.
+     */
     void sweepLocked() {
         for (auto it = live.begin(); it != live.end();) {
             const auto task = it->second.lock();
@@ -63,9 +84,15 @@ bool ThreadPoolAdapter::submit(std::function<void()> task, std::string_view labe
     const auto state = state_;
     const std::uint64_t id = state->next.fetch_add(1);
 
-    // Removes the bookkeeping entry when the wrapper ends, however it ends.
+    /**
+     * @brief Scope guard created inside a task wrapper.
+     * @details When the wrapper ends, normally or by exception, the destructor removes the entry and wakes waiters.
+     * A task that the pool discards without running never creates this guard; sweepLocked removes its entry instead.
+     */
     struct Done {
+        /// Shared state to update.
         State& s;
+        /// Id of the entry to remove.
         std::uint64_t id;
         ~Done() {
             {
@@ -75,6 +102,7 @@ bool ThreadPoolAdapter::submit(std::function<void()> task, std::string_view labe
             s.cv.notify_all();
         }
     };
+    /// Task body: creates the Done guard and runs the submitted function. The lambda owns the function and a reference to the state.
     auto wrapper = [state, id, fn = std::move(task)]() {
         const Done done{*state, id};
         fn();

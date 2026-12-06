@@ -4,6 +4,11 @@
 /**
  * @file Zip.cpp
  * @brief Implementation of the core layer declared in Zip.h.
+ * @details
+ * Each function is a thin layer over one or a few libzip calls. The implementation
+ * notes below name the libzip call used, so that the behaviour documented in
+ * Zip.h can be traced to its source. Everything here is private: the public
+ * contract is in Zip.h.
  */
 
 #include <ZipWrapper/Zip.h>
@@ -16,12 +21,15 @@
 
 namespace Zip {
 
+	/// @brief Implementation of errorMessage(): null-safe wrapper around `zip_strerror()`.
 	std::string errorMessage(zip_t* archive) {
 		if (!archive) return "libzip: null archive";
 		const char* s = zip_strerror(archive);
 		return s ? std::string{ s } : "libzip: unknown error";
 	}
 
+	/// @brief Implementation of throwArchiveError(): reads the code with `zip_get_error()`.
+	/// @details Falls back to `ZIP_ER_INTERNAL` when no error is recorded or the handle is null.
 	void throwArchiveError(zip_t* archive, std::string_view operation) {
 		const zip_error_t* e = archive ? zip_get_error(archive) : nullptr;
 		const int z = e ? zip_error_code_zip(e) : ZIP_ER_INTERNAL;
@@ -32,6 +40,9 @@ namespace Zip {
 		throw Exception(z, sy, std::move(msg));
 	}
 
+	/// @brief Implementation of throwFileError(): reads the code with `zip_file_get_error()`.
+	/// @details The text comes from `zip_file_strerror()`, or from the archive when the
+	/// file has none.
 	void throwFileError(zip_t* archive, zip_file_t* file, std::string_view operation) {
 		const char* s = file ? zip_file_strerror(file) : nullptr;
 		std::string msg(operation);
@@ -49,13 +60,17 @@ namespace Zip {
 		throw Exception(z, sy, std::move(msg));
 	}
 
+	/// @brief Implementation of passwordFromEnv().
+	/// @details On POSIX systems the value comes from `std::getenv()`. On Windows it is read
+	/// with `_wdupenv_s()` (MSVC) or `_wgetenv()` (MinGW) and converted to UTF-8 with
+	/// `std::filesystem::path::u8string()`. Empty values are reported as absent.
 	std::optional<std::string> passwordFromEnv(const char* variable) {
 #if defined(_WIN32)
 		const std::wstring name = std::filesystem::path(variable).wstring();
 		std::wstring wide;
 
 #if defined(_MSC_VER)
-		// Visual Studio: usa _wdupenv_s (versione sicura con allocazione dinamica)
+		// Visual Studio: use _wdupenv_s (the safe version, which allocates the buffer)
 		wchar_t* buffer = nullptr;
 		std::size_t length = 0;
 		if (_wdupenv_s(&buffer, &length, name.c_str()) != 0 || !buffer)
@@ -63,7 +78,7 @@ namespace Zip {
 		wide = buffer;
 		std::free(buffer);
 #else
-		// MinGW / Altri compiler Windows: usa _wgetenv (evita l'errore di linking su msvcrt.dll)
+		// MinGW and other Windows compilers: use _wgetenv (avoids a link error against msvcrt.dll)
 		wchar_t* buffer = _wgetenv(name.c_str());
 		if (!buffer)
 			return std::nullopt;
@@ -74,18 +89,21 @@ namespace Zip {
 		const auto u8 = std::filesystem::path(wide).u8string();
 		return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
 #else
-		// Sistemi Unix-like (Linux, macOS)
+		// Unix-like systems (Linux, macOS)
 		const char* value = std::getenv(variable);
 		if (!value || !*value) return std::nullopt;
 		return std::string(value);
 #endif
 	}
 
+	/// @brief Free the libzip source if it is still owned (`zip_source_free()`).
 	Source::~Source() { reset(); }
 
+	/// @brief Move constructor: steal the raw handle and leave @p o empty.
 	Source::Source(Source&& o) noexcept
 		: source_(std::exchange(o.source_, nullptr)) {}
 
+	/// @brief Move assignment: free the current source, then steal @p o's handle.
 	Source& Source::operator=(Source&& o) noexcept {
 		if (this != &o) {
 			reset();
@@ -94,6 +112,8 @@ namespace Zip {
 		return *this;
 	}
 
+	/// @brief Implementation of Source::fromFile(): `zip_source_file_create()`.
+	/// @details The UTF-8 path is passed to libzip. The file is not opened here.
 	Source Source::fromFile(const std::filesystem::path& path, std::uint64_t start, std::int64_t length) {
 		const std::string name = detail::toUtf8(path);
 		zip_error_t ze;
@@ -106,6 +126,9 @@ namespace Zip {
 		return s;
 	}
 
+	/// @brief Implementation of Source::fromBuffer().
+	/// @details Uses `zip_source_buffer_create()` with `freep = 1`. The copy made with
+	/// `std::malloc()` belongs to libzip from then on; it is freed on the failure path here.
 	Source Source::fromBuffer(std::span<const std::byte> data) {
 		zip_error_t ze;
 		zip_error_init(&ze);
@@ -137,19 +160,24 @@ namespace Zip {
 		return s;
 	}
 
+	/// @brief Free the source if owned (`zip_source_free()`), then forget the handle.
 	void Source::reset() noexcept {
 		if (source_) zip_source_free(source_);
 		source_ = nullptr;
 	}
 
+	/// @brief Store the handles; the File now owns @p file.
 	File::File(zip_t* archive, zip_file_t* file)
 		: archive_(archive), file_(file) {}
 
+	/// @brief Close the file, ignoring errors, via reset().
 	File::~File() { reset(); }
 
+	/// @brief Move constructor: steal the handle and leave @p o closed.
 	File::File(File&& o) noexcept
 		: archive_(std::exchange(o.archive_, nullptr)), file_(std::exchange(o.file_, nullptr)) {}
 
+	/// @brief Move assignment: reset this file, then steal @p o's handle.
 	File& File::operator=(File&& o) noexcept {
 		if (this != &o) {
 			reset();
@@ -159,6 +187,8 @@ namespace Zip {
 		return *this;
 	}
 
+	/// @brief Implementation of File::read(): `zip_fread()`.
+	/// @details An empty buffer returns 0 without calling libzip.
 	std::size_t File::read(std::span<std::byte> buffer) {
 		if (!file_) throw Exception(ZIP_ER_INVAL, 0, "read on closed ZIP file");
 		if (buffer.empty()) return 0;
@@ -167,6 +197,7 @@ namespace Zip {
 		return static_cast<std::size_t>(n);
 	}
 
+	/// @brief Implementation of File::readAll(): repeated read() into 64 KiB chunks.
 	std::vector<std::byte> File::readAll() {
 		if (!file_) throw Exception(ZIP_ER_INVAL, 0, "readAll on closed ZIP file");
 		std::vector<std::byte> out;
@@ -180,6 +211,7 @@ namespace Zip {
 		return out;
 	}
 
+	/// @brief Implementation of File::seekable(): `zip_file_is_seekable()`.
 	bool File::seekable() const {
 		if (!file_) return false;
 		const int r = zip_file_is_seekable(file_);
@@ -187,12 +219,14 @@ namespace Zip {
 		return r != 0;
 	}
 
+	/// @brief Implementation of File::seek(): `zip_fseek()`.
 	void File::seek(std::int64_t offset, int whence) {
 		if (!file_) throw Exception(ZIP_ER_INVAL, 0, "seek on closed ZIP file");
 		if (zip_fseek(file_, static_cast<zip_int64_t>(offset), whence) < 0)
 			throwFileError(archive_, file_, "zip_fseek");
 	}
 
+	/// @brief Implementation of File::tell(): `zip_ftell()`.
 	std::int64_t File::tell() const {
 		if (!file_) throw Exception(ZIP_ER_INVAL, 0, "tell on closed ZIP file");
 		const auto p = zip_ftell(file_);
@@ -200,6 +234,9 @@ namespace Zip {
 		return static_cast<std::int64_t>(p);
 	}
 
+	/// @brief Implementation of File::close(): `zip_fclose()`.
+	/// @details The handle is cleared before the code is checked, so a throw still
+	/// leaves the object closed.
 	void File::close() {
 		if (!file_) return;
 		const int r = zip_fclose(file_);
@@ -208,17 +245,21 @@ namespace Zip {
 		if (r != 0) throw Exception(r, 0, "zip_fclose failed");
 	}
 
+	/// @brief Close the file with `zip_fclose()`, ignoring its result.
 	void File::reset() noexcept {
 		if (file_) zip_fclose(file_);
 		file_ = nullptr;
 		archive_ = nullptr;
 	}
 
+	/// @brief Discard uncommitted changes (`zip_discard()`) and release the archive.
 	Archive::~Archive() { discardNoThrow(); }
 
+	/// @brief Move constructor: steal handle, path, state and callbacks; @p o is left closed.
 	Archive::Archive(Archive&& o) noexcept
 		: archive_(std::exchange(o.archive_, nullptr)), path_(std::move(o.path_)), closed_(std::exchange(o.closed_, false)), callbacks_(std::move(o.callbacks_)) {}
 
+	/// @brief Move assignment: discard this archive, then steal @p o's state.
 	Archive& Archive::operator=(Archive&& o) noexcept {
 		if (this != &o) {
 			discardNoThrow();
@@ -230,19 +271,26 @@ namespace Zip {
 		return *this;
 	}
 
+	/// @brief Implementation of Archive::open(): forwards to the private constructor with
+	/// nativeOpenFlags(flags).
 	Archive Archive::open(const std::filesystem::path& path, OpenFlag flags) {
 		return Archive(path, nativeOpenFlags(flags));
 	}
 
+	/// @brief Implementation of Archive::create(): `ZIP_CREATE | ZIP_TRUNCATE`.
 	Archive Archive::create(const std::filesystem::path& path) {
 		return Archive(path, ZIP_CREATE | ZIP_TRUNCATE);
 	}
 
+	/// @brief Implementation of Archive::size(): `zip_get_num_entries()` with flags 0,
+	/// which counts entries removed but not yet committed.
 	std::size_t Archive::size() const {
 		ensureOpen();
 		return static_cast<std::size_t>(zip_get_num_entries(archive_, 0));
 	}
 
+	/// @brief Implementation of Archive::find(): `zip_name_locate()` with `ZIP_FL_ENC_UTF_8`.
+	/// @details Only `ZIP_ER_NOENT` maps to `std::nullopt`; other errors throw.
 	std::optional<std::size_t> Archive::find(std::string_view name) const {
 		ensureOpen();
 		std::string n(name);
@@ -256,6 +304,7 @@ namespace Zip {
 		return static_cast<std::size_t>(i);
 	}
 
+	/// @brief Implementation of Archive::entry(index): range check, then an Entry handle.
 	Entry Archive::entry(std::size_t index) {
 		ensureOpen();
 		if (index >= size())
@@ -263,47 +312,55 @@ namespace Zip {
 		return Entry(this, index);
 	}
 
+	/// @brief Implementation of Archive::entry(name): find(), then an Entry handle.
 	Entry Archive::entry(std::string_view name) {
 		const auto i = find(name);
 		if (!i) throw Exception(ZIP_ER_NOENT, 0, "ZIP entry not found: " + std::string(name));
 		return Entry(this, *i);
 	}
 
+	/// @brief Implementation of Archive::add(buffer): copies into a Source, then addSource().
 	std::size_t Archive::add(std::string_view name, std::span<const std::byte> data, bool overwrite) {
 		ensureOpen();
 		auto source = Source::fromBuffer(data);
 		return addSource(name, source, overwrite);
 	}
 
+	/// @brief Implementation of Archive::addFile(): a file Source, read at close().
 	std::size_t Archive::addFile(std::string_view name, const std::filesystem::path& file, bool overwrite) {
 		ensureOpen();
 		auto source = Source::fromFile(file);
 		return addSource(name, source, overwrite);
 	}
 
+	/// @brief Implementation of Archive::add(Source&&): hands the source to addSource().
 	std::size_t Archive::add(std::string_view name, Source&& source, bool overwrite) {
 		ensureOpen();
 		return addSource(name, source, overwrite);
 	}
 
+	/// @brief Implementation of Archive::replace(): buffer Source, then replaceSource().
 	void Archive::replace(std::size_t index, std::span<const std::byte> data) {
 		ensureOpen();
 		auto source = Source::fromBuffer(data);
 		replaceSource(index, source);
 	}
 
+	/// @brief Implementation of Archive::replaceFile(): file Source, then replaceSource().
 	void Archive::replaceFile(std::size_t index, const std::filesystem::path& file) {
 		ensureOpen();
 		auto source = Source::fromFile(file);
 		replaceSource(index, source);
 	}
 
+	/// @brief Implementation of Archive::remove(): `zip_delete()`; the removal is committed by close().
 	void Archive::remove(std::size_t index) {
 		ensureOpen();
 		if (zip_delete(archive_, static_cast<zip_uint64_t>(index)) < 0)
 			throwArchiveError(archive_, "zip_delete");
 	}
 
+	/// @brief Implementation of Archive::rename(): `zip_file_rename()` with `ZIP_FL_ENC_UTF_8`.
 	void Archive::rename(std::size_t index, std::string_view newName) {
 		ensureOpen();
 		std::string n(newName);
@@ -311,6 +368,7 @@ namespace Zip {
 			throwArchiveError(archive_, "zip_file_rename");
 	}
 
+	/// @brief Implementation of Archive::mkdir(): appends '/' if missing, then `zip_dir_add()`.
 	void Archive::mkdir(std::string_view name) {
 		ensureOpen();
 		std::string n(name);
@@ -319,6 +377,8 @@ namespace Zip {
 			throwArchiveError(archive_, "zip_dir_add");
 	}
 
+	/// @brief Implementation of Archive::setCompression(): range-checks the level, then
+	/// `zip_set_file_compression()`.
 	void Archive::setCompression(std::size_t index, Compression method, unsigned level) {
 		ensureOpen();
 		if (level > 9)
@@ -329,6 +389,8 @@ namespace Zip {
 			throwArchiveError(archive_, "zip_set_file_compression");
 	}
 
+	/// @brief Implementation of Archive::setEncryption(): `zip_file_set_encryption()`.
+	/// @details For Encryption::None the password pointer is null.
 	void Archive::setEncryption(std::size_t index, Encryption method, std::string_view password) {
 		ensureOpen();
 		const std::string p(password);
@@ -338,16 +400,19 @@ namespace Zip {
 			throwArchiveError(archive_, "zip_file_set_encryption");
 	}
 
+	/// @brief Implementation of Archive::compressionSupported(): `zip_compression_method_supported()`.
 	bool Archive::compressionSupported(Compression method, bool compress) {
 		return zip_compression_method_supported(
 			static_cast<zip_int32_t>(method), compress ? 1 : 0) != 0;
 	}
 
+	/// @brief Implementation of Archive::encryptionSupported(): `zip_encryption_method_supported()`.
 	bool Archive::encryptionSupported(Encryption method, bool encrypt) {
 		return zip_encryption_method_supported(
 			static_cast<zip_uint16_t>(method), encrypt ? 1 : 0) != 0;
 	}
 
+	/// @brief Implementation of Archive::supportedCompressions(): probes each known method in order.
 	std::vector<Compression> Archive::supportedCompressions(bool compress) {
 		std::vector<Compression> out;
 		for (const auto m : { Compression::Store, Compression::Deflate,
@@ -357,6 +422,7 @@ namespace Zip {
 		return out;
 	}
 
+	/// @brief Implementation of Archive::supportedEncryptions(): probes each known method in order.
 	std::vector<Encryption> Archive::supportedEncryptions(bool encrypt) {
 		std::vector<Encryption> out;
 		for (const auto m : { Encryption::AES128, Encryption::AES192,
@@ -365,11 +431,13 @@ namespace Zip {
 		return out;
 	}
 
+	/// @brief Implementation of Archive::libzipVersion(): `zip_libzip_version()`.
 	std::string_view Archive::libzipVersion() noexcept {
 		const char* v = zip_libzip_version();
 		return v ? std::string_view{ v } : std::string_view{ "unknown" };
 	}
 
+	/// @brief Implementation of Archive::openEntry(index): `zip_fopen_index()` with flags 0.
 	File Archive::openEntry(std::size_t index) {
 		ensureOpen();
 		auto* f = zip_fopen_index(archive_, index, 0);
@@ -377,12 +445,14 @@ namespace Zip {
 		return File(archive_, f);
 	}
 
+	/// @brief Implementation of Archive::openEntry(name): find(), then openEntry(index).
 	File Archive::openEntry(std::string_view name) {
 		const auto i = find(name);
 		if (!i) throw Exception(ZIP_ER_NOENT, 0, "ZIP entry not found: " + std::string(name));
 		return openEntry(*i);
 	}
 
+	/// @brief Implementation of Archive::openEntryEncrypted(): `zip_fopen_index_encrypted()`.
 	File Archive::openEntryEncrypted(std::size_t index, std::string_view password) {
 		ensureOpen();
 		const std::string p(password);
@@ -391,6 +461,7 @@ namespace Zip {
 		return File(archive_, f);
 	}
 
+	/// @brief Implementation of Archive::extractAll(): sequential Entry::extract() calls.
 	void Archive::extractAll(const std::filesystem::path& destination, ExtractOptions options) {
 		ensureOpen();
 		const std::size_t n = size();
@@ -398,6 +469,8 @@ namespace Zip {
 			entry(i).extract(destination, options);
 	}
 
+	/// @brief Implementation of Archive::copyFrom(): `zip_source_zip_file()` plus `zip_file_add()`.
+	/// @details The source is freed if the add fails. Data is read at close().
 	std::size_t Archive::copyFrom(Archive& source, std::size_t sourceIndex, std::string_view destinationName, bool overwrite) {
 		ensureOpen();
 		source.ensureOpen();
@@ -417,6 +490,9 @@ namespace Zip {
 		return static_cast<std::size_t>(r);
 	}
 
+	/// @brief Implementation of Archive::close(): `zip_close()`.
+	/// @details A callback exception stored in CallbackState takes precedence over
+	/// libzip's generic cancellation error. The archive is marked closed only on success.
 	void Archive::close() {
 		ensureOpen();
 		if (zip_close(archive_) < 0) {
@@ -431,6 +507,8 @@ namespace Zip {
 		callbacks_.reset();
 	}
 
+	/// @brief Implementation of Archive::setProgressCallback(): registers the progress and
+	/// cancel trampolines with a CallbackState owned by the archive.
 	void Archive::setProgressCallback(std::function<bool(double)> callback, double precision) {
 		ensureOpen();
 		if (!callback) {
@@ -449,6 +527,8 @@ namespace Zip {
 		callbacks_ = std::move(state);
 	}
 
+	/// @brief Implementation of Archive::setDefaultPassword(): `zip_set_default_password()`;
+	/// an empty string is passed as null, which clears it.
 	void Archive::setDefaultPassword(std::string_view password) {
 		ensureOpen();
 		const std::string p(password);
@@ -456,8 +536,11 @@ namespace Zip {
 			throwArchiveError(archive_, "zip_set_default_password");
 	}
 
+	/// @brief Forwards to discardNoThrow().
 	void Archive::discard() noexcept { discardNoThrow(); }
 
+	/// @brief Private constructor used by open() and create(): `zip_open()`, then a
+	/// throw on failure.
 	Archive::Archive(const std::filesystem::path& path, int flags)
 		: path_(path) {
 		const std::string u8 = detail::toUtf8(path);
@@ -470,11 +553,13 @@ namespace Zip {
 		}
 	}
 
+	/// @brief Throw `ZIP_ER_INVAL` unless the handle is non-null and not marked closed.
 	void Archive::ensureOpen() const {
 		if (!archive_ || closed_)
 			throw Exception(ZIP_ER_INVAL, 0, "ZIP archive is closed");
 	}
 
+	/// @brief Release the source and give it to `zip_file_add()`; free it if that fails.
 	std::size_t Archive::addSource(std::string_view name, Source& source, bool overwrite) {
 		if (!source.valid())
 			throw Exception(ZIP_ER_INVAL, 0, "invalid ZIP source");
@@ -490,6 +575,7 @@ namespace Zip {
 		return static_cast<std::size_t>(r);
 	}
 
+	/// @brief Release the source and give it to `zip_file_replace()`; free it if that fails.
 	void Archive::replaceSource(std::size_t index, Source& source) {
 		if (!source.valid())
 			throw Exception(ZIP_ER_INVAL, 0, "invalid ZIP source");
@@ -500,6 +586,8 @@ namespace Zip {
 		}
 	}
 
+	/// @brief Call `zip_discard()` if open, clear the handle, and drop callbacks after
+	/// the discard: libzip may still call them until then.
 	void Archive::discardNoThrow() noexcept {
 		if (archive_) zip_discard(archive_);
 		archive_ = nullptr;
@@ -507,6 +595,8 @@ namespace Zip {
 		callbacks_.reset();  // after zip_discard: libzip may call it until then
 	}
 
+	/// @brief Implementation of Entry::stat(): `zip_stat_index()`, copying only the fields
+	/// libzip marks valid.
 	Stat Entry::stat() const {
 		if (!archive_) throw Exception(ZIP_ER_INVAL, 0, "invalid ZIP entry");
 		archive_->ensureOpen();
@@ -529,20 +619,28 @@ namespace Zip {
 		return r;
 	}
 
+	/// @brief Implementation of Entry::open(): forwards to Archive::openEntry(index).
 	File Entry::open() const {
 		if (!archive_) throw Exception(ZIP_ER_INVAL, 0, "invalid ZIP entry");
 		return archive_->openEntry(index_);
 	}
 
+	/// @brief Implementation of Entry::openEncrypted(): forwards to openEntryEncrypted().
 	File Entry::openEncrypted(std::string_view password) const {
 		if (!archive_) throw Exception(ZIP_ER_INVAL, 0, "invalid ZIP entry");
 		return archive_->openEntryEncrypted(index_, password);
 	}
 
+	/// @brief Implementation of Entry::readAll(): `open().readAll()`.
 	std::vector<std::byte> Entry::readAll() const {
 		return open().readAll();
 	}
 
+	/// @brief Implementation of Entry::extract(). The steps and their order are listed
+	/// in the Algorithm section of the declaration in Zip.h.
+	/// @details Path checks run before any file system change. The target is opened
+	/// only after the member opened successfully, so a wrong password does not touch an
+	/// existing file. The catch block removes a partially written target.
 	void Entry::extract(const std::filesystem::path& destination, ExtractOptions options) const {
 		namespace fs = std::filesystem;
 		if (!archive_) throw Exception(ZIP_ER_INVAL, 0, "invalid ZIP entry");

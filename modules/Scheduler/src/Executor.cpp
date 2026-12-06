@@ -1,3 +1,8 @@
+/**
+ * @file Executor.cpp
+ * @brief Implementation of ThreadPoolExecutor: FIFO queue, workers, and shutdown.
+ * @details The public contract and the workerLoop and shutdown algorithms are documented in Executor.h.
+ */
 #include <TK4CPP/Scheduler/Executor.h>
 
 namespace TK4CPP::Scheduler {

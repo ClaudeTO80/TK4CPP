@@ -11,7 +11,7 @@ TK4CPP ("Toolkit 4 C++") is a modular C++23 framework built with CMake. Each mod
 from scratch (Process, Thread, Encode, Utility), others wrap third-party libraries (Logging → spdlog,
 XML → libxml2, Zip → libzip, JWT → jwt-cpp).
 
-Version 0.1.0, early development. The repository is mid-integration: several modules were imported
+Version 1.0.0 (documented as such; several modules are still early development). The repository is mid-integration: several modules were imported
 from standalone projects and still carry their old build files. Treat the *Known problems* section
 below as authoritative for the state at the time of writing, and re-check before relying on it.
 
@@ -74,9 +74,9 @@ Test executables land in `build/bin/`.
 Presets: `debug` (Ninja, `-Werror`), `release`, `debug-clang`, `static`, `docs`, `msvc` (Windows).
 The binary directory is `build/<preset>`.
 
-Doxygen is not installed in the verified environment and no root `docs/CMakeLists.txt` exists, so
-`TK4CPP_BUILD_DOCS=ON` only prints a warning. `modules/Zip` has its own Doxyfile and doc build
-(`TK4CPP_ZIP_BUILD_DOCS`, needs Doxygen and Graphviz).
+The root documentation is built with `cmake -S . -B build -DTK4CPP_BUILD_DOCS=ON && cmake --build build --target docs`
+(Doxygen 1.9 and Graphviz; see `docs/README.md`). The workflow `.github/workflows/docs.yml` publishes it to the
+`gh-pages` branch. `modules/Zip` also has its own Doxyfile and doc build (`TK4CPP_ZIP_BUILD_DOCS`).
 
 ## Architecture
 
@@ -196,8 +196,8 @@ by building and running as described under *Working rules*.
    `TK4CPP_MODULE_DEPENDS_*` in the root `CMakeLists.txt`, which only declares `TK4CPP_MODULE_DEPENDS_XML`.
 8. **Metadata placeholders (still open, re-verified 2026-11-19).** The root `project()` has
    `HOMEPAGE_URL "https://github.com/OWNER/TK4CPP"`; `THIRD_PARTY_NOTICES.md` lacks entries for spdlog and
-   libzip. The `.github/workflows/docs.yml` workflow exists in the tree but was not checked against the
-   docs layout described in the former README.
+   libzip. The version is now 1.0.0 (`project()` in the root `CMakeLists.txt`). The docs workflow publishes to
+   `gh-pages`; GitHub Pages must be set to deploy from that branch once.
 9. **Unverified:** Windows, macOS, Clang, `TK4CPP_CXX_STANDARD=20`, sanitizer builds
    (`TK4CPP_PROCESS_SANITIZE`), the Doxygen builds, the `msvc` and `debug-clang` presets, the `Logging` and `Process`
    standalone builds. Zip is verified on Linux only, with libzip 1.12.1 built from `3rdParty/libzip` (see the table below);

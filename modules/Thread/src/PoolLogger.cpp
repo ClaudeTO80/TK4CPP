@@ -1,3 +1,8 @@
+/**
+ * @file PoolLogger.cpp
+ * @brief Implementation of PoolLogger: the line formats, the timestamp, and the stream or sink output.
+ * @details The line formats are listed in the file documentation of PoolLogger.h.
+ */
 #include "TK4CPP/ThreadPool/PoolLogger.h"
 
 #include <chrono>
@@ -7,10 +12,21 @@
 #include <iostream>
 #include <sstream>
 
+/**
+ * @brief Implementation of the TK4CPP::TP namespace for the logger.
+ */
 namespace TK4CPP::TP {
 
+/**
+ * Helpers private to this translation unit.
+ */
 namespace {
 
+/**
+ * @brief Returns the local time as "YYYY-MM-DD HH:MM:SS.mmm".
+ * @details Uses localtime_r on POSIX and localtime_s on Windows, both thread-safe. The millisecond field comes from
+ *          the system clock's time since the epoch, modulo one second.
+ */
 std::string timestamp() {
     const auto now = std::chrono::system_clock::now();
     const std::time_t t = std::chrono::system_clock::to_time_t(now);
@@ -26,10 +42,18 @@ std::string timestamp() {
     return os.str();
 }
 
+/**
+ * @brief Formats a duration in microseconds as milliseconds with three decimals, with the suffix "ms".
+ */
 std::string millis(std::chrono::microseconds us) {
     return std::format("{:.3f}ms", static_cast<double>(us.count()) / 1000.0);
 }
 
+/**
+ * @brief Returns the task's name, or "?" for a null task.
+ * @details Returns a reference to either the task's own name or a static string, so the result is valid while the
+ *          task is alive, or forever for the static string.
+ */
 const std::string& nameOf(const std::shared_ptr<ITask>& t) {
     static const std::string unknown = "?";
     return t ? t->name() : unknown;
@@ -37,18 +61,32 @@ const std::string& nameOf(const std::shared_ptr<ITask>& t) {
 
 } // namespace
 
+/**
+ * @brief Delegates to the two-argument constructor with default options.
+ */
 PoolLogger::PoolLogger(ThreadPool& pool) : PoolLogger(pool, Options{}) {}
 
+/**
+ * @brief Replaces null streams by the standard streams, then subscribes.
+ */
 PoolLogger::PoolLogger(ThreadPool& pool, Options options) : _opt(std::move(options)) {
     if (!_opt.out) _opt.out = &std::cout;
     if (!_opt.err) _opt.err = &std::cerr;
     subscribe(pool);
 }
 
+/**
+ * @brief Disconnects every subscription. The Connection destructors would do the same; the explicit loop makes it visible.
+ */
 PoolLogger::~PoolLogger() {
     for (auto& c : _connections) c.disconnect();
 }
 
+/**
+ * @brief Forwards to the sink, or formats and writes the line to the stream under the mutex.
+ * @details The timestamp is computed before the lock is taken. The newline and the flush are part of the locked
+ *          write, so each line appears whole.
+ */
 void PoolLogger::write(LogLevel level, const std::string& line) {
     if (_opt.sink) {
         _opt.sink(level, line);
@@ -60,6 +98,11 @@ void PoolLogger::write(LogLevel level, const std::string& line) {
     (level == LogLevel::Error ? *_opt.err : *_opt.out) << full << std::flush;
 }
 
+/**
+ * @brief Connects the handlers for the categories set in the options.
+ * @details Each category block checks its flag with hasCategory() and adds the handlers for its events. Each
+ *          handler formats the line and calls write() at the level listed in the file documentation.
+ */
 void PoolLogger::subscribe(ThreadPool& pool) {
     EventBus& bus = pool.events();
 

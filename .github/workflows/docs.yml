@@ -1,17 +1,20 @@
 name: Documentation
 
+# Builds the Doxygen documentation and publishes it to the gh-pages branch.
+# GitHub Pages must be configured once in the repository settings:
+#   Settings -> Pages -> Build and deployment -> Source: "Deploy from a branch",
+#   Branch: gh-pages, folder: / (root).
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: docs-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,23 +24,42 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+
       - name: Install Doxygen and Graphviz
         run: sudo apt-get update && sudo apt-get install -y doxygen graphviz
-      - name: Generate documentation
+
+      - name: Configure and generate documentation
         run: |
           cmake -S . -B build -DTK4CPP_BUILD_DOCS=ON -DTK4CPP_BUILD_TESTS=OFF
           cmake --build build --target docs
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+
+      - name: Report documentation warnings
+        run: |
+          LOG=build/docs/doxygen-warnings.log
+          echo "Doxygen warnings: $(grep -c 'warning:' "$LOG" || true)"
+          echo "Undocumented symbols: $(grep -c 'not documented' "$LOG" || true)"
+
+      - name: Upload documentation artifact
+        uses: actions/upload-artifact@v4
         with:
+          name: tk4cpp-docs
           path: build/docs/html
 
-  deploy:
+  publish:
     needs: build
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tk4cpp-docs
+          path: site
+
+      - name: Publish to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: site
+          force_orphan: true
+          commit_message: "docs: publish TK4CPP documentation from ${{ github.sha }}"

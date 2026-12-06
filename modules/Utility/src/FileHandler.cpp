@@ -1,3 +1,10 @@
+/**
+ * @file FileHandler.cpp
+ * @brief Implementation of the static FileHandler methods.
+ * @details Each method is documented with its declaration in FileHandler.h. This file adds the error paths: most methods
+ *          catch std::filesystem::filesystem_error and turn it into a result value, but some non-ec overloads let the
+ *          exception escape (see the warnings in FileHandler.h).
+ */
 #include <string>
 #include <vector>
 #include <iostream>
@@ -11,29 +18,61 @@
 using namespace TK4CPP;
 using namespace TK4CPP::Utility;
 
+/**
+ * @brief Text overload of exists(); see FileHandler.h.
+ * @param path Path as text.
+ * @return True if the path exists.
+ */
 bool FileHandler::exists(const std::string& path)
 {
 	return exists(std::filesystem::path(path));
 }
+/**
+ * @brief Path overload of exists(); throws on error, as documented in FileHandler.h.
+ * @param path Path to check.
+ * @return True if the path exists.
+ */
 bool FileHandler::exists(const std::filesystem::path& path)
 {
 	return std::filesystem::exists(path);
 }
 
+/**
+ * @brief Text overload of isFile(); errors are swallowed and yield false.
+ * @param path Path as text.
+ * @return True if the path is a regular file.
+ */
 bool FileHandler::isFile(const std::string& path) {
 	std::error_code ec;
 	return std::filesystem::is_regular_file(std::filesystem::path(path), ec);
 }
 
+/**
+ * @brief Path overload of isFile(); may throw std::filesystem::filesystem_error.
+ * @param path Path to test.
+ * @return True if the path is a regular file.
+ */
 bool FileHandler::isFile(const std::filesystem::path& path) {
 	return std::filesystem::is_regular_file(path);
 }
 
+/**
+ * @brief Join two path fragments with operator/; see concatNames() in FileHandler.h.
+ * @param parent Leading part.
+ * @param child  Trailing part.
+ * @return parent / child.
+ */
 std::filesystem::path FileHandler::concatNames(const std::filesystem::path& parent, const std::filesystem::path& child)
 {
 	return parent / child;
 }
 
+/**
+ * @brief Absolute form of a path; returns the input on error.
+ * @details Calls std::filesystem::absolute() inside a try block and returns the input text if it throws.
+ * @param path Relative or absolute path.
+ * @return The absolute path as text, or @p path unchanged.
+ */
 std::string FileHandler::getFullName(const std::string& path) {
 	try {
 		return std::filesystem::absolute(path).string();
@@ -43,28 +82,55 @@ std::string FileHandler::getFullName(const std::string& path) {
 	}
 }
 
+/**
+ * @brief File name of a path; see getFileName() in FileHandler.h.
+ * @param path Path to examine.
+ * @return The file name, or an empty string.
+ */
 std::string FileHandler::getFileName(const std::filesystem::path& path)
 {
 	std::string empty("");
 	return path.has_filename() ? path.filename().string() : empty;
 }
 
+/**
+ * @brief Text overload of getFileName().
+ * @param path Path as text.
+ * @return The file name, or an empty string.
+ */
 std::string FileHandler::getFileName(const std::string& path)
 {
 	return getFileName(std::filesystem::path(path));
 }
 
+/**
+ * @brief Extension of a path, including the dot; see getExtension() in FileHandler.h.
+ * @param path Path to examine.
+ * @return The extension, or an empty string.
+ */
 std::string FileHandler::getExtension(const std::filesystem::path& path)
 {
 	std::string empty("");
 	return path.has_extension() ? path.extension().string() : empty;
 }
 
+/**
+ * @brief Text overload of getExtension().
+ * @param path Path as text.
+ * @return The extension, or an empty string.
+ */
 std::string FileHandler::getExtension(const std::string& path)
 {
 	return getExtension(std::filesystem::path(path));
 }
 
+/**
+ * @brief Binary-unit size text; see sizeToString() in FileHandler.h for the algorithm.
+ * @details The unit table is scanned from EB down to KB. The first divisor not larger than @p size is used, and the
+ *          value is written through a std::stringstream with the default precision.
+ * @param size Size in bytes.
+ * @return The formatted text.
+ */
 std::string FileHandler::sizeToString(unsigned long long size)
 {
 	struct Unit { unsigned long long divisor; const char* label; };
@@ -84,10 +150,36 @@ std::string FileHandler::sizeToString(unsigned long long size)
 	return ss.str();
 }
 
+/**
+ * @brief Text overload of writeStringToFile(); delegates to the path overload.
+ * @param path     Path as text.
+ * @param content  Data to write.
+ * @param behavior Action when the file exists.
+ * @return The name written, or an empty path.
+ */
 std::filesystem::path FileHandler::writeStringToFile(const std::string& path, const std::string& content, WriteBehavior behavior) {
 	return writeStringToFile(std::filesystem::path(path), content, behavior);
 }
 
+/**
+ * @brief Write a string to a file, with the WriteBehavior policy for an existing file.
+ * @details Opens the target in binary truncate mode and writes through robustWrite(). For RenameExisting and RenameNew the
+ *          suffixed name is generated by generateSuffixedName().
+ * @par Algorithm
+ *      1. If the file does not exist, go to step 5.
+ *      2. Overwrite: continue to step 5.
+ *      3. RenameExisting: move the existing file to the first free suffixed name (moveFile); on failure return an empty path.
+ *         Continue to step 5.
+ *      4. RenameNew: write the content to the first free suffixed name and return that name (or an empty path on failure).
+ *         Skip: return an empty path without writing.
+ *      5. Open the original path for writing (truncating), write the content through robustWrite(), and return the path.
+ * @par Complexity
+ *      O(n) in the content length, plus one existence test per candidate suffix.
+ * @param path     Target path.
+ * @param content  Data to write.
+ * @param behavior Action when the file exists.
+ * @return The name that holds the data, or an empty path on failure or when skipped.
+ */
 std::filesystem::path FileHandler::writeStringToFile(const std::filesystem::path& path, const std::string& content, WriteBehavior behavior) {
 	namespace fs = std::filesystem;
 	fs::path filePath(path);
@@ -114,10 +206,10 @@ std::filesystem::path FileHandler::writeStringToFile(const std::filesystem::path
 		case WriteBehavior::Overwrite:
 			break; // Proceed to overwrite
 		case WriteBehavior::RenameExisting: {
-			// Usa FileHandler::exists per verificare l'esistenza
+			// Use FileHandler::exists to check that the file exists
 			if (FileHandler::exists(filePath.string())) {
 				fs::path newName = generateSuffixedName(filePath);
-				// Usa FileHandler::moveFile per rinominare
+				// Use FileHandler::moveFile to rename the existing file
 				if (!FileHandler::moveFile(filePath.string(), newName.string()).first) {
 					return ""; // Fallito il rename
 				}
@@ -143,6 +235,14 @@ std::filesystem::path FileHandler::writeStringToFile(const std::filesystem::path
 	return path;
 }
 
+/**
+ * @brief Write @p content to @p ofs and turn every failure into a false result.
+ * @details Sets the exception mask to failbit|badbit (this is a persistent side effect on the stream) and inserts the
+ *          content. Each kind of exception is caught, a message is written to std::cerr, and false is returned.
+ * @param ofs     Open output stream.
+ * @param content Data to write.
+ * @return True if the insertion completed.
+ */
 bool FileHandler::robustWrite(std::ofstream& ofs, const std::string& content) {
 	try {
 		ofs.exceptions(std::ofstream::failbit | std::ofstream::badbit);
@@ -163,6 +263,11 @@ bool FileHandler::robustWrite(std::ofstream& ofs, const std::string& content) {
 	}
 	return false;
 }
+/**
+ * @brief Read a whole file as text; returns "" if it cannot be opened (and also for an empty file).
+ * @param path File to read.
+ * @return The content, or an empty string.
+ */
 std::string FileHandler::readStringFromFile(const std::string& path) {
 	std::ifstream ifs(path, std::ios::in | std::ios::binary);
 	if (!ifs) return "";
@@ -170,6 +275,11 @@ std::string FileHandler::readStringFromFile(const std::string& path) {
 	return content;
 }
 
+/**
+ * @brief Read a whole file into a byte vector; see readByteFromFile() in FileHandler.h for the algorithm.
+ * @param path File to read.
+ * @return The bytes (empty vector for an empty file), or nullptr on failure.
+ */
 std::shared_ptr<std::vector<std::byte>> FileHandler::readByteFromFile(const std::string& path)
 {
 	if (path.empty()) return nullptr;
@@ -194,6 +304,13 @@ std::shared_ptr<std::vector<std::byte>> FileHandler::readByteFromFile(const std:
 	return buf;
 }
 
+/**
+ * @brief Names of the regular files directly inside a folder; see listFiles() in FileHandler.h.
+ * @details Uses range-for over directory_iterator inside a try block. An exception stops the iteration, and the names
+ *          found so far are returned.
+ * @param folderPath Folder to list.
+ * @return The file names, possibly partial.
+ */
 std::vector<std::string> FileHandler::listFiles(const std::string& folderPath)
 {
 	std::vector<std::string> files;
@@ -214,6 +331,11 @@ std::vector<std::string> FileHandler::listFiles(const std::string& folderPath)
 	return files;
 }
 
+/**
+ * @brief Text overload of removeFile(); rejects an empty path before delegating.
+ * @param filePath File path as text.
+ * @return (success, message).
+ */
 std::pair<bool, std::string> FileHandler::removeFile(const std::string& filePath)
 {
 	// Validate input path
@@ -223,6 +345,13 @@ std::pair<bool, std::string> FileHandler::removeFile(const std::string& filePath
 	return removeFile(std::filesystem::path(filePath));
 }
 
+/**
+ * @brief Remove one regular file; never throws.
+ * @details Checks in this order: empty path, existence, regular file. Then calls std::filesystem::remove(). Every
+ *          std::filesystem_error and every other exception is caught and written into the message.
+ * @param filePath File to remove.
+ * @return (true, "") on success; (false, message) otherwise.
+ */
 std::pair<bool, std::string> FileHandler::removeFile(const std::filesystem::path& filePath)
 {
 	std::pair<bool, std::string> output(false, "");
@@ -262,6 +391,21 @@ std::pair<bool, std::string> FileHandler::removeFile(const std::filesystem::path
 	return output;
 }
 
+/**
+ * @brief Copy a regular file with a CopyBehavior policy; see copyFile() in FileHandler.h.
+ * @details Branches on whether the destination exists. Filesystem errors are caught and their text returned. The
+ *          RenameExisting branch renames the old destination with std::rename() before copying.
+ * @par Algorithm
+ *      1. If the destination does not exist: copy with copy_options::none.
+ *      2. FailIfExists: return (false, "Destination file exists.").
+ *      3. OverwriteIfExists: copy with overwrite_existing.
+ *      4. RenameExisting: rename the destination to the first free suffixed name; then copy to the original path.
+ *      5. RenameNew: copy to the first free suffixed name (the name is not returned to the caller).
+ * @param sourcePath Source file.
+ * @param destPath   Destination file.
+ * @param behavior   Policy when the destination exists.
+ * @return (success, message).
+ */
 std::pair<bool, std::string> FileHandler::copyFile(const std::string& sourcePath, const std::string& destPath, CopyBehavior behavior)
 {
 	std::pair<bool, std::string> output(false, "");
@@ -321,6 +465,22 @@ std::pair<bool, std::string> FileHandler::copyFile(const std::string& sourcePath
 	return output;
 }
 
+/**
+ * @brief Move (rename) a regular file with a WriteBehavior policy; see moveFile() in FileHandler.h.
+ * @details The source must exist and be a regular file, and an existing destination must also be a regular file. The
+ *          policy then decides what happens to the destination. Filesystem errors are caught and their text returned.
+ * @par Algorithm
+ *      1. Reject a missing or non-regular source, and a destination that exists but is not a regular file.
+ *      2. Overwrite: remove the destination (the result of remove() is not checked).
+ *      3. RenameExisting: rename the destination to a free suffixed name with std::rename().
+ *      4. RenameNew: rename the source to a free suffixed name and return success at once.
+ *      5. Skip: return (false, "...skipped").
+ *      6. Rename the source to the destination with std::filesystem::rename().
+ * @param sourcePath Source file.
+ * @param destPath   Destination path.
+ * @param behavior   Policy when the destination exists.
+ * @return (success, message).
+ */
 std::pair<bool, std::string> FileHandler::moveFile(const std::string& sourcePath, const std::string& destPath, WriteBehavior behavior)
 {
 	using namespace std::filesystem;
@@ -379,16 +539,32 @@ std::pair<bool, std::string> FileHandler::moveFile(const std::string& sourcePath
 	}
 }
 
+/**
+ * @brief Text overload of getFileSize(); delegates with the regular-file check on.
+ * @param filePath Path as text.
+ * @return The size, or the unsigned maximum on failure.
+ */
 unsigned long long FileHandler::getFileSize(const std::string& filePath)
 {
 	return getFileSize(std::filesystem::path(filePath));
 }
 
+/**
+ * @brief Path overload of getFileSize(); delegates with the regular-file check on.
+ * @param filePath Path to the file.
+ * @return The size, or the unsigned maximum on failure.
+ */
 unsigned long long FileHandler::getFileSize(const std::filesystem::path& filePath)
 {
 	return getFileSize(filePath, true);
 }
 
+/**
+ * @brief Size of an entry with an optional regular-file check; see the header for the algorithm and warnings.
+ * @param filePath Path to the entry.
+ * @param check    Require a regular file.
+ * @return The size, or the unsigned maximum on failure.
+ */
 unsigned long long FileHandler::getFileSize(const std::filesystem::path& filePath, bool check)
 {
 	if (!FileHandler::exists(filePath) || (check && !FileHandler::isFile(filePath)))
@@ -401,11 +577,25 @@ unsigned long long FileHandler::getFileSize(const std::filesystem::path& filePat
 	}
 }
 
+/**
+ * @brief Current working directory; see getCurrentPath() in FileHandler.h.
+ * @details Calls std::filesystem::current_path() without an error code, so a failure throws.
+ * @return The working directory.
+ */
 std::filesystem::path FileHandler::getCurrentPath()
 {
 	return std::filesystem::current_path();
 }
 
+/**
+ * @brief First entry named @p childName below @p parent; see findChild() in FileHandler.h.
+ * @details Iterates with range-for, once recursively or once at the top level, and returns on the first name match.
+ *          Errors (including a failing increment) are caught and the empty path is returned.
+ * @param parent    Folder to search.
+ * @param childName File name to match.
+ * @param recursive Search subfolders too.
+ * @return The match, or an empty path.
+ */
 std::filesystem::path FileHandler::findChild(const std::filesystem::path& parent, const std::string& childName, bool recursive)
 {
 	std::filesystem::path empty{ "" };

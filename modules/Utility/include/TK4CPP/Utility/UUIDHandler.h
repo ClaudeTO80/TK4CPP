@@ -1,6 +1,9 @@
 /**
  * @file UUIDHandler.h
  * @brief Generation of RFC 9562 universally unique identifiers.
+ * @details Three versions are provided: random (version 4), time-ordered with 100 ns ticks (version 6) and
+ *          Unix-millisecond time-ordered (version 7). The bit layouts are documented on each generator. All the
+ *          generated values use the RFC 9562 variant (bits 10xx in octet 8).
  * @since 0.1.0
  * @see https://www.rfc-editor.org/rfc/rfc9562
  */
@@ -21,13 +24,36 @@ namespace TK4CPP
          *
          * All generators return the canonical lower-case textual form
          * (<tt>xxxxxxxx-xxxx-Vxxx-Nxxx-xxxxxxxxxxxx</tt>) and are thread-safe.
+         *
+         * @details
+         * The textual form has 32 hex digits in five groups (8-4-4-4-12), so it is 36 characters long. The
+         * version is the first hex digit of the third group (V) and the variant is the first hex digit of the fourth
+         * group (N), which is always 8, 9, a or b.
+         *
+         * Thread safety: Generate_V4() uses a thread-local random device, so it needs no lock. Generate_V6() and
+         * Generate_V7() share a clock state protected by one internal mutex. The class has no instances, so there is
+         * no per-object state.
+         *
+         * @warning The generators do not use the MAC address; the node field of version 6 is random.
+         * @see https://www.rfc-editor.org/rfc/rfc9562
          */
         class TK4CPP_UTILITY_EXPORT UUIDHandler
         {
         public:
             /**
              * @brief Generates a random (version 4) UUID.
+             * @details
+             * Of the 128 bits, 122 are random. The version nibble (0100) is written into the high nibble of octet 6
+             * and the variant bits (10) into the two high bits of octet 8.
+             * @par Algorithm
+             *      1. Fill the 16 octets with 32-bit words from a thread-local std::random_device, four octets per word.
+             *      2. Set octet 6 to (octet 6 AND 0F) OR 0x40.
+             *      3. Set octet 8 to (octet 8 AND 3F) OR 0x80.
+             *      4. Format the octets as lower-case hex with dashes after octets 4, 6, 8 and 10.
+             * @par Complexity
+             *      O(1) per call, one random-device read per four octets.
              * @return The UUID as a 36-character string.
+             * @throws std::runtime_error (from std::random_device) if the platform entropy source cannot be opened.
              * @note Randomness comes from <tt>std::random_device</tt>.
              */
             static std::string Generate_V4();
@@ -40,6 +66,30 @@ namespace TK4CPP
              * strictly increasing, so they sort lexicographically in generation order.
              * The node field is random (with the multicast bit set, as RFC 9562 requires
              * when the MAC address is not used).
+             *
+             * The 60-bit timestamp counts 100 ns ticks since the Gregorian epoch 1582-10-15T00:00:00Z. Let
+             * \f$ t_{\text{unix}} \f$ be the Unix time in nanoseconds divided by 100. The tick count is
+             * \f[
+             *   T = t_{\text{unix}} + 122192928000000000, \qquad 122192928000000000 = 141427 \cdot 86400 \cdot 10^{7},
+             * \f]
+             * where 141427 is the number of days from 1582-10-15 to 1970-01-01. The bits are laid out as in RFC 9562:
+             * octets 0..3 hold \f$ T_{59..28} \f$, octets 4..5 hold \f$ T_{27..12} \f$, the low nibble of octet 6 holds
+             * \f$ T_{11..8} \f$ (the high nibble is the version 6), and octet 7 holds \f$ T_{7..0} \f$. Octet 8 holds the
+             * variant and the 14-bit clock sequence is random, as are the 47 bits of the node after the multicast bit.
+             *
+             * @par Algorithm
+             *      1. Read the system clock before taking the lock and convert it to 100 ns ticks plus the Gregorian offset.
+             *         Then take the state mutex.
+             *      2. If the result is not greater than the last value issued by this process, use the last value + 1.
+             *         Store the result as the last value.
+             *      3. Release the mutex. Fill octets 8..15 with random bits and set the multicast bit (bit 0 of octet 10).
+             *      4. Write the 60-bit timestamp into octets 0..7 as above.
+             *      5. Set the version (6) and the variant, then format as text.
+             * @par Complexity
+             *      O(1) per call. The mutex is held only while the timestamp is read and stored.
+             * @note The strict ordering holds within one process. Two processes can produce equal timestamps, because
+             *       the node field is random.
+             * @note If the clock moves backwards, the generator keeps issuing increasing values until the clock catches up.
              */
             static std::string Generate_V6();
 
@@ -49,6 +99,27 @@ namespace TK4CPP
              * @details
              * The first 48 bits hold the Unix time in milliseconds. Values generated by the same
              * process are strictly increasing, so they sort lexicographically in generation order.
+             *
+             * The layout is: \f$ M_{47..0} \f$ = Unix milliseconds in octets 0..5; the version nibble 7 and the
+             * 12-bit counter \f$ C \f$ in octets 6..7 (rand_a); the variant and 62 random bits in octets 8..15 (rand_b).
+             * \f[
+             *   M = \lfloor t_{\text{ms}} \rfloor, \qquad 0 \le C \le 4095.
+             * \f]
+             * @par Algorithm
+             *      1. Read the current Unix time in milliseconds, \f$ t \f$, before taking the state mutex.
+             *         Then take the mutex.
+             *      2. If \f$ t \f$ is greater than the last millisecond value \f$ M_{\text{last}} \f$, store \f$ M = t \f$
+             *         and reset the counter to 0.
+             *      3. Otherwise increment the counter. If it exceeds 4095, borrow the next millisecond:
+             *         \f$ M = M_{\text{last}} + 1 \f$ and the counter becomes 0.
+             *      4. Release the mutex. Fill octets 8..15 with random bits, write \f$ M \f$ into octets 0..5 and the
+             *         counter into the low 12 bits of octets 6..7.
+             *      5. Set the version (7) and the variant, then format as text.
+             * @par Complexity
+             *      O(1) per call. At most 4096 values are issued per millisecond; beyond that the generator runs ahead of
+             *      the clock by borrowing future milliseconds.
+             * @note The counter keeps the values ordered inside one millisecond; the random part of octets 8..15 is not
+             *       used for ordering.
              */
             static std::string Generate_V7();
         };

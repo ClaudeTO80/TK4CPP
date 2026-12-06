@@ -1,3 +1,10 @@
+/**
+ * @file XmlLibxml2.cpp
+ * @brief Implementation of the libxml2 backend (LibXml2Attribute, LibXml2Element, LibXml2Document).
+ * @ingroup xml
+ * @details Internal file. The member functions are documented at their declarations in TK4CPP/XML/XmlLibxml2.h.
+ */
+
 #include "TK4CPP/XML/XmlLibxml2.h"
 
 #include <climits>
@@ -26,16 +33,41 @@ namespace TK4CPP
 			 *
 			 * libxml2 frees only the nodes reachable from the document, so freshly created or detached
 			 * elements are tracked here and released with the document.
+			 * @invariant orphans holds exactly the element nodes that have no parent and are not part of the document tree. Attaching a node removes it from orphans; detaching it adds it back.
 			 */
 			struct DocState
 			{
+				/**
+				 * @brief The libxml2 document; freed by the destructor after the orphans.
+				 */
 				xmlDocPtr doc{ nullptr };
+				/**
+				 * @brief Parentless element nodes owned by this state (see the invariant above).
+				 */
 				std::set<xmlNodePtr> orphans;
 
+				/**
+				 * @brief Creates an empty state with no document.
+				 */
 				DocState() = default;
+				/**
+				 * @brief Not copyable: the state owns libxml2 nodes.
+				 */
 				DocState(const DocState&) = delete;
+				/**
+				 * @brief Not assignable: the state owns libxml2 nodes.
+				 */
 				DocState& operator=(const DocState&) = delete;
 
+				/**
+				 * @brief Releases the detached nodes, then the libxml2 document.
+				 * @par Algorithm
+				 * 1. For each orphan whose parent is null, call xmlFreeNode(), which frees its subtree.
+				 * 2. If doc is non-null, call xmlFreeDoc(), which frees the attached tree.
+				 *
+				 * @par Complexity
+				 * \f$ O(N) \f$ in the number of nodes N owned by this state.
+				 */
 				~DocState()
 				{
 					for (xmlNodePtr node : orphans)
@@ -49,26 +81,47 @@ namespace TK4CPP
 
 		namespace
 		{
+			/**
+			 * @brief Shorthand for detail::DocState inside this file.
+			 */
 			using detail::DocState;
 
+			/**
+			 * @brief Initializes libxml2 once.
+			 * @details A function-local static is initialized exactly once, so concurrent first calls are safe.
+			 */
 			void ensureInit()
 			{
 				static const bool initialised = (xmlInitParser(), true);
 				(void)initialised;
 			}
 
+			/**
+			 * @brief Views a std::string as a libxml2 string.
+			 * @warning The pointer is valid only while the argument string lives.
+			 */
 			const xmlChar* xc(const std::string& s) { return reinterpret_cast<const xmlChar*>(s.c_str()); }
 
+			/**
+			 * @brief Copies a libxml2 string; a null pointer gives an empty string.
+			 */
 			std::string str(const xmlChar* s)
 			{
 				return s ? std::string(reinterpret_cast<const char*>(s)) : std::string();
 			}
 
+			/**
+			 * @brief Tells whether name is a non-empty XML Name (xmlValidateName()).
+			 * @details Colons are allowed by the XML Name production, so prefixed names such as a:b are valid.
+			 */
 			bool validName(const std::string& name)
 			{
 				return !name.empty() && xmlValidateName(xc(name), 0) == 0;
 			}
 
+			/**
+			 * @brief Returns the qualified name of an element: prefix:name when a namespace prefix is set, otherwise name.
+			 */
 			std::string qname(const xmlNode* node)
 			{
 				if (node->ns && node->ns->prefix)
@@ -76,6 +129,9 @@ namespace TK4CPP
 				return str(node->name);
 			}
 
+			/**
+			 * @brief Returns the qualified name of an attribute: prefix:name when a namespace prefix is set, otherwise name.
+			 */
 			std::string qname(const xmlAttr* attr)
 			{
 				if (attr->ns && attr->ns->prefix)
@@ -83,11 +139,18 @@ namespace TK4CPP
 				return str(attr->name);
 			}
 
+			/**
+			 * @brief True for text and CDATA nodes.
+			 */
 			bool isText(const xmlNode* node)
 			{
 				return node->type == XML_TEXT_NODE || node->type == XML_CDATA_SECTION_NODE;
 			}
 
+			/**
+			 * @brief Finds an attribute by qualified name.
+			 * @return The attribute, or nullptr.
+			 */
 			xmlAttrPtr findAttribute(xmlNodePtr node, const std::string& name)
 			{
 				for (xmlAttrPtr a = node->properties; a; a = a->next)
@@ -96,6 +159,10 @@ namespace TK4CPP
 				return nullptr;
 			}
 
+			/**
+			 * @brief Finds the first child element with the given qualified name.
+			 * @return The element, or nullptr.
+			 */
 			xmlNodePtr findChildElement(xmlNodePtr parent, const std::string& name)
 			{
 				for (xmlNodePtr c = parent->children; c; c = c->next)
@@ -136,6 +203,9 @@ namespace TK4CPP
 				return node;
 			}
 
+			/**
+			 * @brief Wraps a node in a LibXml2Element that shares the document state.
+			 */
 			std::shared_ptr<IXmlElement> wrap(const std::shared_ptr<DocState>& state, xmlNodePtr node)
 			{
 				return std::make_shared<LibXml2Element>(state, node);
@@ -284,7 +354,7 @@ namespace TK4CPP
 				if (p == other->m_node)
 					return nullptr;
 
-			// Unlink explicitly: older libxml2 releases (2.9) do not detach a node from its previous parent.
+			// Unlink explicitly so the child leaves its previous parent. Whether xmlAddChild() detaches an already linked node was not verified across libxml2 releases, so it is not relied on.
 			xmlUnlinkNode(other->m_node);
 			m_state->orphans.erase(other->m_node);
 			if (!xmlAddChild(m_node, other->m_node)) {
@@ -359,7 +429,7 @@ namespace TK4CPP
 				return false;
 			}
 
-			// No network access, no entity substitution, no DTD loading; blank text between elements is dropped.
+			// No network access, no entity substitution, no DTD loading; whitespace-only text that libxml2 classifies as ignorable is dropped (XML_PARSE_NOBLANKS).
 			constexpr int options = XML_PARSE_NONET | XML_PARSE_NOBLANKS | XML_PARSE_NOERROR | XML_PARSE_NOWARNING;
 
 			xmlParserCtxtPtr ctxt = xmlNewParserCtxt();
@@ -463,7 +533,8 @@ namespace TK4CPP
 				return wrap(m_state, copy);
 			}
 
-			// Generic path for foreign implementations: names, attributes and text only.
+			// Generic path for foreign implementations: names, attributes, text and child elements (recursively).
+			// Warning: the results of xmlSetProp() and xmlAddChild() are not checked here, and if std::bad_alloc is thrown part-way the nodes already built are not freed.
 			std::function<xmlNodePtr(const std::shared_ptr<IXmlElement>&)> clone;
 			clone = [&](const std::shared_ptr<IXmlElement>& src) -> xmlNodePtr {
 				xmlNodePtr node = xmlNewDocNode(m_state->doc, nullptr, xc(src->name()), nullptr);

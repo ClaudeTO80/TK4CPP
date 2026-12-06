@@ -28,6 +28,8 @@ The main interfaces provided are:
     - IXmlElement: Represents an XML element, supporting hierarchical structure, attributes, and text content. See: https://www.w3schools.com/xml/xml_elements.asp
     - IXmlDocument: Represents an entire XML document, supporting loading, saving, and manipulation. See: https://www.w3schools.com/xml/xml_dom.asp
     - These interfaces are designed for extensibility and can be implemented using various XML libraries.
+
+         * IXmlDocument serializes to a string through saveToString(); file output is provided by XMLManager::saveToFile().
 They support common XML operations such as parsing, editing, and serialization.
 @par Example
 
@@ -79,6 +81,10 @@ XML Tutorials: https://www.w3schools.com/xml/
  
 namespace TK4CPP
 {
+	/**
+	 * @namespace TK4CPP::XML
+	 * @brief Abstract XML interfaces, the libxml2 backend and the XMLManager factory.
+	 */
 	namespace XML
 	{
         /**
@@ -110,6 +116,9 @@ namespace TK4CPP
          */
         class TK4CPP_XML_EXPORT IXmlAttribute {
         public:
+            /**
+             * @brief Virtual destructor.
+             */
             virtual ~IXmlAttribute() = default;
             /**
              * @brief Returns the name of the attribute.
@@ -147,6 +156,9 @@ namespace TK4CPP
          */
         class TK4CPP_XML_EXPORT IXmlElement {
         public:
+            /**
+             * @brief Virtual destructor.
+             */
             virtual ~IXmlElement() = default;
 
             /**
@@ -158,18 +170,21 @@ namespace TK4CPP
             /**
              * @brief Returns the value (text content) of the element.
              * @return Value as a string.
+             * @note The interface does not fix which text is returned. The libxml2 backend returns the concatenated direct text and CDATA children, without child elements (see LibXml2Element::value()).
              */
             virtual std::string value() const = 0;
 
             /**
              * @brief Sets the name of the element.
              * @param name New name.
+             * @note The libxml2 backend ignores names that are not valid XML names.
              */
             virtual void setName(const std::string& name) = 0;
 
             /**
              * @brief Sets the value (text content) of the element.
              * @param value New value.
+             * @note The libxml2 backend keeps child elements and replaces only the text content.
              */
             virtual void setValue(const std::string& value) = 0;
 
@@ -192,6 +207,8 @@ namespace TK4CPP
 
             /**
              * @brief Returns the parent of the element, or nullptr if it does not exist.
+             * @return shared_ptr to the parent element, or nullptr for the root and for a detached element.
+             * @note The libxml2 backend returns nullptr when the element has no parent element (root or detached).
              */
             virtual std::shared_ptr<IXmlElement> parent() const = 0;
 
@@ -218,6 +235,7 @@ namespace TK4CPP
              * @brief Sets or updates an attribute.
              * @param name Name.
              * @param value Value.
+             * @note The libxml2 backend replaces the value of an existing attribute in place, keeping its position, and ignores invalid names.
              */
             virtual void setAttribute(const std::string& name, const std::string& value) = 0;
 
@@ -231,6 +249,7 @@ namespace TK4CPP
              * @brief Adds a new child with the specified name.
              * @param name Name of the child.
              * @return shared_ptr to the new child.
+             * @note The libxml2 backend returns nullptr if name is not a valid XML name.
              */
             virtual std::shared_ptr<IXmlElement> appendChild(const std::string& name) = 0;
 
@@ -245,19 +264,39 @@ namespace TK4CPP
              *
              * @see https://www.w3schools.com/xml/xml_elements.asp
              * @since 0.1.0.0
+             * @note The libxml2 backend returns nullptr when the child is rejected (see LibXml2Element::appendElement() for the conditions). A child already in the tree is moved.
              */
             virtual std::shared_ptr<IXmlElement> appendElement(const std::shared_ptr<IXmlElement>& child) = 0;
 
             /**
              * @brief Removes a child.
              * @param child shared_ptr to the child to remove.
+             * @note The libxml2 backend detaches the child, which stays valid and can be appended again. It does nothing if child is not a direct child.
              */
             virtual void removeChild(std::shared_ptr<IXmlElement> child) = 0;
 
+			/**
+			 * @brief Tells whether a descendant exists at a path of child element names.
+			 * @param path Slash-separated child names, for example "Person/Addresses/Address".
+			 * @return true if getChild() finds an element at path, false otherwise.
+			 * @see getChild
+			 */
 			virtual bool hasChild(const std::string& path) const = 0;
 
+            /**
+             * @brief Finds a descendant by a slash-separated path of child element names.
+             * @param path Slash-separated child names, for example "Person/Addresses/Address".
+             * @return shared_ptr to the element, or nullptr if the path is empty, malformed or not found.
+             * @note Each segment selects the first child element with that name. The path is not an XPath expression.
+             */
             virtual std::shared_ptr<IXmlElement> getChild(const std::string& path) = 0;
 
+            /**
+             * @brief Finds a descendant by a slash-separated path of child element names (const overload).
+             * @param path Slash-separated child names, for example "Person/Addresses/Address".
+             * @return shared_ptr to the element, or nullptr if the path is empty, malformed or not found.
+             * @note Each segment selects the first child element with that name. The path is not an XPath expression.
+             */
             virtual std::shared_ptr<IXmlElement> getChild(const std::string& path) const = 0;
 
         };
@@ -270,7 +309,7 @@ namespace TK4CPP
          *
          * The IXmlDocument interface provides an abstraction for an entire XML document.
          * It supports loading XML data from files or strings, accessing and manipulating the root element,
-         * creating new elements, saving the document to files or strings, and importing elements from other documents.
+         * creating new elements, serializing the document to a string (file output is provided by XMLManager::saveToFile()), and importing elements from other documents.
          *
          * This interface is designed to facilitate the management of XML documents in a flexible and extensible way.
          * It is suitable for parsing, editing, and generating XML data, and can be implemented using various XML libraries.
@@ -286,37 +325,48 @@ namespace TK4CPP
          *     auto root = doc->root();
          *     root->setName("Root");
          *     auto child = doc->createElement("Child");
-         *     root->appendChild(child);
-         *     doc->saveToFile("output.xml");
+         *     root->appendElement(child);
+         *     TK4CPP::XML::XMLManager::saveToFile(doc, "output.xml");
          * }
          * @endcode
          *
          * @note This is an abstract interface; concrete implementations must provide the actual storage and logic.
-         * @note The encoding and standalone properties are available for document-level configuration.
+         * @note The encoding and standalone properties are protected members for implementations; LibXml2Document exposes them through setEncoding() and setStandalone().
          * @since 0.1.0.0
          */
         class TK4CPP_XML_EXPORT IXmlDocument {
         public:
+            /**
+             * @brief Virtual destructor.
+             */
             virtual ~IXmlDocument() = default;
 
             /**
              * @brief Loads the XML document from a file.
              * @param path Path to the XML file.
              * @return True if loading succeeds, false otherwise.
+             * @note The libxml2 backend leaves the document unchanged when loading fails; LibXml2Document::lastError() gives the reason.
              */
             virtual bool loadFromFile(const std::string& path) = 0;
 
+            /**
+             * @brief Loads the XML document from a file given as a filesystem path.
+             * @param path Path to the XML file.
+             * @return True if loading succeeds, false otherwise.
+             */
             virtual bool loadFromFile(const std::filesystem::path& path) = 0;
             /**
              * @brief Loads the XML document from a string.
              * @param xmlContent XML content as a string.
              * @return True if loading succeeds, false otherwise.
+             * @note The libxml2 backend leaves the document unchanged when parsing fails.
              */
             virtual bool loadFromString(const std::string& xmlContent) = 0;
 
             /**
              * @brief Gets the root element of the document.
              * @return Shared pointer to the root element.
+             * @note Returns nullptr when the document has no root element.
              */
             virtual std::shared_ptr<IXmlElement> root() const = 0;
 
@@ -324,6 +374,7 @@ namespace TK4CPP
              * @brief Creates a new element with the given name.
              * @param name Name of the new element.
              * @return Shared pointer to the newly created element.
+             * @note The new element is detached; attach it with IXmlElement::appendElement(). The libxml2 backend returns nullptr for an invalid name.
              */
             virtual std::shared_ptr<IXmlElement> createElement(const std::string& name) = 0;
 
@@ -337,6 +388,7 @@ namespace TK4CPP
             /**
              * @brief Serializes the XML document to a string.
              * @return XML content as a string.
+             * @note The libxml2 backend returns an empty string when the document has no root element.
              */
             virtual std::string saveToString() const = 0;
 
@@ -344,6 +396,7 @@ namespace TK4CPP
              * @brief Imports a child element from another document.
              * @param source Shared pointer to the source element.
              * @return Shared pointer to the imported element.
+             * @note The copy is detached; attach it with IXmlElement::appendElement(). The libxml2 backend returns nullptr when source is null.
              */
             virtual std::shared_ptr<IXmlElement> importChild(
                 const std::shared_ptr<IXmlElement>& source) = 0;
@@ -351,11 +404,13 @@ namespace TK4CPP
         protected:
             /**
              * @brief Encoding used for the document (default: UTF-8).
+             * @note Written into the XML declaration when the document is serialized. LibXml2Document::setEncoding() changes it.
              */
             std::string m_encoding{ "UTF-8" };
 
             /**
              * @brief Indicates if the document is standalone (default: true).
+             * @note LibXml2Document::setStandalone() changes it. In the libxml2 backend true writes standalone="yes" and false omits the attribute.
              */
             bool m_standalone{ true };
         };
@@ -376,12 +431,12 @@ namespace TK4CPP
         concept isXmlDocument = std::is_base_of_v<IXmlDocument, T>;
 
         /**
-         * @brief Concept that checks if a type is a std::shared_ptr to IXmlDocument or to a derived type.
+         * @brief Concept satisfied by a pointer-like type whose element_type is IXmlDocument or a class derived from it.
          * @ingroup xml
          * @since 0.1.0.0
          *
-         * This concept is satisfied if the type is std::shared_ptr<IXmlDocument> or
-         * std::shared_ptr<T> where T derives from IXmlDocument.
+         * The concept inspects only the nested element_type member, so it holds for std::shared_ptr<IXmlDocument>
+         * std::shared_ptr<T> with T derived from IXmlDocument, and for any other type with the same member.
          *
          * @see IXmlDocument
          * @code
@@ -431,11 +486,13 @@ namespace TK4CPP
              * @code
              * auto doc = XMLManager::create<MyXmlDocument>("RootElement");
              * @endcode
+             * @pre T::create(const std::string&) must exist and return a value convertible to std::shared_ptr<IXmlDocument>.
+             * @throws Exceptions thrown by T::create() propagate unchanged.
              */
             template<isXmlDocument T>
             static std::shared_ptr<IXmlDocument> create(const std::string& rootName)
             {
-                // The following assumes T has a constructor that accepts a rootName.
+                // T::create(rootName) is called, so T must provide that static factory.
                 return T::create(rootName);
             }
 
@@ -452,6 +509,7 @@ namespace TK4CPP
             ///
             /// @see IXmlDocument::saveToString()
             /// @see https://www.w3schools.com/xml/xml_dom.asp XML DOM Reference
+            /// @pre doc must not be null; it is dereferenced without a check.
             template<isXmlDocumentPtr T>
             static std::string saveToString(T doc)
             {
@@ -494,6 +552,9 @@ namespace TK4CPP
             //!
             //! @link https://www.w3schools.com/xml/xml_dom.asp XML DOM Reference @endlink
             //! @link https://en.cppreference.com/w/cpp/filesystem/path C++ std::filesystem::path @endlink
+            //! @pre doc must not be null; saveToString() dereferences it.
+            //! @note If the parent directory is missing and createParent is false, nothing is written and false is returned.
+            //! @warning WriteBehavior::Skip on an existing file makes the call return false, because writeStringToFile() then returns an empty path.
             template<isXmlDocumentPtr T>
             static bool saveToFile(
                 T doc,
@@ -534,6 +595,7 @@ namespace TK4CPP
              * @return True if the document was saved successfully, false otherwise.
              * @see saveToFile(T, const std::string&, TK4CPP::Utility::FileHandler::WriteBehavior, bool)
              * @since 0.1.0.0
+             * @pre doc must not be null.
              */
             template<isXmlDocumentPtr T>
             static bool saveToFile(T doc, const std::string& filename, TK4CPP::Utility::FileHandler::WriteBehavior bh)
@@ -553,6 +615,7 @@ namespace TK4CPP
              * @return True if the document was saved successfully, false otherwise.
              * @see saveToFile(T, const std::string&, TK4CPP::Utility::FileHandler::WriteBehavior, bool)
              * @since 0.1.0.0
+             * @pre doc must not be null.
              */
             template<isXmlDocumentPtr T>
             static bool saveToFile(T doc, const std::string& filename)
@@ -574,6 +637,15 @@ namespace TK4CPP
             // * @see saveToFile(T, const std::string&, TK4CPP::Utility::FileHandler::WriteBehavior, bool)
             // * @since 0.1.0.0
             // */
+            /**
+             * @brief Saves the XML document to a file with the Overwrite behaviour, creating missing parent directories only when createParent is true.
+             * @tparam T Type of the XML document pointer, must satisfy @ref isXmlDocumentPtr.
+             * @param doc The XML document to save (shared pointer).
+             * @param filename The target file path where the XML will be saved.
+             * @param createParent If true, creates missing parent directories; if false, fails when the parent is missing.
+             * @pre doc must not be null.
+             * @return True if the document was saved successfully, false otherwise.
+             */
             template<isXmlDocumentPtr T>
             static bool saveToFile(T doc, const std::string& filename, bool createParent)
             {
@@ -593,6 +665,8 @@ namespace TK4CPP
             /// @see TK4CPP::Utility::FileHandler
             /// @link https://www.w3schools.com/xml/xml_dom.asp XML DOM Reference @endlink
             /// @since 0.1.0.0
+            /// @warning An empty file and an unreadable file are indistinguishable: TK4CPP::Utility::FileHandler::readStringFromFile() returns an empty string for both, so an empty document is returned.
+            /// @warning Parse errors are not reported: the result of loadFromString() is discarded, so the returned document has no root element. Use the LibXml2Document methods and lastError() to get the reason.
             template<isXmlDocument T>
             static std::shared_ptr<T> loadFromFile(const std::filesystem::path& filename)
             {
@@ -611,6 +685,8 @@ namespace TK4CPP
             /// @see IXmlDocument::loadFromString
             /// @link https://www.w3schools.com/xml/xml_dom.asp XML DOM Reference @endlink
             /// @since 0.1.0.0
+            /// @note The parser is called only when content is not empty.
+            /// @warning Parse errors are not reported: a document that is not well-formed is returned without a root element.
             template<isXmlDocument T>
             static std::shared_ptr<T> loadFromString(const std::string& content)
             {

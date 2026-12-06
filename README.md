@@ -514,3 +514,12 @@ written yet.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Documentation
+
+The API reference, the algorithm descriptions and the development manual are generated with
+Doxygen. Build them locally with `cmake -S . -B build -DTK4CPP_BUILD_DOCS=ON` followed by
+`cmake --build build --target docs`; see [`docs/README.md`](docs/README.md) for the details. The
+published site is produced by `.github/workflows/docs.yml` on the `gh-pages` branch.
+
+Open items and their closing criteria are listed in [`TODO.md`](TODO.md).
