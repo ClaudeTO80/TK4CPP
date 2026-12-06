@@ -52,9 +52,9 @@ TEST(JsonError, ToStringNamesEveryCode) {
     EXPECT_EQ(JSON::toString(ErrorCode::OutOfRange), "OutOfRange");
 }
 
-TEST(JsonBackend, NameIsOneOfTheTwoBackends) {
+TEST(JsonBackend, NameIsOneOfTheSupportedBackends) {
     const auto name = JSON::backend();
-    EXPECT_TRUE(name == "jsoncpp" || name == "picojson") << name;
+    EXPECT_TRUE(name == "jsoncpp" || name == "picojson" || name == "nlohmann") << name;
 }
 
 // ─────────────────────────────────────────────
@@ -229,11 +229,12 @@ TEST(JsonParse, UnicodeEscapeOfSurrogatePairIsDecoded) {
 TEST(JsonParse, LargeIntegerPrecisionIsBackendDependent) {
     constexpr std::string_view text = "9007199254740993"; // 2^53 + 1
     const Value v = mustParse(text);
-    if (JSON::backend() == "jsoncpp") {
-        EXPECT_EQ(v.asInt64().value(), 9007199254740993LL);
-    } else {
+    if (JSON::backend() == "picojson") {
         // picojson stores numbers as double: 2^53 + 1 rounds to 2^53.
         EXPECT_EQ(v.asInt64().value(), 9007199254740992LL);
+    } else {
+        // jsoncpp and nlohmann/json keep 64-bit integers exact.
+        EXPECT_EQ(v.asInt64().value(), 9007199254740993LL);
     }
 }
 

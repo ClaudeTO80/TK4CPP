@@ -5,11 +5,12 @@
  * The functions in this header delegate to the backend chosen with `TK4CPP_JSON_BACKEND`:
  * - `JSONCPP`: jsoncpp, compiled into the module.
  * - `PICOJSON`: picojson, header-only.
+ * - `NLOHMANN`: nlohmann/json, header-only.
  *
- * Both backends accept strict RFC 8259 JSON: comments, single quotes, `NaN`/`Infinity` and
- * trailing characters after the top-level value are rejected. Input may be a scalar at the top
- * level. Nesting depth is limited by the backend: jsoncpp rejects documents nested more than
- * 1000 levels; picojson has no such limit, so very deep input can exhaust the stack.
+ * All backends accept strict RFC 8259 JSON: comments, trailing commas, single quotes, `NaN`/`Infinity`
+ * and trailing characters after the top-level value are rejected. Input may be a scalar at the top
+ * level. Nesting depth is limited only by jsoncpp, which rejects documents nested more than 1000
+ * levels; picojson and nlohmann/json have no such limit, so very deep input can exhaust the stack.
  */
 #pragma once
 
@@ -51,7 +52,7 @@ TK4CPP_JSON_EXPORT std::string serialize(const Value& value, SerializeOptions op
 
 /**
  * @brief Name of the backend this build uses.
- * @return `"jsoncpp"` or `"picojson"`; a static string, never empty.
+ * @return `"jsoncpp"`, `"picojson"` or `"nlohmann"`; a static string, never empty.
  */
 TK4CPP_JSON_EXPORT std::string_view backend() noexcept;
 

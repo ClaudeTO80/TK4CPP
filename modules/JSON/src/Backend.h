@@ -1,8 +1,9 @@
 /**
  * @file Backend.h
  * @brief Private interface between TK4CPP::JSON and the parser backend chosen at build time.
- * @details Exactly one of `backend/JsonCppBackend.cpp` or `backend/PicoJsonBackend.cpp` is compiled
- *          into the module. Both implement the functions declared here. This header is not installed.
+ * @details Exactly one of `backend/JsonCppBackend.cpp`, `backend/PicoJsonBackend.cpp` or
+ *          `backend/NlohmannBackend.cpp` is compiled into the module. Each implements the functions
+ *          declared here. This header is not installed.
  */
 #pragma once
 
@@ -31,7 +32,7 @@ std::string backendSerialize(const Value& value, bool pretty);
 
 /**
  * @brief Name of the backend.
- * @return `"jsoncpp"` or `"picojson"`.
+ * @return `"jsoncpp"`, `"picojson"` or `"nlohmann"`.
  */
 std::string_view backendName() noexcept;
 

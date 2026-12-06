@@ -13,10 +13,14 @@
  *  - Every other number is held as a **Real** (`double`).
  *  - `asInt64()` accepts an Integer, and a Real whose value is integral and fits in `int64_t`.
  *  - `asDouble()` accepts both kinds.
- *  - The jsoncpp backend keeps integers beyond 2^53 exact; the picojson backend stores every
- *    number as `double`, so such integers lose precision there. Unsigned values above
- *    `INT64_MAX` are held as Real by both backends.
+ *  - The jsoncpp and nlohmann/json backends keep integers beyond 2^53 exact; the picojson backend
+ *    stores every number as `double`, so such integers lose precision there. Unsigned values above
+ *    `INT64_MAX` are held as Real by all backends.
  *  - Non-finite reals (NaN, infinity) are serialized as `null`.
+ *
+ * @par Strings
+ *  - Strings are expected to be valid UTF-8. The jsoncpp and picojson backends write invalid bytes
+ *    through unchanged; the nlohmann/json backend replaces them with U+FFFD on output.
  *
  * @par Objects
  *  - Object keys are stored in a `std::map`, so iteration and serialization are sorted by key

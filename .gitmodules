@@ -16,3 +16,6 @@
 [submodule "3rdParty/picojson"]
 	path = 3rdParty/picojson
 	url = https://github.com/kazuho/picojson
+[submodule "3rdParty/nlohmann-json"]
+	path = 3rdParty/nlohmann-json
+	url = https://github.com/nlohmann/json

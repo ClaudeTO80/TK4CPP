@@ -26,6 +26,12 @@ TK4CPP itself is MIT licensed (see `LICENSE`). It bundles or uses the following 
 - License: MIT, Copyright (C) 1998-2012 Daniel Veillard and contributors (full text in `3rdParty/libxml2/Copyright`)
 - Used by: `XML` module (implementation detail, no libxml2 header is part of the public API)
 
+## nlohmann/json 3.12.0 (vendored in `3rdParty/nlohmann-json`)
+
+- Project: https://github.com/nlohmann/json
+- License: MIT, Copyright (c) 2013-2026 Niels Lohmann (full text in `3rdParty/nlohmann-json/LICENSE.MIT`)
+- Used by: `JSON` module (selected with `TK4CPP_JSON_BACKEND=NLOHMANN`, header-only, implementation detail)
+
 ## GoogleTest 1.15.2 (tests only, downloaded at configure time, not distributed)
 
 - Project: https://github.com/google/googletest
