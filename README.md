@@ -5,7 +5,7 @@
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C?logo=c%2B%2B&logoColor=white)](https://en.cppreference.com/w/cpp/23)
 [![CMake ≥ 3.23](https://img.shields.io/badge/CMake-%E2%89%A5%203.23-064F8C?logo=cmake&logoColor=white)](https://cmake.org)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)](#build)
-[![Version](https://img.shields.io/badge/version-0.1.0-blue)](CMakeLists.txt)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue)](CMakeLists.txt)
 [![Status](https://img.shields.io/badge/status-early%20development-orange)](#build-status)
 [![Last commit](https://img.shields.io/github/last-commit/ClaudeTO80/TK4CPP)](https://github.com/ClaudeTO80/TK4CPP/commits/main)
 
@@ -16,7 +16,7 @@ modern-C++ wrappers around well-known third-party libraries (spdlog, libxml2, li
 Every module is a separate CMake component with its own namespace, can be enabled or disabled
 independently, and is built as a shared library, a static library, or both.
 
-> **Status: early development (0.1.0).** APIs may still change. See [Build status](#build-status)
+> **Status: early development (1.1.0).** APIs may still change. See [Build status](#build-status)
 > for what has actually been verified.
 
 - Language: C++23 (`std::expected`, `std::move_only_function`, `std::jthread`, ...)
@@ -44,7 +44,7 @@ independently, and is built as a shared library, a static library, or both.
 | `Utility` | `TK4CPP_BUILD_UTILITY`   | `TK4CPP::Utility`  | Typed `Value` / `Properties`, file and folder helpers, `Version`, UUID v4/v6/v7, system information |
 | `JSON`    | `TK4CPP_BUILD_JSON`      | `TK4CPP::JSON`     | Backend-independent JSON value, parser and serializer; backend chosen with `TK4CPP_JSON_BACKEND` (`JSONCPP` default, `PICOJSON` or `NLOHMANN`) |
 | `JWT`     | `TK4CPP_BUILD_JWT`       | `TK4CPP::JWT`      | JSON Web Token creation and validation (HS256) on top of jwt-cpp |
-| `XML`     | `TK4CPP_BUILD_XML`       | `TK4CPP::XML`      | XML documents: abstract interfaces plus a libxml2 backend |
+| `XML`     | `TK4CPP_BUILD_XML`       | `TK4CPP::XML`      | XML documents: abstract interfaces plus a backend chosen with `TK4CPP_XML_BACKEND` (`LIBXML2` default or `TINYXML2`) |
 | `Encode`  | `TK4CPP_BUILD_ENCODE`    | `TK4CPP::Encode`   | Base64 and URL percent-encoding codecs with incremental, stream, file and folder support |
 | `Logging` | `TK4CPP_BUILD_LOGGING`   | `TK4CPP::Logging`  | spdlog-based logging with observers and notifications |
 | `Process` | `TK4CPP_BUILD_PROCESS`   | `TK4CPP::Process`  | Cross-platform child-process execution (no shell), output capture, process-tree ownership |
@@ -80,6 +80,7 @@ git submodule update --init --recursive
 | `3rdParty/jwt-cpp`    | `JWT`     | always when `JWT` is built (header-only) |
 | `3rdParty/spdlog`     | `Logging` | unless `TK4CPP_LOGGING_USE_SYSTEM_SPDLOG=ON` (header-only) |
 | `3rdParty/libxml2`    | `XML`     | only when no suitable system libxml2 ≥ 2.9 is found (see [XML](#xml)) |
+| `3rdParty/tinyxml2`   | `XML`     | only with `TK4CPP_XML_BACKEND=TINYXML2`, when no system tinyxml2 is found (see [XML](#xml)) |
 | `3rdParty/libzip`     | `Zip`     | only when no suitable installed libzip ≥ 1.11 is found (see [Zip](#zip)) |
 
 Without the submodules the configure step fails (for example `Logging: bundled spdlog not found`).
@@ -131,6 +132,8 @@ Module-specific options:
 
 | Option | Module | Meaning |
 | ------ | ------ | ------- |
+| `TK4CPP_XML_BACKEND` = `LIBXML2` \| `TINYXML2` | XML | Parser behind `TK4CPP::XML` (default `LIBXML2`); only the chosen one is compiled |
+| `TK4CPP_TINYXML2_SOURCE` = `AUTO` \| `SYSTEM` \| `VENDORED` | XML | Where tinyxml2 comes from with the `TINYXML2` backend (default `AUTO`) |
 | `TK4CPP_LIBXML2_SOURCE` = `AUTO` \| `SYSTEM` \| `VENDORED` | XML | Where libxml2 comes from (default `AUTO`) |
 | `TK4CPP_LIBXML2_ROOT`, `_DIR`, `_INCLUDE_DIR`, `_LIBRARY`, `_STATIC_LIB`, `_EXTRA_LIBS` | XML | Use a pre-installed libxml2, see [XML](#xml) |
 | `TK4CPP_LIBZIP_SOURCE` = `AUTO` \| `SYSTEM` \| `VENDORED` | Zip | Where libzip comes from (default `AUTO`) |
@@ -144,7 +147,7 @@ Module-specific options:
 ## Build status
 
 Continuous integration (`.github/workflows/ci.yml`) builds and tests every push to `main` and every
-pull request on Linux (GCC, Clang), Windows (MSVC, MinGW-w64) and macOS (AppleClang), with
+pull request on Linux (GCC, Clang), Windows (MinGW-w64) and macOS (AppleClang), with
 `TK4CPP_WARNINGS_AS_ERRORS=ON`. The badge at the top shows the current result.
 
 Last verified locally on **2026-10-27** against commit `34069e8`: Ubuntu 24.04, GCC 13.3, CMake 3.28.3,
@@ -162,7 +165,14 @@ The 110 ctest entries cover every module: GoogleTest cases (Logging, Utility, JW
 GoogleTest executable each for Encode and Thread, `process_tests` and `process_tests_forkpath` for
 Process, and the Zip test programs (static and shared) plus the compiled documentation snippets.
 
-**Not verified locally:** Windows, macOS, Clang, `TK4CPP_CXX_STANDARD=20`, sanitizer builds, the
+XML module, re-verified on **2026-12-06** (commit `cb16464`, GCC 13.3, CMake 3.28.3, Ninja, Linux):
+`TK4CPP_XML_tests` runs 28 GoogleTest cases, and all of them pass with the `TINYXML2` backend (static,
+shared, with the system tinyxml2 11.0.0, and in a Debug build with AddressSanitizer and UBSan, with no
+reports) and with the default `LIBXML2` backend (static). An external project built against the installed
+package with `find_package(TK4CPP COMPONENTS XML)` compiles and runs. These are GoogleTest cases, not ctest entries.
+
+**Not verified locally:** Windows, macOS, Clang (Clang 18 with libstdc++ 13 cannot compile the Thread
+module, which lacks `std::expected`; see [TODO](TODO.md)), `TK4CPP_CXX_STANDARD=20`, sanitizer builds, the
 Doxygen build, and the CMake presets other than the plain configuration above.
 
 Known limitations:
@@ -175,6 +185,8 @@ Known limitations:
 - `TK4CPP_BUILD_DOCS=ON` only prints a warning: there is no root `docs/CMakeLists.txt` yet, so the
   `docs` target does not exist and the `Documentation` workflow cannot build it.
 - `JWT` uses a hardcoded HS256 key, see [JWT](#jwt).
+- The `TINYXML2` backend writes UTF-8 only; `setEncoding()` changes the encoding name in the XML
+  declaration and nothing else.
 
 ## Using TK4CPP in your project
 
@@ -271,11 +283,46 @@ jwt-cpp is an implementation detail: none of its headers is part of the public A
 ### XML
 
 Namespace `TK4CPP::XML`, headers in `TK4CPP/XML/`. Abstract interfaces (`IXmlDocument`,
-`IXmlElement`, `IXmlAttribute`), a libxml2 implementation (`LibXml2Document`, `LibXml2Element`,
-`LibXml2Attribute`) and an `XMLManager` helper. libxml2 is a private dependency: no libxml2 header is
-part of the public API. The design goal is XXE-safe parsing without network access.
+`IXmlElement`, `IXmlAttribute`) and an `XMLManager` helper. Two backends implement the interfaces, and
+exactly one is compiled, chosen at configure time with `TK4CPP_XML_BACKEND`:
 
-libxml2 selection (`TK4CPP_LIBXML2_SOURCE`):
+| `TK4CPP_XML_BACKEND` | Classes | Header | Options |
+| -------------------- | ------- | ------ | ------- |
+| `LIBXML2` (default) | `LibXml2Document`, `LibXml2Element`, `LibXml2Attribute` | `TK4CPP/XML/XmlLibxml2.h` | `TK4CPP_LIBXML2_*`, see below |
+| `TINYXML2` | `TinyXml2Document`, `TinyXml2Element`, `TinyXml2Attribute` | `TK4CPP/XML/XmlTinyXml2.h` | `TK4CPP_TINYXML2_SOURCE` |
+
+Neither libxml2 nor tinyxml2 is part of the public API: no header of either library is installed or
+included by the public headers. Both backends ignore external entities and never load them over the
+network.
+
+```sh
+cmake -S . -B build -DTK4CPP_XML_BACKEND=TINYXML2
+```
+
+```cpp
+#include <TK4CPP/XML/XmlTinyXml2.h>
+
+auto doc = TK4CPP::XML::TinyXml2Document::create("People");
+doc->root()->appendChild("Person")->setAttribute("name", "Alice");
+std::string xml = doc->saveToString();
+```
+
+The two backends differ in these points:
+
+- `TINYXML2` writes UTF-8 only. `setEncoding()` changes the name in the declaration and nothing else;
+  libxml2 transcodes the output to the declared encoding.
+- `TINYXML2` checks names with a built-in, ASCII-based check of the XML Name production. libxml2 uses
+  its own validation.
+
+tinyxml2 selection (`TK4CPP_TINYXML2_SOURCE`, `TINYXML2` backend only):
+
+| Value | Behaviour |
+| ----- | --------- |
+| `AUTO` (default) | system tinyxml2 if `find_package(tinyxml2 CONFIG)` finds it, otherwise `3rdParty/tinyxml2` |
+| `SYSTEM` | system package only, error if missing |
+| `VENDORED` | always the bundled copy (built statically, symbols kept private on Linux) |
+
+libxml2 selection (`TK4CPP_LIBXML2_SOURCE`, `LIBXML2` backend):
 
 | Value | Behaviour |
 | ----- | --------- |
@@ -300,8 +347,8 @@ cmake -S . -B build -DTK4CPP_LIBXML2_INCLUDE_DIR=/opt/libxml2/include/libxml2 \
 ```
 
 Combining these options with `TK4CPP_LIBXML2_SOURCE=VENDORED` is an error. A consumer of the *static*
-XML library has to find the same libxml2 again (`CMAKE_PREFIX_PATH`, `LibXml2_DIR`, ...).
-`modules/XML/old/` contains a previous tinyxml2 backend that is not built.
+XML library has to find the same parser again (`CMAKE_PREFIX_PATH`, `LibXml2_DIR`, `tinyxml2_DIR`, ...).
+`modules/XML/old/` holds code from before the current backends; it is not built.
 
 ### Encode
 
@@ -453,6 +500,14 @@ cmake -S . -B build -DTK4CPP_LIBZIP_SOURCE=SYSTEM -DTK4CPP_LIBZIP_ROOT=/opt/libz
 ZIP encryption protects contents only (names, sizes and dates stay visible) and the library has not
 been security-audited; read `modules/Zip/docs/security.md` before relying on it.
 
+## Releases
+
+A push to `main` that changes the `VERSION` of `project()` in the root `CMakeLists.txt` starts the
+release workflow (`.github/workflows/release.yml`) when that version has no `vX.Y.Z` tag yet. The
+workflow builds and tests every compiler and build type, then publishes the GitHub release `vX.Y.Z`
+with the archives and release notes generated from the git log since the previous tag. `CHANGELOG.md`
+is written by hand and is not the source of those notes.
+
 ## Repository layout
 
 ```
@@ -468,7 +523,7 @@ modules/<Name>/           one directory per module
   src/                    implementation and private headers
   tests/                  GoogleTest suites (some modules: test/)
   examples/               optional examples
-3rdParty/                 submodules: jwt-cpp, libxml2, libzip, spdlog
+3rdParty/                 submodules: jwt-cpp, libxml2, libzip, spdlog, tinyxml2
 LICENSE
 THIRD_PARTY_NOTICES.md
 ```
@@ -507,7 +562,8 @@ Deviations from the pattern: `Thread` keeps its headers under `include/TK4CPP/Th
 | [jsoncpp](https://github.com/open-source-parsers/jsoncpp) | `JSON` (default backend) | Public Domain or MIT |
 | [picojson](https://github.com/kazuho/picojson) | `JSON` (`PICOJSON` backend) | BSD-2-Clause |
 | [nlohmann/json](https://github.com/nlohmann/json) | `JSON` (`NLOHMANN` backend) | MIT |
-| [libxml2](https://gitlab.gnome.org/GNOME/libxml2) | `XML` | MIT |
+| [libxml2](https://gitlab.gnome.org/GNOME/libxml2) | `XML` (default backend) | MIT |
+| [tinyxml2](https://github.com/leethomason/tinyxml2) | `XML` (`TINYXML2` backend) | zlib |
 | [spdlog](https://github.com/gabime/spdlog) | `Logging` | MIT |
 | [libzip](https://libzip.org) | `Zip` | BSD-3-Clause |
 | [GoogleTest](https://github.com/google/googletest) 1.15.2 | tests only | BSD-3-Clause |

@@ -1,6 +1,6 @@
 # TODO
 
-Open items for TK4CPP **1.0.0**. Derived from the *Known problems* section of `CLAUDE.md`
+Open items for TK4CPP **1.1.0**. Derived from the *Known problems* section of `CLAUDE.md`
 and from `docs/project/ROADMAP.md`. Each item states its closing criterion. Re-check an item
 before working on it: some entries were verified on earlier commits.
 
@@ -42,3 +42,14 @@ before working on it: some entries were verified on earlier commits.
     (`build/docs/doxygen-warnings.log`).
 12. **Zip documentation build.** `modules/Zip/docs` has its own Doxyfile; keep it consistent with
     the root documentation or retire it.
+13. **TINYXML2 backend in CI.** The `TK4CPP_XML_BACKEND=TINYXML2` configuration is built only by hand.
+    It passes with GCC 13.3 and `TK4CPP_WARNINGS_AS_ERRORS=ON`, but it is not in `ci.yml` and has not
+    been built on Windows (MinGW-w64) or macOS. *Closing criterion:* a CI job configures, builds and
+    tests it on the platforms where the default backend runs.
+14. **Clang builds.** Clang 18 with libstdc++ 13 cannot compile the Thread module (`std::expected`
+    is missing; `ThreadPool.h`), so Clang builds of XML and Utility cannot be checked locally. CI
+    uses the default `clang++` of the runner; confirm that the Clang job passes and record which
+    Clang version it uses.
+15. **TINYXML2 output encoding.** The backend writes UTF-8 only and `setEncoding()` changes only the
+    declaration. *Closing criterion:* either transcode the output as libxml2 does, or reject encoding
+    names other than UTF-8 and US-ASCII.

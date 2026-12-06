@@ -5,12 +5,12 @@ pleasant at a high level, while providing optimised implementations underneath. 
 written from scratch, others are thin, consistent wrappers around well-established third-party
 libraries so that you do not have to learn each library's quirks.
 
-* **Cross-compiler** — built and tested with GCC, Clang and MSVC.
+* **Cross-compiler** — built and tested with GCC, Clang, MinGW-w64 and AppleClang.
 * **Modular** — every module is an independent library, built as a static library, a shared
   library, or both.
 * **CMake first** — configurable with CMake options, consumable with `find_package()`.
 
-Current version: **1.0.0**.
+Current version: **1.1.0**.
 
 ## Modules
 
@@ -23,7 +23,7 @@ Current version: **1.0.0**.
 | `Process` | Launching and controlling external processes on POSIX and Windows |
 | `JSON` | Backend-independent JSON value, parser and serializer (jsoncpp or picojson) |
 | `JWT` | JSON Web Token creation and validation (HS256) |
-| `XML` | XML documents: abstract interfaces and a libxml2 implementation |
+| `XML` | XML documents: abstract interfaces with a libxml2 or tinyxml2 implementation |
 | `Zip` | RAII and high-level C++ API over libzip |
 | `Scheduler` | Quartz-style job scheduling with cron triggers and SQLite persistence (not yet in the root build) |
 
