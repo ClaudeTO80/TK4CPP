@@ -4,6 +4,8 @@
  * @details Soci is linked statically and privately; no Soci type appears in a public header.
  *          The SQLite3 driver is registered explicitly because Soci's static drivers are not
  *          discovered at run time. Only the SQLite3 driver is compiled in at present.
+ *          Prepared statements are cached per connection: a statement is reused when the same SQL is
+ *          run again with parameters of the same names and types.
  */
 #include "../Backend.h"
 
@@ -11,17 +13,27 @@
 #include <ctime>
 #include <deque>
 #include <exception>
+#include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
 namespace TK4CPP::DB::detail {
 namespace {
+
+/**
+ * @brief Maximum number of prepared statements kept per connection.
+ * @details When the cache is full it is emptied entirely; statements are cheap to prepare again.
+ */
+constexpr std::size_t kMaxCachedStatements = 64;
 
 /**
  * @brief Overload helper for std::visit.
@@ -41,7 +53,7 @@ void ensureDriversRegistered() {
 /**
  * @brief Storage for one bound parameter.
  * @details Soci keeps references to the bound variables until the statement is executed, so they live in
- *          a std::deque (element addresses stay valid when it grows) owned by the calling function.
+ *          a std::deque (element addresses stay valid when it grows) owned by a cached statement.
  */
 struct ParamHolder {
     long long integer = 0;
@@ -51,33 +63,59 @@ struct ParamHolder {
 };
 
 /**
- * @brief Binds every named parameter to the statement with explicit, typed use-elements.
+ * @brief Binds one named parameter to the statement with an explicit, typed use-element.
+ * @details The type of the use-element is the type of @p value, so the statement is only reusable for
+ *          values of the same type; see statementKey().
  * @param st The prepared statement.
- * @param params Named parameters (keys without the colon).
- * @param holders Storage that must outlive the execution of @p st.
+ * @param name Parameter name without the colon.
+ * @param value The value whose alternative selects the bound type.
+ * @param h Storage that must outlive the execution of @p st.
  */
-void bindParams(soci::statement& st, const Params& params, std::deque<ParamHolder>& holders) {
-    for (const auto& [name, value] : params) {
-        ParamHolder& h = holders.emplace_back();
-        std::visit(Overloaded{
-                       [&](std::monostate) {
-                           h.indicator = soci::i_null;
-                           st.exchange(soci::use(h.integer, h.indicator, name));
-                       },
-                       [&](std::int64_t v) {
-                           h.integer = static_cast<long long>(v);
-                           st.exchange(soci::use(h.integer, h.indicator, name));
-                       },
-                       [&](double v) {
-                           h.real = v;
-                           st.exchange(soci::use(h.real, h.indicator, name));
-                       },
-                       [&](const std::string& v) {
-                           h.text = v;
-                           st.exchange(soci::use(h.text, h.indicator, name));
-                       },
+void bindParam(soci::statement& st, const std::string& name, const Value& value, ParamHolder& h) {
+    std::visit(Overloaded{
+                   [&](std::monostate) { st.exchange(soci::use(h.integer, h.indicator, name)); },
+                   [&](std::int64_t) { st.exchange(soci::use(h.integer, h.indicator, name)); },
+                   [&](double) { st.exchange(soci::use(h.real, h.indicator, name)); },
+                   [&](const std::string&) { st.exchange(soci::use(h.text, h.indicator, name)); },
+               },
+               value);
+}
+
+/**
+ * @brief Copies one value into the storage bound to a parameter.
+ * @param h Storage already bound to the statement.
+ * @param value The new value; its alternative must match the one the statement was bound with.
+ */
+void storeValue(ParamHolder& h, const Value& value) {
+    std::visit(Overloaded{
+                   [&](std::monostate) { h.indicator = soci::i_null; },
+                   [&](std::int64_t v) {
+                       h.integer = static_cast<long long>(v);
+                       h.indicator = soci::i_ok;
                    },
-                   value);
+                   [&](double v) {
+                       h.real = v;
+                       h.indicator = soci::i_ok;
+                   },
+                   [&](const std::string& v) {
+                       h.text = v;
+                       h.indicator = soci::i_ok;
+                   },
+               },
+               value);
+}
+
+/**
+ * @brief Appends the names and types of the parameters to a cache key.
+ * @param key The key under construction.
+ * @param params Named parameters, in their (sorted) map order.
+ */
+void appendSignature(std::string& key, const Params& params) {
+    for (const auto& [name, value] : params) {
+        key += name;
+        key += '\x1f';
+        key += static_cast<char>('0' + value.index());
+        key += '\x1e';
     }
 }
 
@@ -112,6 +150,40 @@ Value cellToValue(const soci::row& row, std::size_t index) {
 }
 
 /**
+ * @brief A prepared statement kept for reuse, together with the storage its bindings point to.
+ * @details Soci binds the parameters to the addresses of @c holders and the output to @c row, so all three
+ *          are owned here, next to the statement, and their addresses stay valid while the entry lives.
+ *          Declaration order matters: @c st is destroyed first, so it never outlives what it refers to.
+ */
+struct CachedStatement {
+    /**
+     * @brief Prepares and binds a statement.
+     * @param session The session that owns the statement; it must outlive the entry.
+     * @param sql The SQL text with named placeholders.
+     * @param params Named parameters, bound in their map order.
+     * @param withRow True when the statement returns rows and must be bound to @c row.
+     * @throws soci::soci_error if the statement cannot be prepared or bound.
+     */
+    CachedStatement(soci::session& session, std::string_view sql, const Params& params, bool withRow)
+        : st(session) {
+        st.prepare(std::string(sql));
+        for (const auto& [name, value] : params) {
+            ParamHolder& h = holders.emplace_back();
+            bindParam(st, name, value, h);
+            storeValue(h, value);
+        }
+        if (withRow) {
+            st.exchange(soci::into(row));
+        }
+        st.define_and_bind();
+    }
+
+    soci::statement st;
+    std::deque<ParamHolder> holders;
+    soci::row row;
+};
+
+/**
  * @brief IConnection implemented on top of a soci::session.
  */
 class SociConnection final : public IConnection {
@@ -128,6 +200,8 @@ public:
 
     void close() noexcept override {
         if (session_) {
+            // Statements refer to the session, so they go first.
+            cache_.clear();
             try {
                 session_->close();
             } catch (...) {
@@ -142,14 +216,11 @@ public:
             return std::unexpected(notConnected());
         }
         try {
-            std::deque<ParamHolder> holders;
-            soci::statement st(*session_);
-            st.prepare(std::string(sql));
-            bindParams(st, params, holders);
-            st.define_and_bind();
-            st.execute(true);
-            return static_cast<std::int64_t>(st.get_affected_rows());
+            CachedStatement& cs = statementFor(false, sql, params);
+            cs.st.execute(true);
+            return static_cast<std::int64_t>(cs.st.get_affected_rows());
         } catch (const std::exception& e) {
+            cache_.clear();
             return std::unexpected(Error{ErrorCode::QueryFailed, e.what()});
         }
     }
@@ -159,33 +230,27 @@ public:
             return std::unexpected(notConnected());
         }
         try {
-            // 'holders' and 'row' must outlive 'st': the statement keeps references to both.
-            std::deque<ParamHolder> holders;
-            soci::row row;
-            soci::statement st(*session_);
-            st.prepare(std::string(sql));
-            bindParams(st, params, holders);
-            st.exchange(soci::into(row));
-            st.define_and_bind();
+            CachedStatement& cs = statementFor(true, sql, params);
 
             // execute(true) runs the statement and fetches the first row into 'row', which also defines
             // the column metadata; it returns false when the result set is empty.
             ResultSet result;
-            bool hasRow = st.execute(true);
-            for (std::size_t i = 0; i < row.size(); ++i) {
-                result.columns.push_back(row.get_properties(i).get_name());
+            bool hasRow = cs.st.execute(true);
+            for (std::size_t i = 0; i < cs.row.size(); ++i) {
+                result.columns.push_back(cs.row.get_properties(i).get_name());
             }
             while (hasRow) {
                 std::vector<Value> cells;
-                cells.reserve(row.size());
-                for (std::size_t i = 0; i < row.size(); ++i) {
-                    cells.push_back(cellToValue(row, i));
+                cells.reserve(cs.row.size());
+                for (std::size_t i = 0; i < cs.row.size(); ++i) {
+                    cells.push_back(cellToValue(cs.row, i));
                 }
                 result.rows.push_back(std::move(cells));
-                hasRow = st.fetch();
+                hasRow = cs.st.fetch();
             }
             return result;
         } catch (const std::exception& e) {
+            cache_.clear();
             return std::unexpected(Error{ErrorCode::QueryFailed, e.what()});
         }
     }
@@ -208,6 +273,40 @@ private:
         return Error{ErrorCode::NotConnected, "the connection is closed"};
     }
 
+    /**
+     * @brief Returns the cached statement for this SQL and parameter signature, preparing it if needed.
+     * @details On a hit only the parameter values are copied in. On a miss the statement is prepared and
+     *          bound; when the cache is full it is emptied first.
+     * @param withRow True for query(), false for execute(): the two bind the output differently.
+     * @param sql The SQL text.
+     * @param params The named parameters.
+     * @return The statement, valid until the next call that changes the cache.
+     * @throws soci::soci_error if the statement cannot be prepared or bound.
+     */
+    CachedStatement& statementFor(bool withRow, std::string_view sql, const Params& params) {
+        std::string key;
+        key.reserve(sql.size() + 2 + params.size() * 16);
+        key += withRow ? 'Q' : 'E';
+        key += sql;
+        key += '\x1d';
+        appendSignature(key, params);
+
+        if (auto it = cache_.find(key); it != cache_.end()) {
+            std::size_t i = 0;
+            for (const auto& [name, value] : params) {
+                storeValue(it->second->holders[i++], value);
+            }
+            return *it->second;
+        }
+        if (cache_.size() >= kMaxCachedStatements) {
+            cache_.clear();
+        }
+        auto entry = std::make_unique<CachedStatement>(*session_, sql, params, withRow);
+        CachedStatement& ref = *entry;
+        cache_.emplace(std::move(key), std::move(entry));
+        return ref;
+    }
+
     template <class Step>
     Result<void> transactionStep(Step step) {
         if (!isOpen()) {
@@ -221,7 +320,11 @@ private:
         }
     }
 
+    /** @brief The session; declared before the cache so that the cache is destroyed first. */
     std::unique_ptr<soci::session> session_;
+
+    /** @brief Prepared statements keyed by mode, SQL and parameter signature. */
+    std::unordered_map<std::string, std::unique_ptr<CachedStatement>> cache_;
 };
 
 } // namespace
