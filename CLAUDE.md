@@ -11,7 +11,7 @@ TK4CPP ("Toolkit 4 C++") is a modular C++23 framework built with CMake. Each mod
 from scratch (Process, Thread, Encode, Utility), others wrap third-party libraries (Logging → spdlog,
 XML → libxml2, Zip → libzip, JWT → jwt-cpp).
 
-Version 1.2.0 (declared in `project()` of the root `CMakeLists.txt`; documented as such; several modules are still early development). The repository is mid-integration: several modules were imported
+Version 1.2.1 (declared in `project()` of the root `CMakeLists.txt`; documented as such; several modules are still early development). The repository is mid-integration: several modules were imported
 from standalone projects and still carry their old build files. Treat the *Known problems* section
 below as authoritative for the state at the time of writing, and re-check before relying on it.
 
@@ -191,14 +191,15 @@ by building and running as described under *Working rules*.
    `TK4CPP_Process_DIR`, `TK4CPP_Zip_DIR`) to `<prefix>/lib/cmake/TK4CPP` works (verified with a
    consumer project). `modules/Process` and `modules/Thread` also still ship duplicate `*Config.cmake.in`
    templates with different names; only one of each is used.
-6. **JWT signing key is hardcoded (still open, re-verified 2026-11-19).** `modules/JWT/src/JWTHandler.cpp`
-   signs and verifies with the literal `"HiAll"` (lines 35 and 66). `JWTHandler` is fully static and has
-   no key setter. Treat the module as a demonstration until the key is injectable; never put a real secret in source.
+6. **Fixed (JWT key injection):** `JWTHandler::setSecretKey()` injects the HS256 key (at least 32 bytes, rejected
+   with `std::expected<void, KeyError>` otherwise). No key literal remains in the module. Without a key,
+   `create()` throws `std::logic_error` and `validate()` rejects every token. Verified: 12 of 12 JWT tests pass
+   (GCC 13.3, Linux, Debug with `-Werror`, and ASan + UBSan). Consumers now need C++23 for `<expected>`.
 7. **Fixed 2026-12-06 (`chore/open-points-zip-scheduler-deps`):** `TK4CPP_MODULE_DEPENDS_UTILITY Thread` and `TK4CPP_MODULE_DEPENDS_SCHEDULER Thread` are declared, and Thread precedes Utility in `TK4CPP_KNOWN_MODULES`. Original description: `Utility → Thread` is missing from
    `TK4CPP_MODULE_DEPENDS_*` in the root `CMakeLists.txt`, which only declares `TK4CPP_MODULE_DEPENDS_XML`.
 8. **Metadata placeholders (still open, re-verified 2026-11-19).** The root `project()` has
    `HOMEPAGE_URL "https://github.com/OWNER/TK4CPP"`; `THIRD_PARTY_NOTICES.md` lacks entries for spdlog and
-   libzip. The version is now 1.2.0 (`project()` in the root `CMakeLists.txt`). The docs workflow publishes to
+   libzip. The version is now 1.2.1 (`project()` in the root `CMakeLists.txt`). The docs workflow publishes to
    `gh-pages`; GitHub Pages must be set to deploy from that branch once.
 9. **Unverified:** Windows, macOS, Clang, `TK4CPP_CXX_STANDARD=20`, sanitizer builds
    (`TK4CPP_PROCESS_SANITIZE`), the Doxygen builds, the `msvc` and `debug-clang` presets, the `Logging` and `Process`

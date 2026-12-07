@@ -8,9 +8,7 @@ Ultimo aggiornamento: 2026-11-19.
 1. **Dipendenza `Utility → Thread` nel root CMake** (problema 7)
    - Aggiungere `set(TK4CPP_MODULE_DEPENDS_UTILITY Thread)` in `CMakeLists.txt`.
    - Chiusura: con `TK4CPP_BUILD_THREAD=OFF` e `TK4CPP_BUILD_UTILITY=ON`, la configurazione fallisce con un messaggio chiaro invece di un errore di link.
-2. **Chiave JWT iniettabile** (problema 6)
-   - Rimuovere `"HiAll"` da `JWTHandler.cpp` e aggiungere un setter o un parametro.
-   - Chiusura: nessun segreto nel sorgente; test di firma/verifica passano con chiave esterna.
+2. ~~**Chiave JWT iniettabile** (problema 6)~~ Chiuso: `JWTHandler::setSecretKey()` inietta la chiave; nessun segreto nel sorgente; 12/12 test passano (Debug, `-Werror`, ASan + UBSan).
 
 ## Priorità media
 

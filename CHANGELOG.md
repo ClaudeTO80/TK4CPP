@@ -7,6 +7,16 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-07
+
+### Changed
+
+- **JWT:** the HS256 signing key is no longer a literal in `JWTHandler.cpp`. Inject it with
+  `JWTHandler::setSecretKey()` (at least 32 bytes; `std::expected<void, KeyError>` on rejection).
+  `create()` now throws `std::logic_error` when no key is set, and `validate()` rejects every token.
+  Tokens signed with the old key `"HiAll"` are rejected by the new build.
+- **JWT:** added `hasSecretKey()`, `clearSecretKey()` and `minSecretKeyBytes`.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added

@@ -22,7 +22,7 @@ Non verificate: Windows, macOS, Clang, C++20, sanitizer, build Doxygen, preset `
 | 3 | Utility test stale | Risolto (già segnato nel CLAUDE.md) |
 | 4 | Export shared Encode/Thread | Risolto: la build shared passa, 88/88 |
 | 5 | Pacchetto aggregato senza Logging/Process/Zip | Aperto, non ricontrollato in questa sessione |
-| 6 | Chiave JWT hardcoded `"HiAll"` | Aperto: `modules/JWT/src/JWTHandler.cpp` righe 35 e 66 |
+| 6 | Chiave JWT hardcoded `"HiAll"` | Risolto: chiave iniettata con `JWTHandler::setSecretKey()`; 12/12 test JWT passano (Debug, `-Werror`, ASan + UBSan) |
 | 7 | Dipendenza `Utility → Thread` mancante in root CMake | Aperto: `CMakeLists.txt` dichiara solo `XML → Utility` |
 | 8 | Placeholder `OWNER` in HOMEPAGE_URL; notice spdlog/libzip mancanti | Aperto: `CMakeLists.txt` riga 6; `THIRD_PARTY_NOTICES.md` non cita spdlog/libzip |
 | 9 | Piattaforme e varianti non verificate | Aperto, invariato |

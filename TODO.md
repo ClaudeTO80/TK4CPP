@@ -1,6 +1,6 @@
 # TODO
 
-Open items for TK4CPP **1.2.0**. Derived from the *Known problems* section of `CLAUDE.md`
+Open items for TK4CPP **1.2.1**. Derived from the *Known problems* section of `CLAUDE.md`
 and from `docs/project/ROADMAP.md`. Each item states its closing criterion. Re-check an item
 before working on it: some entries were verified on earlier commits.
 
@@ -10,9 +10,10 @@ before working on it: some entries were verified on earlier commits.
    is declared in `CMakeLists.txt`, and `Thread` now precedes `Utility` in `TK4CPP_KNOWN_MODULES`. With
    `TK4CPP_BUILD_THREAD=OFF` and `TK4CPP_BUILD_UTILITY=ON`, configuration fails with
    "module Utility requires module Thread" (checked 2026-12-06).
-2. **Injectable JWT signing key.** `JWTHandler` signs and verifies with the literal `"HiAll"`
-   (`modules/JWT/src/JWTHandler.cpp`) and has no key setter. *Closing criterion:* no secret in
-   the source; signature and verification tests pass with an external key.
+2. ~~**Injectable JWT signing key.**~~ Closed: `JWTHandler::setSecretKey()` injects the key (min. 32 bytes,
+   `std::expected` error on rejection); `create()` throws `std::logic_error` and `validate()` rejects tokens when no
+   key is set. No key literal remains in the module. The JWT test suite passes 12 of 12 in Debug with `-Werror`
+   and under ASan + UBSan (GCC 13.3, Linux).
 3. ~~**Scheduler in the root build.**~~ Closed: `Scheduler` is listed in `TK4CPP_KNOWN_MODULES` with
    `TK4CPP_MODULE_DEPENDS_SCHEDULER Thread`. Its 47 GoogleTest cases (SQLite persistence and crash
    recovery included) pass in `ctest` from the root build, repeated five times with no failure, and it

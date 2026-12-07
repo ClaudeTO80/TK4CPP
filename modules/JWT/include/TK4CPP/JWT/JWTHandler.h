@@ -8,8 +8,8 @@
  * delegates encoding, signing and claim checks to the vendored, header-only jwt-cpp library, which is
  * not part of the public interface of this module.
  *
- * The class has no constructors and no way to set the signing key or the issuer: the key is a literal
- * in the implementation and the issuer is fixed.
+ * The signing key is not part of the source code. It is injected at run time with
+ * `JWTHandler::setSecretKey()` and must be set before a token is created or validated.
  * Read the class documentation before using the module.
  * @since 0.1.0
  */
@@ -17,6 +17,8 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
+#include <expected>
 #include <map>
 #include <string>
 #include <vector>
@@ -36,13 +38,30 @@ namespace TK4CPP
 	namespace JWT
 	{
 		/**
+		 * @enum KeyError
+		 * @brief Reasons why a signing key is rejected by `JWTHandler::setSecretKey()`.
+		 */
+		enum class KeyError
+		{
+			Empty,		///< The key is an empty string.
+			TooShort	///< The key is shorter than `JWTHandler::minSecretKeyBytes` bytes.
+		};
+
+		/**
 		 * @class JWTHandler
 		 * @brief A utility class for handling JSON Web Tokens (JWT).
 		 * @details
 		 * `JWTHandler` is a `final` facade with only static members. It has no constructors and no
 		 * per-object state. It issues tokens with `create()` and checks them with `validate()` and
-		 * `getUser()`. The process-wide default lifetime is the only mutable state, and it is set with
-		 * `setTokenDuration()`.
+		 * `getUser()`. The process-wide state is the signing key, set with `setSecretKey()` and removed
+		 * with `clearSecretKey()`, and the default token lifetime, set with `setTokenDuration()`.
+		 *
+		 * @par Signing key
+		 * The key is a byte string held in memory for the lifetime of the process, or until it is
+		 * replaced or cleared. Its value is never written to the source, the binary or the logs by this
+		 * module. The key must come from a secret store, an environment variable or a protected
+		 * configuration file, and it must be at least `minSecretKeyBytes` bytes long. Tokens signed with a
+		 * key are rejected after the key is replaced, so a rotation invalidates all tokens issued before it.
 		 *
 		 * @par Token structure
 		 * A token is three base64url strings joined by dots: `header.payload.signature`. The header is
@@ -72,7 +91,7 @@ namespace TK4CPP
 		 * @par Encoding and signing
 		 * The encoding is base64url without padding (RFC 7515, section 2). The formulas below describe
 		 * the bytes produced by `create()`. Let `H` be the header JSON, `P` the payload JSON,
-		 * `K` the key bytes of the string `"HiAll"`, and `||` the concatenation of bytes.
+		 * `K` the bytes of the secret key set with `setSecretKey()`, and `||` the concatenation of bytes.
 		 * \f[ \mathrm{b64u}(x) = \mathrm{base64}(x)\ \text{with}\ \texttt{+}\to\texttt{-},\quad \texttt{/}\to\texttt{\_},\quad \text{trailing}\ \texttt{=}\ \text{removed} \f]
 		 * \f[ S = \mathrm{b64u}(H)\ \Vert\ \texttt{.}\ \Vert\ \mathrm{b64u}(P) \f]
 		 * \f[ \sigma = \mathrm{HMAC\text{-}SHA256}_{K}(S) \f]
@@ -106,31 +125,70 @@ namespace TK4CPP
 		 * \f[ \mathit{exp} - \mathit{nbf} = D \f]
 		 * Both values are truncated to whole seconds when they are stored, so the relation holds exactly.
 		 *
-		 * @warning The signing key is a hardcoded literal, `"HiAll"`, in `src/JWTHandler.cpp`. Anyone who
-		 * can read the source or the binary can sign tokens that this module accepts. The key cannot be
-		 * changed at run time. The module is a demonstration until the key is injectable. Never put a
-		 * production secret in source code. See CLAUDE.md, "Known problems", item 6.
+		 * @warning If no key is set, `create()` throws `std::logic_error`, and `validate()` and `getUser()`
+		 * reject every token. A missing key is never replaced by a default key.
 		 *
 		 * @warning The issuer written by `create()` is the fixed string `auth0`. `validate()` checks the
 		 * issuer only when the caller passes a non-empty issuer, and `validate(token)` and `getUser()`
 		 * do not check it at all.
 		 *
-		 * @todo Make the signing key injectable, for example through a key setter or a configuration
-		 * object, so that the key is not a literal in the source.
 		 * @todo Decide whether tokens should carry an `iat` claim (issue time) and a `jti` claim
 		 * (identifier). Neither is written today, so there is no replay protection.
 		 * @todo Decide whether the issuer should be configurable instead of the fixed `auth0`.
+		 * @todo Consider reading the key from an environment variable as a convenience. Today the caller must
+		 * read it and pass it to `setSecretKey()`.
 		 *
 		 * @par References
 		 * - RFC 7519, [JSON Web Token (JWT)](https://www.rfc-editor.org/rfc/rfc7519)
 		 * - RFC 7515, [JSON Web Signature (JWS)](https://www.rfc-editor.org/rfc/rfc7515)
+		 * - RFC 7518, [JSON Web Algorithms (JWA)](https://www.rfc-editor.org/rfc/rfc7518), section 3.2 (HS256 key length)
 		 * - RFC 2104, [HMAC: Keyed-Hashing for Message Authentication](https://www.rfc-editor.org/rfc/rfc2104)
 		 *
-		 * @sa create(), validate(), getUser(), setTokenDuration()
+		 * @sa create(), validate(), getUser(), setSecretKey(), setTokenDuration()
 		 */
 		class TK4CPP_JWT_EXPORT JWTHandler final
 		{
 		public:
+			/**
+			 * @brief Minimum length of the signing key, in bytes.
+			 * @details
+			 * RFC 7518, section 3.2, requires an HMAC key of at least as many bits as the hash output.
+			 * For HS256 that is 256 bits, which is 32 bytes.
+			 */
+			static constexpr std::size_t minSecretKeyBytes = 32;
+
+			/**
+			 * @brief Sets the signing key used by `create()` and checked by `validate()`.
+			 * @details
+			 * Replaces any key set before. Tokens signed with the previous key are rejected after this call.
+			 * The key is copied into the module, so the caller may destroy its own copy afterwards.
+			 *
+			 * @param key The secret key. Its bytes are used as the HMAC key.
+			 * @return An empty value on success, or a `KeyError` describing why the key was rejected. On
+			 * failure the previously set key, if any, is kept.
+			 * @post If the call succeeds, `hasSecretKey()` returns true.
+			 * @note The function does not check the entropy of the key. A key that is long but predictable
+			 * is accepted. Generate the key with a cryptographically secure random source.
+			 * @note The key is stored in ordinary memory and is not wiped when it is replaced or cleared.
+			 * @sa clearSecretKey(), hasSecretKey(), minSecretKeyBytes
+			 */
+			static std::expected<void, KeyError> setSecretKey(std::string key);
+
+			/**
+			 * @brief Tells whether a signing key is set.
+			 * @return True if `setSecretKey()` has succeeded and `clearSecretKey()` has not been called since.
+			 */
+			static bool hasSecretKey();
+
+			/**
+			 * @brief Removes the signing key.
+			 * @details
+			 * After this call `create()` throws `std::logic_error`, and `validate()` and `getUser()` reject
+			 * every token, until a new key is set. Calling it when no key is set has no effect.
+			 * @post `hasSecretKey()` returns false.
+			 */
+			static void clearSecretKey() noexcept;
+
 			/**
 			 * @brief Sets the token duration.
 			 * @details
@@ -162,7 +220,7 @@ namespace TK4CPP
 			 * checked. See `validate(const std::string&, const std::string&, const std::map<std::string, std::string>&)`
 			 * for the full sequence.
 			 * @param token The JWT token to validate.
-			 * @return True if the token is valid, false otherwise.
+			 * @return True if the token is valid, false otherwise, including when no key is set.
 			 * @note Any error, including an empty string or a malformed token, results in `false`. The function
 			 * does not throw for an invalid token. It can throw `std::bad_alloc`, because the verifier is built
 			 * outside the `try` block.
@@ -205,10 +263,11 @@ namespace TK4CPP
 			 * @details
 			 * This is the complete validation entry point. The other overloads forward to it. The
 			 * function checks, in this order of intent:
+			 * 0. A signing key is set. Without a key every token is rejected.
 			 * 1. The token has three dot-separated base64url parts, and the header and payload are JSON.
 			 * 2. The header `alg` is `HS256`. No other algorithm is accepted, so the `none` algorithm is
 			 *    rejected.
-			 * 3. The signature equals the HMAC-SHA256 of the first two parts, with the key `"HiAll"`.
+			 * 3. The signature equals the HMAC-SHA256 of the first two parts, with the secret key.
 			 * 4. The time claims present in the payload pass: `exp`, `iat` and `nbf`, with leeway 0.
 			 * 5. If `issuer` is not empty, the `iss` claim equals `issuer`.
 			 * 6. Each entry of `claims` matches a string claim of the payload.
@@ -226,15 +285,18 @@ namespace TK4CPP
 			 *   node [shape=box, fontname="Helvetica", fontsize=10];
 			 *   edge [fontname="Helvetica", fontsize=9];
 			 *   start [label="token, issuer, claims"];
+			 *   key [label="secret key set ?"];
 			 *   decode [label="decode parts 1 and 2\n(base64url, JSON)"];
 			 *   alg [label="alg == HS256 ?"];
-			 *   sig [label="HMAC-SHA256(HiAll, parts 1 . 2)\n== signature ?"];
+			 *   sig [label="HMAC-SHA256(key, parts 1 . 2)\n== signature ?"];
 			 *   time [label="time claims present:\nnow <= exp, iat <= now, nbf <= now ?"];
 			 *   iss [label="issuer empty, or iss == issuer ?"];
 			 *   cl [label="every claim entry matches\na string claim ?"];
 			 *   ok [label="return true", shape=ellipse];
 			 *   ko [label="return false", shape=ellipse];
-			 *   start -> decode [label="inside try block"];
+			 *   start -> key;
+			 *   key -> ko [label="no"];
+			 *   key -> decode [label="yes, inside try block"];
 			 *   decode -> ko [label="exception"];
 			 *   decode -> alg [label="parsed"];
 			 *   alg -> ko [label="no"];
@@ -251,10 +313,11 @@ namespace TK4CPP
 			 * @enddot
 			 *
 			 * @par Algorithm
+			 * -# If no key is set, return `false`.
 			 * -# Build a verifier with the default leeway of 0 and the default time checks for `exp`, `iat` and `nbf`.
 			 * -# If `issuer` is not empty, add a check that the `iss` claim equals `issuer`.
 			 * -# For each entry of `claims`, add a check that the payload has the claim as a string equal to the value.
-			 * -# Allow only the `HS256` algorithm with the key `"HiAll"`.
+			 * -# Allow only the `HS256` algorithm with the secret key.
 			 * -# Inside a `try` block, decode the token. The decoder splits the token at the dots, decodes both base64url parts and parses the JSON. A malformed token raises an exception.
 			 * -# Verify the decoded token. The verifier first checks that the header algorithm is allowed. It then recomputes the HMAC over the original base64url text of the first two parts and compares it with the decoded signature. Only after the signature passes, it runs the added checks.
 			 * -# The time check of `exp` rejects the token when \f$ t_{now} > \mathit{exp} \f$. The check of `nbf` rejects it when `t_now < nbf`. The check of `iat` rejects it when `t_now < iat`. A check is skipped when its claim is absent.
@@ -269,16 +332,13 @@ namespace TK4CPP
 			 * @param issuer The expected issuer of the token. An empty string disables the issuer check.
 			 * @param claims The expected string claims in the token.
 			 * @return True if the token is valid, the issuer matches, and the claims match, false otherwise.
-			 * @pre None. An empty token, an empty issuer or an empty map is accepted and gives `false` or
-			 * skips the check, as described above.
+			 * @pre A signing key is set with `setSecretKey()`. Without one the function returns `false`.
 			 * @note The signature is compared with a loop over the bytes of the two values, without an early
 			 * exit. The comparison is in jwt-cpp and is not a dedicated constant-time primitive, so constant
 			 * time is not guaranteed.
 			 * @note The time checks use the system clock, which is not monotonic. A clock change can make a
 			 * fresh token invalid.
-			 * @warning The key `"HiAll"` in the implementation is the only key accepted. See the class
-			 * documentation.
-			 * @sa create(), getUser(), JWTHandler
+			 * @sa create(), getUser(), setSecretKey(), JWTHandler
 			 */
 			static bool validate(const std::string& token, const std::string& issuer, const std::map<std::string, std::string>& claims);
 
@@ -324,6 +384,7 @@ namespace TK4CPP
 			 * @param username The username for which the token is created.
 			 * @param roles The roles assigned to the user.
 			 * @return The created JWT token.
+			 * @throws std::logic_error If no signing key is set. See `setSecretKey()`.
 			 * @sa create(const std::string&, const std::vector<std::string>&, const std::chrono::duration<int>&), setTokenDuration()
 			 */
 			static std::string create(const std::string& username, const std::vector<std::string>& roles);
@@ -333,16 +394,17 @@ namespace TK4CPP
 			 * @details
 			 * Issues an `HS256` token whose claims are described in the class documentation. The issue time is
 			 * taken from `std::chrono::system_clock` when the function is called. The token is signed with the
-			 * key `"HiAll"` and carries the fixed issuer `auth0`.
+			 * secret key set by `setSecretKey()` and carries the fixed issuer `auth0`.
 			 *
 			 * @par Algorithm
+			 * -# Read the secret key. If none is set, throw `std::logic_error`.
 			 * -# Read the current time `t_now` from `std::chrono::system_clock`.
 			 * -# Compute the expiry `exp = t_now + D`, where `D` is `tokenDuration`.
 			 * -# Build the header with `typ` set to `JWS`. jwt-cpp adds `alg` set to `HS256`.
 			 * -# Set the payload claims `nbf` to `t_now`, `exp` to `exp`, `iss` to `auth0`, `user` to `username` and `roles` to a JSON array of `roles`.
 			 * -# Serialize the header and payload to JSON, and base64url-encode each one without padding.
 			 * -# Join the two encoded parts with a dot to form the signing input `S`.
-			 * -# Compute `sigma = HMAC-SHA256_K(S)` with `K` the bytes of `"HiAll"`.
+			 * -# Compute `sigma = HMAC-SHA256_K(S)` with `K` the bytes of the secret key.
 			 * -# Return `S || . || b64u(sigma)`.
 			 *
 			 * @par Creation pipeline
@@ -357,7 +419,7 @@ namespace TK4CPP
 			 *   b64h [label="base64url(header JSON)"];
 			 *   b64p [label="base64url(payload JSON)"];
 			 *   signin [label="S = part1 . part2"];
-			 *   hmac [label="HMAC-SHA256, key HiAll"];
+			 *   hmac [label="HMAC-SHA256, secret key"];
 			 *   b64s [label="base64url(signature)"];
 			 *   tok [label="token = S . signature", shape=ellipse];
 			 *   now -> claims [label="exp = now + D, nbf = now"];
@@ -383,13 +445,12 @@ namespace TK4CPP
 			 * @param tokenDuration The duration for which the token is valid, in whole seconds. A zero or
 			 * negative duration is accepted and gives a token that is not valid. See `setTokenDuration()`.
 			 * @return The created JWT token.
-			 * @post The returned token is signed with the key `"HiAll"`, with the header `{"alg":"HS256","typ":"JWS"}`,
+			 * @throws std::logic_error If no signing key is set. The function never signs with a default key.
+			 * @post The returned token is signed with the secret key, with the header `{"alg":"HS256","typ":"JWS"}`,
 			 * and with `exp - nbf = D`.
 			 * @throws std::bad_alloc If memory for the token cannot be allocated. The function does not catch it.
-			 * @warning The issuer `auth0` and the key `"HiAll"` are literals in the implementation. Tokens issued
-			 * here can be forged by anyone who knows the key. See the class documentation.
 			 * @todo Add an `iat` claim, so that the issue time is recorded in the token.
-			 * @sa validate(), setTokenDuration()
+			 * @sa validate(), setSecretKey(), setTokenDuration()
 			 */
 			static std::string create(const std::string& username, const std::vector<std::string>& roles, const std::chrono::duration<int>& tokenDuration);
 

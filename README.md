@@ -5,7 +5,7 @@
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C?logo=c%2B%2B&logoColor=white)](https://en.cppreference.com/w/cpp/23)
 [![CMake ≥ 3.23](https://img.shields.io/badge/CMake-%E2%89%A5%203.23-064F8C?logo=cmake&logoColor=white)](https://cmake.org)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)](#build)
-[![Version](https://img.shields.io/badge/version-1.2.0-blue)](CMakeLists.txt)
+[![Version](https://img.shields.io/badge/version-1.2.1-blue)](CMakeLists.txt)
 [![Status](https://img.shields.io/badge/status-early%20development-orange)](#build-status)
 [![Last commit](https://img.shields.io/github/last-commit/ClaudeTO80/TK4CPP)](https://github.com/ClaudeTO80/TK4CPP/commits/main)
 
@@ -16,7 +16,7 @@ modern-C++ wrappers around well-known third-party libraries (spdlog, libxml2, li
 Every module is a separate CMake component with its own namespace, can be enabled or disabled
 independently, and is built as a shared library, a static library, or both.
 
-> **Status: early development (1.2.0).** APIs may still change. See [Build status](#build-status)
+> **Status: early development (1.2.1).** APIs may still change. See [Build status](#build-status)
 > for what has actually been verified.
 
 - Language: C++23 (`std::expected`, `std::move_only_function`, `std::jthread`, ...)
@@ -191,7 +191,8 @@ Known limitations:
   archives need an installed libzip built with OpenSSL, see [Zip](#zip).
 - `TK4CPP_BUILD_DOCS=ON` only prints a warning: there is no root `docs/CMakeLists.txt` yet, so the
   `docs` target does not exist and the `Documentation` workflow cannot build it.
-- `JWT` uses a hardcoded HS256 key, see [JWT](#jwt).
+- `JWT` needs a signing key set with `JWTHandler::setSecretKey()` before use; without one, tokens cannot be
+  created or validated. See [JWT](#jwt).
 - The `TINYXML2` backend writes UTF-8 only; `setEncoding()` changes the encoding name in the XML
   declaration and nothing else.
 
@@ -268,20 +269,26 @@ auto v  = TK4CPP::Utility::Version::create(1, 2, 3, 0);   // std::shared_ptr<Ver
 ### JWT
 
 Namespace `TK4CPP::JWT`, header `TK4CPP/JWT/JWTHandler.h`. A static-only `JWTHandler` creates and
-validates HS256 tokens: `create(user, roles[, duration])`, `validate(token[, issuer][, claims])`,
-`getUser(token)`, `setTokenDuration(...)`.
+validates HS256 tokens: `setSecretKey(key)`, `hasSecretKey()`, `clearSecretKey()`,
+`create(user, roles[, duration])`, `validate(token[, issuer][, claims])`, `getUser(token)`,
+`setTokenDuration(...)`.
 
 ```cpp
 #include <TK4CPP/JWT/JWTHandler.h>
 using TK4CPP::JWT::JWTHandler;
 
+// The key comes from outside the program (secret store, environment, protected file).
+// It must be at least JWTHandler::minSecretKeyBytes (32) bytes long.
+if (auto r = JWTHandler::setSecretKey(secretFromYourStore); !r)
+    { /* r.error() is KeyError::Empty or KeyError::TooShort */ }
+
 auto token = JWTHandler::create("alice", {"admin", "dev"}, std::chrono::minutes(15));
 if (JWTHandler::validate(token)) { auto user = JWTHandler::getUser(token); }
 ```
 
-> **Security warning:** the HS256 signing key is a string literal compiled into
-> `modules/JWT/src/JWTHandler.cpp`. Anyone with the source (or the binary) can forge tokens. Do not
-> use this module to protect anything real until the key is configurable.
+> **Security note:** the module never embeds a key. Changing the key invalidates every token signed
+> with the previous one. `create()` throws `std::logic_error` when no key is set, and `validate()`
+> rejects every token in that state. The module uses `std::expected`, so consumers need C++23.
 
 jwt-cpp is an implementation detail: none of its headers is part of the public API.
 
