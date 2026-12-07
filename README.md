@@ -294,6 +294,9 @@ JWTHandler::removeSigningKey("2026-06");           // tokens signed with the old
 
 auto key = JWTHandler::generateSecretKey();        // OpenSSL CSPRNG, 32 bytes by default
 auto sub = JWTHandler::deriveSecretKey(master, salt, "tk4cpp-jwt-v1", 32);   // HKDF-SHA256
+
+// Key from a file readable only by its owner (POSIX; mode 0600, not a symbolic link, at most 4096 bytes).
+JWTHandler::setSecretKeyFromFile("/etc/myapp/jwt.key");
 ```
 
 > **Security notes:** the module never embeds a key. The keys are wiped from memory when they are
@@ -301,7 +304,7 @@ auto sub = JWTHandler::deriveSecretKey(master, salt, "tk4cpp-jwt-v1", 32);   // 
 > Changing the key invalidates every token signed with the previous one. `create()` throws
 > `std::logic_error` when no key is set, and `validate()` rejects every token in that state. The
 > legacy key from `setSecretKey()` has the empty id: tokens it signs have no `kid` header, and it stays
-> valid until `removeSigningKey("")` is called. The module needs OpenSSL 3.0 or newer and C++23.
+> valid until `removeSigningKey("")` is called. The key can also come from a file that only its owner can read (POSIX). The module needs OpenSSL 3.0 or newer and C++23.
 
 jwt-cpp is an implementation detail: none of its headers is part of the public API.
 

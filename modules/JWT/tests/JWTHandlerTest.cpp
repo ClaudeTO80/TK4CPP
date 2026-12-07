@@ -7,6 +7,14 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <span>
+#include <sstream>
+#include <utility>
 
 #include "jwt-cpp/jwt.h"
 #include "TK4CPP/JWT/JWTHandler.h"
@@ -351,3 +359,318 @@ TEST(JWTHandlerDerivation, RejectsInvalidInputs)
 	ASSERT_FALSE(tooLong.has_value());
 	EXPECT_EQ(tooLong.error(), KeyError::InvalidLength);
 }
+
+// ----------------------------------------------------------------------------
+//  Span overloads (no std::string copy of the key in the caller)
+// ----------------------------------------------------------------------------
+
+namespace
+{
+	/// Fixed 32-byte test key in read-only data. It is never copied to the heap by the test itself,
+	/// so the residue test below can search writable memory for it without matching the test's own copies.
+	constexpr unsigned char kResidueKey[32] = {
+		0xA7, 0x13, 0x5C, 0xE9, 0x42, 0xB8, 0x1D, 0x6F, 0x90, 0x3E, 0xC4, 0x27, 0x8B, 0x5A, 0xF1, 0x0D,
+		0x6E, 0xA2, 0x39, 0xC7, 0x14, 0xD8, 0x5B, 0x0F, 0x72, 0xE6, 0x9C, 0x48, 0xB3, 0x21, 0xFE, 0x67
+	};
+
+	/// A span over the read-only test key.
+	std::span<const std::byte> residueKeySpan() noexcept
+	{
+		return { reinterpret_cast<const std::byte*>(kResidueKey), sizeof kResidueKey };
+	}
+}
+
+TEST(JWTHandlerSpan, SpanOverloadSetsAWorkingKey)
+{
+	JWTHandler::clearSecretKey();
+	ASSERT_TRUE(JWTHandler::setSecretKey(residueKeySpan()).has_value());
+	const auto token = JWTHandler::create("alice", {});
+	EXPECT_TRUE(JWTHandler::validate(token));
+	JWTHandler::clearSecretKey();
+}
+
+TEST(JWTHandlerSpan, SpanOverloadRejectsEmptyAndShortKeys)
+{
+	const auto empty = JWTHandler::setSecretKey(std::span<const std::byte>{});
+	ASSERT_FALSE(empty.has_value());
+	EXPECT_EQ(empty.error(), KeyError::Empty);
+
+	const auto shortSpan = JWTHandler::setSecretKey(residueKeySpan().first(JWTHandler::minSecretKeyBytes - 1));
+	ASSERT_FALSE(shortSpan.has_value());
+	EXPECT_EQ(shortSpan.error(), KeyError::TooShort);
+}
+
+TEST(JWTHandlerSpan, AddSigningKeyWithSpanWritesKid)
+{
+	JWTHandler::clearSecretKey();
+	ASSERT_TRUE(JWTHandler::addSigningKey("span-kid", residueKeySpan()).has_value());
+	const auto token = JWTHandler::create("alice", {});
+	EXPECT_EQ(jwt::decode(token).get_key_id(), "span-kid");
+	EXPECT_TRUE(JWTHandler::validate(token));
+	JWTHandler::clearSecretKey();
+}
+
+// ----------------------------------------------------------------------------
+//  Key files (POSIX): owner and permission checks
+// ----------------------------------------------------------------------------
+
+#if defined(__unix__) || defined(__APPLE__)
+
+namespace
+{
+	namespace fs = std::filesystem;
+
+	/// Writes a file in the temp directory with the given permissions, and removes it on destruction.
+	class TempKeyFile
+	{
+	public:
+		TempKeyFile(const std::string& name, const std::string& content, fs::perms perms)
+			: m_path(fs::temp_directory_path() / ("tk4cpp-jwt-test-" + name))
+		{
+			std::error_code ec;
+			fs::remove(m_path, ec);
+			{
+				std::ofstream out(m_path, std::ios::binary);
+				out << content;
+			}
+			fs::permissions(m_path, perms, fs::perm_options::replace);
+		}
+		~TempKeyFile()
+		{
+			std::error_code ec;
+			fs::remove(m_path, ec);
+		}
+		TempKeyFile(const TempKeyFile&) = delete;
+		TempKeyFile& operator=(const TempKeyFile&) = delete;
+
+		const fs::path& path() const noexcept { return m_path; }
+
+	private:
+		fs::path m_path;
+	};
+
+	constexpr fs::perms kOwnerOnly = fs::perms::owner_read | fs::perms::owner_write;
+	constexpr fs::perms kGroupReadable = kOwnerOnly | fs::perms::group_read;
+	constexpr fs::perms kWorldReadable = kGroupReadable | fs::perms::others_read;
+}
+
+TEST(JWTHandlerFile, OwnerOnlyFileLoads)
+{
+	TempKeyFile file("owner-only", kKey, kOwnerOnly);
+	JWTHandler::clearSecretKey();
+	ASSERT_TRUE(JWTHandler::setSecretKeyFromFile(file.path()).has_value());
+	EXPECT_TRUE(JWTHandler::validate(JWTHandler::create("alice", {})));
+	JWTHandler::clearSecretKey();
+}
+
+TEST(JWTHandlerFile, GroupReadableFileIsRejected)
+{
+	TempKeyFile file("group-readable", kKey, kGroupReadable);
+	const auto result = JWTHandler::setSecretKeyFromFile(file.path());
+	ASSERT_FALSE(result.has_value());
+	EXPECT_EQ(result.error(), KeyError::InsecureFile);
+}
+
+TEST(JWTHandlerFile, WorldReadableFileIsRejected)
+{
+	TempKeyFile file("world-readable", kKey, kWorldReadable);
+	const auto result = JWTHandler::setSecretKeyFromFile(file.path());
+	ASSERT_FALSE(result.has_value());
+	EXPECT_EQ(result.error(), KeyError::InsecureFile);
+}
+
+TEST(JWTHandlerFile, MissingFileIsRejected)
+{
+	const auto result = JWTHandler::setSecretKeyFromFile(fs::path("/nonexistent/tk4cpp-jwt-key"));
+	ASSERT_FALSE(result.has_value());
+	EXPECT_EQ(result.error(), KeyError::FileError);
+}
+
+TEST(JWTHandlerFile, SymbolicLinkIsRejected)
+{
+	TempKeyFile target("link-target", kKey, kOwnerOnly);
+	const fs::path link = fs::temp_directory_path() / "tk4cpp-jwt-test-link";
+	std::error_code ec;
+	fs::remove(link, ec);
+	fs::create_symlink(target.path(), link);
+	const auto result = JWTHandler::setSecretKeyFromFile(link);
+	fs::remove(link, ec);
+	ASSERT_FALSE(result.has_value());
+	EXPECT_EQ(result.error(), KeyError::FileError);
+}
+
+TEST(JWTHandlerFile, TooShortAndEmptyKeysAreRejected)
+{
+	TempKeyFile shortKey("too-short", "short", kOwnerOnly);
+	const auto shortResult = JWTHandler::setSecretKeyFromFile(shortKey.path());
+	ASSERT_FALSE(shortResult.has_value());
+	EXPECT_EQ(shortResult.error(), KeyError::TooShort);
+
+	TempKeyFile emptyKey("empty", "", kOwnerOnly);
+	const auto emptyResult = JWTHandler::setSecretKeyFromFile(emptyKey.path());
+	ASSERT_FALSE(emptyResult.has_value());
+	EXPECT_EQ(emptyResult.error(), KeyError::Empty);
+}
+
+TEST(JWTHandlerFile, OversizedFileIsRejected)
+{
+	TempKeyFile big("oversized", std::string(5000, 'x'), kOwnerOnly);
+	const auto result = JWTHandler::setSecretKeyFromFile(big.path());
+	ASSERT_FALSE(result.has_value());
+	EXPECT_EQ(result.error(), KeyError::InvalidLength);
+}
+
+TEST(JWTHandlerFile, AddSigningKeyFromFileWritesKid)
+{
+	TempKeyFile file("with-kid", kKey, kOwnerOnly);
+	JWTHandler::clearSecretKey();
+	ASSERT_TRUE(JWTHandler::addSigningKeyFromFile("file-kid", file.path()).has_value());
+	const auto token = JWTHandler::create("alice", {});
+	EXPECT_EQ(jwt::decode(token).get_key_id(), "file-kid");
+	EXPECT_TRUE(JWTHandler::validate(token));
+	JWTHandler::clearSecretKey();
+}
+
+#endif
+
+// ----------------------------------------------------------------------------
+//  Residue of key bytes after clearSecretKey() (Linux: scans /proc/self/mem)
+// ----------------------------------------------------------------------------
+
+#if defined(__linux__)
+
+namespace
+{
+	/**
+	 * @class WritableMemoryScanner
+	 * @brief Searches the writable memory of this process for a byte pattern.
+	 * @details
+	 * The scanner reads the writable mappings listed in /proc/self/maps through /proc/self/mem. Everything it
+	 * needs is allocated in the constructor, before any key is set, so scanning does not allocate on the heap.
+	 * An allocation during the scan could reuse a freed key chunk and hide a leak, and it would also make
+	 * the scan itself a source of copies.
+	 */
+	class WritableMemoryScanner final
+	{
+	public:
+		/// Size of each read from /proc/self/mem.
+		static constexpr std::size_t kChunk = std::size_t{1} << 20;
+		/// Mappings larger than this are skipped. AddressSanitizer reserves a very large shadow region that
+		/// is writable, and scanning it would take minutes. The heap and stack of the test are far smaller.
+		static constexpr std::uintptr_t kMaxMappingBytes = std::uintptr_t{256} << 20;
+
+		WritableMemoryScanner()
+			: m_mem("/proc/self/mem", std::ios::binary)
+			, m_buffer(kChunk)
+		{
+			std::ifstream maps("/proc/self/maps");
+			m_readable = maps.good() && m_mem.good();
+			if (!m_readable)
+				return;
+
+			m_ranges.reserve(512);
+			std::string line;
+			while (std::getline(maps, line))
+			{
+				std::istringstream in(line);
+				std::string range;
+				std::string perms;
+				in >> range >> perms;
+				if (perms.size() < 2 || perms[0] != 'r' || perms[1] != 'w')
+					continue;
+				const auto dash = range.find('-');
+				if (dash == std::string::npos)
+					continue;
+				const auto start = std::stoull(range.substr(0, dash), nullptr, 16);
+				const auto end = std::stoull(range.substr(dash + 1), nullptr, 16);
+				if (end - start > kMaxMappingBytes)
+					continue;
+				m_ranges.emplace_back(start, end);
+			}
+		}
+
+		/// @return False if /proc/self/maps or /proc/self/mem could not be opened.
+		bool readable() const noexcept { return m_readable; }
+
+		/**
+		 * @brief Counts occurrences of a pattern in the writable mappings.
+		 * @param pattern The bytes to search for. Passed as a pointer, so it is not copied to the heap.
+		 * @param size The pattern length.
+		 * @return The number of matches. Unreadable parts of a mapping are skipped.
+		 * @note This function does not allocate memory.
+		 */
+		std::size_t count(const unsigned char* pattern, std::size_t size)
+		{
+			std::size_t total = 0;
+			for (const auto& [start, end] : m_ranges)
+			{
+				std::uintptr_t addr = start;
+				while (addr < end)
+				{
+					const auto n = static_cast<std::streamsize>(std::min<std::uintptr_t>(end - addr, kChunk));
+					m_mem.clear();
+					m_mem.seekg(static_cast<std::streamoff>(addr));
+					m_mem.read(m_buffer.data(), n);
+					const auto got = static_cast<std::size_t>(m_mem.gcount());
+					if (got == 0)
+						break;
+					total += countOccurrences(m_buffer.data(), got, pattern, size);
+					addr += got;
+				}
+			}
+			return total;
+		}
+
+	private:
+		/// Counts matches of @p pattern in a buffer. Does not allocate.
+		static std::size_t countOccurrences(const char* data, std::size_t length, const unsigned char* pattern, std::size_t size)
+		{
+			if (size == 0 || length < size)
+				return 0;
+
+			const auto* first = reinterpret_cast<const unsigned char*>(data);
+			const auto* last = first + length;
+			std::size_t found = 0;
+			for (const unsigned char* pos = first; pos + size <= last; ++pos)
+			{
+				if (std::equal(pattern, pattern + size, pos))
+					++found;
+			}
+			return found;
+		}
+
+		/// Memory file of this process.
+		std::ifstream m_mem;
+		/// Read buffer, allocated once in the constructor.
+		std::vector<char> m_buffer;
+		/// Writable mappings as [start, end) address pairs.
+		std::vector<std::pair<std::uintptr_t, std::uintptr_t>> m_ranges;
+		/// Whether the scanner can read this process's memory.
+		bool m_readable = false;
+	};
+}
+
+TEST(JWTHandlerMemory, KeyBytesDoNotRemainAfterClear)
+{
+	// The tail of the key is searched for: glibc overwrites the first 16 bytes of a freed small chunk with
+	// allocator pointers, but the tail survives. The tail is 16 bytes, so a false match is not realistic.
+	constexpr std::size_t kTail = 16;
+	const unsigned char* tail = kResidueKey + (sizeof kResidueKey - kTail);
+
+	WritableMemoryScanner scanner;
+	if (!scanner.readable())
+		GTEST_SKIP() << "/proc/self/maps or /proc/self/mem is not readable in this environment";
+
+	JWTHandler::clearSecretKey();
+	ASSERT_TRUE(JWTHandler::setSecretKey(residueKeySpan()).has_value());
+	const auto token = JWTHandler::create("alice", {});
+	ASSERT_TRUE(JWTHandler::validate(token));
+
+	// Positive control: while the key is set, the scanner must see it.
+	EXPECT_GT(scanner.count(tail, kTail), 0u) << "positive control failed: the scanner does not see the key while it is set";
+
+	JWTHandler::clearSecretKey();
+	EXPECT_EQ(scanner.count(tail, kTail), 0u) << "key bytes remain in writable memory after clearSecretKey()";
+}
+
+#endif

@@ -195,7 +195,9 @@ by building and running as described under *Working rules*.
    with `std::expected<void, KeyError>` otherwise). No key literal remains in the module. Without a key,
    `create()` throws `std::logic_error` and `validate()` rejects every token. Key ids (`kid`) allow rotation
    (`addSigningKey` / `removeSigningKey`); keys are wiped with `OPENSSL_cleanse`; signatures are compared with
-   `CRYPTO_memcmp`; `generateSecretKey` and `deriveSecretKey` (HKDF) use OpenSSL. Verified: 30 of 30 JWT tests pass
+   `CRYPTO_memcmp`; `generateSecretKey` and `deriveSecretKey` (HKDF) use OpenSSL; keys can come from a `std::span`
+   or an owner-private POSIX file. A test scans the writable memory of the process (Linux) and checks that the key
+   tail is gone after `clearSecretKey()`; a mutation without the wipe makes it fail. Verified: 42 of 42 JWT tests pass
    (GCC 13.3, Linux, Debug with `-Werror`, and ASan + UBSan with leak detection; the HKDF output matches RFC 5869
    test case 1; tokens are accepted by jwt-cpp's HS256 verifier and vice versa). Consumers need C++23 and OpenSSL 3.0+.
 7. **Fixed 2026-12-06 (`chore/open-points-zip-scheduler-deps`):** `TK4CPP_MODULE_DEPENDS_UTILITY Thread` and `TK4CPP_MODULE_DEPENDS_SCHEDULER Thread` are declared, and Thread precedes Utility in `TK4CPP_KNOWN_MODULES`. Original description: `Utility → Thread` is missing from

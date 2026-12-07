@@ -19,7 +19,9 @@
 #include <chrono>
 #include <cstddef>
 #include <expected>
+#include <filesystem>
 #include <map>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -48,7 +50,10 @@ namespace TK4CPP
 			InvalidKeyId,	///< The key id is empty or longer than 256 bytes.
 			InvalidLength,	///< The requested derived-key length is 0 or above the HKDF limit of 255 * 32 bytes.
 			RandomFailure,	///< OpenSSL could not produce random bytes.
-			KdfFailure		///< OpenSSL could not derive the key (HKDF).
+			KdfFailure,		///< OpenSSL could not derive the key (HKDF).
+			FileError,		///< The key file could not be opened, read, or is not a regular file, or is a symbolic link.
+			InsecureFile,	///< The key file is not owned by the effective user, or is readable by the group or others.
+			Unsupported		///< The key file loader is not available on this platform (it is POSIX-only).
 		};
 
 		/**
@@ -179,6 +184,32 @@ namespace TK4CPP
 			static std::expected<void, KeyError> setSecretKey(std::string key);
 
 			/**
+			 * @brief Sets the signing key from bytes the caller already holds, without a `std::string` copy.
+			 * @details
+			 * Same rules as `setSecretKey(std::string)`. The bytes are copied into the module, and the caller's
+			 * span is neither changed nor wiped, so the caller must wipe its own buffer when it is done with it.
+			 * @param key The secret key bytes, at least `minSecretKeyBytes` long.
+			 * @return An empty value on success, or a `KeyError`. The keyring is unchanged on failure.
+			 */
+			static std::expected<void, KeyError> setSecretKey(std::span<const std::byte> key);
+
+			/**
+			 * @brief Sets the signing key from a file, which must be private to the owner.
+			 * @details
+			 * The file holds the raw key bytes. It is opened with `O_NOFOLLOW`, so a symbolic link is rejected.
+			 * The owner check and the permission check are made on the open file, so it cannot be swapped
+			 * between the check and the read. The file must be a regular file owned by the effective user,
+			 * with no permission bits for the group or for others (for example `0600`). The size must be at
+			 * most 4096 bytes. The read buffer is wiped after the key is installed.
+			 * @param path The key file.
+			 * @return An empty value on success, or a `KeyError`: `FileError`, `InsecureFile`, `InvalidLength`,
+			 * `Empty`, `TooShort`, or `Unsupported` on Windows. The keyring is unchanged on failure.
+			 * @note Only POSIX systems are implemented. On other platforms the function returns `Unsupported`.
+			 * @sa setSecretKey(std::span<const std::byte>)
+			 */
+			static std::expected<void, KeyError> setSecretKeyFromFile(const std::filesystem::path& path);
+
+			/**
 			 * @brief Tells whether a signing key is set.
 			 * @return True if `setSecretKey()` has succeeded and `clearSecretKey()` has not been called since.
 			 */
@@ -208,6 +239,24 @@ namespace TK4CPP
 			 * @sa removeSigningKey(), setSecretKey(), generateSecretKey()
 			 */
 			static std::expected<void, KeyError> addSigningKey(std::string kid, std::string key);
+
+			/**
+			 * @brief Adds a signing key from bytes the caller already holds, with an id.
+			 * @details Same rules as `addSigningKey(std::string, std::string)`. The caller's span is neither changed nor wiped.
+			 * @param kid The key id, 1 to 256 bytes.
+			 * @param key The secret key bytes, at least `minSecretKeyBytes` long.
+			 * @return An empty value on success, or a `KeyError`.
+			 */
+			static std::expected<void, KeyError> addSigningKey(std::string kid, std::span<const std::byte> key);
+
+			/**
+			 * @brief Adds a signing key from a private key file, with an id.
+			 * @details Same file rules as `setSecretKeyFromFile()`. The id is checked before the file is opened.
+			 * @param kid The key id, 1 to 256 bytes.
+			 * @param path The key file.
+			 * @return An empty value on success, or a `KeyError`. The keyring is unchanged on failure.
+			 */
+			static std::expected<void, KeyError> addSigningKeyFromFile(std::string kid, const std::filesystem::path& path);
 
 			/**
 			 * @brief Removes the key with the given id from the keyring.

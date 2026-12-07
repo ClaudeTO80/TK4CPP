@@ -16,23 +16,38 @@
  * `std::shared_ptr`, so the copies that jwt-cpp makes of the algorithm object share one buffer, and that
  * buffer is wiped once when the last copy is destroyed.
  *
+ * Key bytes enter the module through `std::span`, so the caller does not need a `std::string` copy. A key
+ * file is read straight into a buffer that is wiped after the key is installed. On POSIX systems the file
+ * is opened with `O_NOFOLLOW` and must be owned by the effective user with no group or other permissions.
+ *
  * The public contract, the claim layout and the algorithm steps are documented in the header.
  */
 
 #include "TK4CPP/JWT/JWTHandler.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <cstddef>
+#include <cstdint>
+#include <filesystem>
 #include <map>
 #include <memory>
-#include <new>
 #include <mutex>
+#include <new>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
 #include <vector>
+
+#if defined(__unix__) || defined(__APPLE__)
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+#endif
 
 #include <openssl/core_names.h>
 #include <openssl/crypto.h>
@@ -48,18 +63,21 @@ using namespace TK4CPP::JWT;
 
 namespace
 {
+	/// Largest key file accepted by the file loaders, in bytes.
+	constexpr std::uintmax_t kMaxKeyFileBytes = 4096;
+
 	/**
 	 * @class SecretKey
 	 * @brief Owns the bytes of one HMAC key and wipes them when it is destroyed.
 	 * @details
-	 * The bytes are copied out of the source string, and the source is wiped at once, so the key exists in
-	 * one buffer only. The class is not copyable. Copies of the key are made by sharing `SecretKeyPtr`.
+	 * The bytes are copied from the source, and a source string is wiped at once, so the key exists in one
+	 * buffer only. The class is not copyable. Copies of the key are made by sharing `SecretKeyPtr`.
 	 */
 	class SecretKey final
 	{
 	public:
 		/**
-		 * @brief Takes the bytes of @p source and wipes @p source.
+		 * @brief Copies the bytes of @p source and wipes @p source.
 		 * @param source The key text. It is empty after this call.
 		 */
 		explicit SecretKey(std::string& source)
@@ -67,6 +85,16 @@ namespace
 		{
 			OPENSSL_cleanse(source.data(), source.size());
 			source.clear();
+		}
+
+		/**
+		 * @brief Copies the bytes of @p source. The source is owned by the caller and is not changed.
+		 * @param source The key bytes.
+		 */
+		explicit SecretKey(std::span<const std::byte> source)
+			: m_bytes(reinterpret_cast<const unsigned char*>(source.data()),
+				reinterpret_cast<const unsigned char*>(source.data()) + source.size())
+		{
 		}
 
 		SecretKey(const SecretKey&) = delete;
@@ -230,17 +258,117 @@ namespace
 
 	/**
 	 * @brief Checks the length of a signing key.
-	 * @param key The key text.
+	 * @param size The number of key bytes.
 	 * @return An empty value when the key is acceptable, or the reason it is rejected.
 	 */
-	std::expected<void, KeyError> checkKeyLength(const std::string& key)
+	std::expected<void, KeyError> checkKeyBytes(std::size_t size)
 	{
-		if (key.empty())
+		if (size == 0)
 			return std::unexpected(KeyError::Empty);
-		if (key.size() < JWTHandler::minSecretKeyBytes)
+		if (size < JWTHandler::minSecretKeyBytes)
 			return std::unexpected(KeyError::TooShort);
 		return {};
 	}
+
+	/**
+	 * @brief Makes @p key the only key in the keyring, under the legacy empty id, and signing.
+	 * @param key The key to install. It is shared with the keyring.
+	 */
+	void installLegacyKey(SecretKeyPtr key)
+	{
+		std::lock_guard<std::mutex> lock(g_keyMutex);
+		g_keyring.keys.clear();
+		g_keyring.keys.emplace(std::string{}, std::move(key));
+		g_keyring.currentKid = std::string{};
+	}
+
+	/**
+	 * @brief Stores @p key under @p kid and makes it the signing key. Other keys stay in the keyring.
+	 * @param kid The key id, already checked by the caller.
+	 * @param key The key to install.
+	 */
+	void installSigningKey(std::string kid, SecretKeyPtr key)
+	{
+		std::lock_guard<std::mutex> lock(g_keyMutex);
+		g_keyring.keys[kid] = std::move(key);
+		g_keyring.currentKid = std::move(kid);
+	}
+
+	/**
+	 * @brief Views a byte vector as a span of `std::byte`.
+	 * @param bytes The vector to view. It must outlive the span.
+	 * @return A span over the same bytes.
+	 */
+	std::span<const std::byte> asBytes(const std::vector<unsigned char>& bytes) noexcept
+	{
+		return { reinterpret_cast<const std::byte*>(bytes.data()), bytes.size() };
+	}
+
+#if defined(__unix__) || defined(__APPLE__)
+	/// Closes a file descriptor when it goes out of scope.
+	class FdCloser final
+	{
+	public:
+		explicit FdCloser(int fd) noexcept : m_fd(fd) {}
+		FdCloser(const FdCloser&) = delete;
+		FdCloser& operator=(const FdCloser&) = delete;
+		~FdCloser() { ::close(m_fd); }
+	private:
+		int m_fd;
+	};
+
+	/**
+	 * @brief Reads a key file into a new buffer, enforcing the owner and permission rules.
+	 * @details
+	 * The file is opened with `O_NOFOLLOW`, so a symbolic link is rejected, and the checks are made on the
+	 * open descriptor, so the file cannot be swapped between the check and the read. The file must be a
+	 * regular file owned by the effective user, with no permission bits for the group or for others.
+	 * @param path The key file.
+	 * @return The file bytes, or a `KeyError`: `FileError` for open, stat or read failures, `InsecureFile` for
+	 * the owner or permission rules, `InvalidLength` for a file above `kMaxKeyFileBytes`.
+	 * @note On a read failure the partial buffer is wiped before the error is returned.
+	 */
+	std::expected<std::vector<unsigned char>, KeyError> readKeyFile(const std::filesystem::path& path)
+	{
+		const int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+		if (fd < 0)
+			return std::unexpected(KeyError::FileError);
+		FdCloser closer(fd);
+
+		struct stat st {};
+		if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode))
+			return std::unexpected(KeyError::FileError);
+		if (st.st_uid != ::geteuid() || (st.st_mode & (S_IRWXG | S_IRWXO)) != 0)
+			return std::unexpected(KeyError::InsecureFile);
+		if (st.st_size < 0 || static_cast<std::uintmax_t>(st.st_size) > kMaxKeyFileBytes)
+			return std::unexpected(KeyError::InvalidLength);
+
+		std::vector<unsigned char> bytes(static_cast<std::size_t>(st.st_size));
+		std::size_t done = 0;
+		while (done < bytes.size())
+		{
+			const ssize_t n = ::read(fd, bytes.data() + done, bytes.size() - done);
+			if (n < 0 && errno == EINTR)
+				continue;
+			if (n <= 0)
+			{
+				OPENSSL_cleanse(bytes.data(), bytes.size());
+				return std::unexpected(KeyError::FileError);
+			}
+			done += static_cast<std::size_t>(n);
+		}
+		return bytes;
+	}
+#else
+	/**
+	 * @brief Key files are not supported on this platform.
+	 * @return Always `KeyError::Unsupported`. The file checks are POSIX-specific and are not implemented here.
+	 */
+	std::expected<std::vector<unsigned char>, KeyError> readKeyFile(const std::filesystem::path&)
+	{
+		return std::unexpected(KeyError::Unsupported);
+	}
+#endif
 }
 
  // Implementation:
@@ -250,38 +378,85 @@ namespace
 std::chrono::duration<int> JWTHandler::m_tokenDuration{ std::chrono::hours(24) };
 
  // Implementation:
- // Checks the key, then replaces the whole keyring with one legacy key under the empty id. The key text is
- // wiped by `SecretKey` after it is copied. A rejected key leaves the keyring unchanged.
+ // Checks the length, then copies the key into a `SecretKey`, which wipes the source string. The keyring is
+ // replaced with the legacy key. A rejected key leaves the keyring unchanged.
 std::expected<void, KeyError> JWTHandler::setSecretKey(std::string key)
 {
-	if (auto check = checkKeyLength(key); !check)
+	if (auto check = checkKeyBytes(key.size()); !check)
 		return check;
 
-	std::shared_ptr<SecretKey> secret = std::make_shared<SecretKey>(key);
-
-	std::lock_guard<std::mutex> lock(g_keyMutex);
-	g_keyring.keys.clear();
-	g_keyring.keys.emplace(std::string{}, std::move(secret));
-	g_keyring.currentKid = std::string{};
+	installLegacyKey(std::make_shared<SecretKey>(key));
 	return {};
 }
 
  // Implementation:
- // Checks the id and the key, then adds or replaces the key with that id and makes it the signing key. Keys
- // with other ids stay in the keyring, so tokens they signed still verify until `removeSigningKey()`.
+ // Checks the length, then copies the bytes into a `SecretKey`. The caller's span is not changed or wiped.
+ // The keyring is replaced with the legacy key.
+std::expected<void, KeyError> JWTHandler::setSecretKey(std::span<const std::byte> key)
+{
+	if (auto check = checkKeyBytes(key.size()); !check)
+		return check;
+
+	installLegacyKey(std::make_shared<SecretKey>(key));
+	return {};
+}
+
+ // Implementation:
+ // Reads the file into a buffer, installs the key from the buffer, and wipes the buffer on every path. The
+ // file contents are the raw key bytes, with no encoding and no trailing newline stripped.
+std::expected<void, KeyError> JWTHandler::setSecretKeyFromFile(const std::filesystem::path& path)
+{
+	auto bytes = readKeyFile(path);
+	if (!bytes)
+		return std::unexpected(bytes.error());
+
+	auto result = setSecretKey(asBytes(*bytes));
+	OPENSSL_cleanse(bytes->data(), bytes->size());
+	return result;
+}
+
+ // Implementation:
+ // Checks the id and the key, then stores the key under the id and makes it the signing key. Keys with other
+ // ids stay in the keyring, so tokens they signed still verify until `removeSigningKey()`.
 std::expected<void, KeyError> JWTHandler::addSigningKey(std::string kid, std::string key)
 {
 	if (kid.empty() || kid.size() > 256)
 		return std::unexpected(KeyError::InvalidKeyId);
-	if (auto check = checkKeyLength(key); !check)
+	if (auto check = checkKeyBytes(key.size()); !check)
 		return check;
 
-	std::shared_ptr<SecretKey> secret = std::make_shared<SecretKey>(key);
-
-	std::lock_guard<std::mutex> lock(g_keyMutex);
-	g_keyring.keys[kid] = std::move(secret);
-	g_keyring.currentKid = std::move(kid);
+	installSigningKey(std::move(kid), std::make_shared<SecretKey>(key));
 	return {};
+}
+
+ // Implementation:
+ // The same checks as the string overload, applied to the span. The span is copied, not wiped.
+std::expected<void, KeyError> JWTHandler::addSigningKey(std::string kid, std::span<const std::byte> key)
+{
+	if (kid.empty() || kid.size() > 256)
+		return std::unexpected(KeyError::InvalidKeyId);
+	if (auto check = checkKeyBytes(key.size()); !check)
+		return check;
+
+	installSigningKey(std::move(kid), std::make_shared<SecretKey>(key));
+	return {};
+}
+
+ // Implementation:
+ // Reads the key file, then adds the key through the span overload. The file buffer is wiped after the key
+ // is installed. An invalid id is rejected before the file is opened.
+std::expected<void, KeyError> JWTHandler::addSigningKeyFromFile(std::string kid, const std::filesystem::path& path)
+{
+	if (kid.empty() || kid.size() > 256)
+		return std::unexpected(KeyError::InvalidKeyId);
+
+	auto bytes = readKeyFile(path);
+	if (!bytes)
+		return std::unexpected(bytes.error());
+
+	auto result = addSigningKey(std::move(kid), asBytes(*bytes));
+	OPENSSL_cleanse(bytes->data(), bytes->size());
+	return result;
 }
 
  // Implementation:

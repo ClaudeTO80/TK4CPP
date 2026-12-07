@@ -15,6 +15,12 @@ in the root `CMakeLists.txt`.
 - **JWT:** `generateSecretKey(bytes)` (OpenSSL `RAND_bytes`) and `deriveSecretKey(master, salt, info, length)`
   (HKDF-SHA256, RFC 5869, OpenSSL `EVP_KDF`).
 - **JWT:** `KeyError` values `InvalidKeyId`, `InvalidLength`, `RandomFailure` and `KdfFailure`.
+- **JWT:** overloads of `setSecretKey` and `addSigningKey` that take `std::span<const std::byte>`, so the key
+  does not need a `std::string` copy in the caller.
+- **JWT:** `setSecretKeyFromFile(path)` and `addSigningKeyFromFile(kid, path)` (POSIX only). The file must be a
+  regular file owned by the effective user, with no group or other permissions, and no symbolic link. Maximum
+  size 4096 bytes. The read buffer is wiped after use. On other platforms they return `KeyError::Unsupported`.
+- **JWT:** `KeyError` values `FileError`, `InsecureFile` and `Unsupported`.
 
 ### Changed
 
