@@ -29,20 +29,15 @@ std::unique_ptr<IConnection> openMemory() {
 }
 
 /**
- * @brief Reads an integer cell, accepting the text form the backend uses for untyped expressions.
- * @details The Soci backend reports cells of columns and expressions without a declared type (such as
- *          COUNT(*) or `:x + 1`) as text, so the number is accepted in either form.
- * @return The integer, or -1 (after reporting a failure) if the cell is neither integer nor text.
+ * @brief Reads an integer cell.
+ * @return The integer, or -1 (after reporting a failure) if the cell is not an integer.
  */
 std::int64_t asInt(const Value& cell) {
-    if (std::holds_alternative<std::int64_t>(cell)) {
-        return std::get<std::int64_t>(cell);
+    if (!std::holds_alternative<std::int64_t>(cell)) {
+        ADD_FAILURE() << "asInt: cell is not an integer";
+        return -1;
     }
-    if (std::holds_alternative<std::string>(cell)) {
-        return std::stoll(std::get<std::string>(cell));
-    }
-    ADD_FAILURE() << "asInt: cell is neither an integer nor text";
-    return -1;
+    return std::get<std::int64_t>(cell);
 }
 
 /**
@@ -100,13 +95,11 @@ TEST(DbStatementCache, SameSqlWithChangedTypesKeepsEveryValue) {
     auto r = conn->query("SELECT v FROM t ORDER BY rowid");
     ASSERT_TRUE(r.has_value()) << r.error().message;
     ASSERT_EQ(r->rows.size(), 5u);
-    // Column 'v' has no declared type, so the backend reports every non-NULL cell as text: compare the
-    // text forms, which is enough to show that each value was bound with its own type and value.
-    EXPECT_EQ(std::get<std::string>(r->rows[0][0]), "1");
+    EXPECT_EQ(std::get<std::int64_t>(r->rows[0][0]), 1);
     EXPECT_EQ(std::get<std::string>(r->rows[1][0]), "x");
     EXPECT_TRUE(std::holds_alternative<std::monostate>(r->rows[2][0]));
-    EXPECT_EQ(std::get<std::string>(r->rows[3][0]), "2.5");
-    EXPECT_EQ(std::get<std::string>(r->rows[4][0]), "3");
+    EXPECT_DOUBLE_EQ(std::get<double>(r->rows[3][0]), 2.5);
+    EXPECT_EQ(std::get<std::int64_t>(r->rows[4][0]), 3);
 }
 
 TEST(DbStatementCache, RepeatedNullsStayNull) {
@@ -189,4 +182,20 @@ TEST(DbStatementCache, CachedInsertIsCorrectAcrossRollbackAndCommit) {
     }
     ASSERT_TRUE(conn->commit().has_value());
     EXPECT_EQ(scalarInt(*conn, "SELECT COUNT(*) FROM t"), 2);
+}
+
+TEST(DbStatementCache, UntypedColumnsAndExpressionsKeepTheirSqliteType) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    // Expressions and aliases have no declared type; the backend must still return SQLite's own type.
+    auto r = conn->query("SELECT 1 AS a, 2.5 AS b, 'x' AS c, NULL AS d, 7 + 1 AS e");
+    ASSERT_TRUE(r.has_value()) << r.error().message;
+    ASSERT_EQ(r->rows.size(), 1u);
+    const auto& row = r->rows[0];
+    ASSERT_EQ(row.size(), 5u);
+    EXPECT_EQ(std::get<std::int64_t>(row[0]), 1);
+    EXPECT_DOUBLE_EQ(std::get<double>(row[1]), 2.5);
+    EXPECT_EQ(std::get<std::string>(row[2]), "x");
+    EXPECT_TRUE(std::holds_alternative<std::monostate>(row[3]));
+    EXPECT_EQ(std::get<std::int64_t>(row[4]), 8);
 }

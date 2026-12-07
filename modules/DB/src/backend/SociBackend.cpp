@@ -25,6 +25,7 @@
 
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
+#include <sqlite3.h>
 
 namespace TK4CPP::DB::detail {
 namespace {
@@ -120,12 +121,26 @@ void appendSignature(std::string& key, const Params& params) {
 }
 
 /**
+ * @brief Returns the native SQLite statement behind a Soci statement.
+ * @details Used only to read the SQLite type of the current row: Soci reports columns and expressions
+ *          without a declared type (such as COUNT(*)) as text, which hides whether SQLite stored an
+ *          integer, a real or a string.
+ * @param st The Soci statement, after define_and_bind().
+ * @return The native handle, or nullptr if the statement does not belong to the SQLite3 backend.
+ */
+sqlite3_stmt* nativeStatement(soci::statement& st) {
+    auto* backend = dynamic_cast<soci::sqlite3_statement_backend*>(st.get_backend());
+    return backend ? reinterpret_cast<sqlite3_stmt*>(backend->stmt_) : nullptr;
+}
+
+/**
  * @brief Converts one cell of a Soci row into a Value.
  * @param row The row currently fetched.
  * @param index Zero-based column index.
+ * @param native The native SQLite statement positioned on @p row, or nullptr.
  * @return The cell as a Value; NULL cells become std::monostate.
  */
-Value cellToValue(const soci::row& row, std::size_t index) {
+Value cellToValue(const soci::row& row, std::size_t index, sqlite3_stmt* native) {
     if (row.get_indicator(index) == soci::i_null) {
         return std::monostate{};
     }
@@ -145,6 +160,18 @@ Value cellToValue(const soci::row& row, std::size_t index) {
         }
         case soci::dt_string:
         default:
+            // Untyped columns and expressions: take the number from SQLite when it is one.
+            if (native) {
+                const int column = static_cast<int>(index);
+                switch (sqlite3_column_type(native, column)) {
+                    case SQLITE_INTEGER:
+                        return static_cast<std::int64_t>(sqlite3_column_int64(native, column));
+                    case SQLITE_FLOAT:
+                        return sqlite3_column_double(native, column);
+                    default:
+                        break;
+                }
+            }
             return row.get<std::string>(index);
     }
 }
@@ -235,6 +262,7 @@ public:
             // execute(true) runs the statement and fetches the first row into 'row', which also defines
             // the column metadata; it returns false when the result set is empty.
             ResultSet result;
+            sqlite3_stmt* native = nativeStatement(cs.st);
             bool hasRow = cs.st.execute(true);
             for (std::size_t i = 0; i < cs.row.size(); ++i) {
                 result.columns.push_back(cs.row.get_properties(i).get_name());
@@ -243,7 +271,7 @@ public:
                 std::vector<Value> cells;
                 cells.reserve(cs.row.size());
                 for (std::size_t i = 0; i < cs.row.size(); ++i) {
-                    cells.push_back(cellToValue(cs.row, i));
+                    cells.push_back(cellToValue(cs.row, i, native));
                 }
                 result.rows.push_back(std::move(cells));
                 hasRow = cs.st.fetch();

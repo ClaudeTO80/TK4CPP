@@ -22,6 +22,14 @@ in the root `CMakeLists.txt`.
   (`Column::count/countDistinct/sum/avg/min/max`), `GROUP BY` and `HAVING`, subqueries in `IN`/`NOT IN`,
   `EXISTS`, scalar comparisons and as derived tables (`Select::fromSubquery`), and `JOIN` on aliased tables
   or subqueries. Subquery parameters share the numbering of the outer statement.
+- Prepared-statement cache in the Soci backend of `TK4CPP::DB`: a statement is kept per connection (up to 64)
+  and reused for the same SQL and parameter names and types. In one transaction, 2.000 inserts take
+  about 40% less time (6.6–6.9 ms before, 3.8–4.1 ms after, same machine); autocommit is unchanged.
+
+### Fixed
+
+- `TK4CPP::DB` (Soci backend): cells of columns without a declared type and of expressions, such as
+  `COUNT(*)` or `SELECT 1`, are returned as integers and reals, as SQLite stores them, instead of text.
 
 ## [1.1.1] - 2026-12-07
 
