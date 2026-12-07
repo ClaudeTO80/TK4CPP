@@ -67,6 +67,7 @@ set(TK4CPP_KNOWN_MODULES
     DataLayer
     Encode
     JSON
+    DB
     Chart
     ArgsParse
     Lua

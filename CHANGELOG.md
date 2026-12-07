@@ -5,6 +5,16 @@ All notable changes to TK4CPP are recorded here, newest first. The format follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and are declared in `VERSION` of `project()`
 in the root `CMakeLists.txt`.
 
+## [Unreleased]
+
+### Added
+
+- `DB` module (`TK4CPP::DB`): backend-independent database access with `IConnection`, named parameters
+  (`:name`), `ResultSet` and transactions, all reported through `std::expected`. The backend is chosen with
+  `TK4CPP_DB_BACKEND` (`SOCI`, which uses the SQLite3 driver). Soci 4.1.4 is vendored in `3rdParty/soci`
+  (Boost Software License 1.0) and linked privately, so no Soci header is part of the public API.
+  Requires the SQLite3 development files. Built as shared and static; the static install carries Soci.
+
 ## [1.1.1] - 2026-12-07
 
 ### Added
