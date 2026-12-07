@@ -1,31 +1,33 @@
 # TODO
 
-Open items for TK4CPP **1.1.0**. Derived from the *Known problems* section of `CLAUDE.md`
+Open items for TK4CPP **1.1.1**. Derived from the *Known problems* section of `CLAUDE.md`
 and from `docs/project/ROADMAP.md`. Each item states its closing criterion. Re-check an item
 before working on it: some entries were verified on earlier commits.
 
 ## High priority
 
-1. **Dependency `Utility → Thread` in the root CMake.** Declare `TK4CPP_MODULE_DEPENDS_UTILITY Thread`
-   in `CMakeLists.txt`. *Closing criterion:* with `TK4CPP_BUILD_THREAD=OFF` and
-   `TK4CPP_BUILD_UTILITY=ON`, configuration fails with a clear message instead of a link error.
+1. ~~**Dependency `Utility → Thread` in the root CMake.**~~ Closed: `TK4CPP_MODULE_DEPENDS_UTILITY Thread`
+   is declared in `CMakeLists.txt`, and `Thread` now precedes `Utility` in `TK4CPP_KNOWN_MODULES`. With
+   `TK4CPP_BUILD_THREAD=OFF` and `TK4CPP_BUILD_UTILITY=ON`, configuration fails with
+   "module Utility requires module Thread" (checked 2026-12-06).
 2. **Injectable JWT signing key.** `JWTHandler` signs and verifies with the literal `"HiAll"`
    (`modules/JWT/src/JWTHandler.cpp`) and has no key setter. *Closing criterion:* no secret in
    the source; signature and verification tests pass with an external key.
-3. **Scheduler in the root build.** `modules/Scheduler` is documented but not listed in
-   `TK4CPP_KNOWN_MODULES`, so it is neither built nor installed. Build and test it with SQLite
-   persistence. *Closing criterion:* `ctest` runs its tests from the root build.
+3. ~~**Scheduler in the root build.**~~ Closed: `Scheduler` is listed in `TK4CPP_KNOWN_MODULES` with
+   `TK4CPP_MODULE_DEPENDS_SCHEDULER Thread`. Its 47 GoogleTest cases (SQLite persistence and crash
+   recovery included) pass in `ctest` from the root build, repeated five times with no failure, and it
+   installs with the package. Not run: a shared-only install.
 
 ## Medium priority
 
 4. **Metadata placeholders.** Replace `OWNER` in `HOMEPAGE_URL` (root `CMakeLists.txt`) with the
    real owner, and add spdlog and libzip to `THIRD_PARTY_NOTICES.md`.
-5. **Aggregate package for Zip.** `find_package(TK4CPP REQUIRED COMPONENTS Zip)` fails because Zip
-   installs `TK4CPP_ZipConfig.cmake` but no `TK4CPP_ZipDeps.cmake`. Logging (fixed on branch
-   `chore/module-status-logging-packaging`, verified with a static install and a consumer project)
-   and Process (`TK4CPP_ProcessDeps.cmake`) already load through the aggregate. *Closing criterion:*
-   the aggregate lookup works for Zip without setting `TK4CPP_Zip_DIR`, verified against an installed
-   libzip.
+5. ~~**Aggregate package for Zip.**~~ Closed: Zip installs `TK4CPP_ZipDeps.cmake` inside the framework, so
+   `find_package(TK4CPP COMPONENTS Zip)` works without `TK4CPP_Zip_DIR`, with a vendored libzip and with
+   libzip 1.12.1 installed (checked 2026-12-06, consumer links `TK4CPP::Zip_static` and `TK4CPP::Zip_shared`).
+   Through the aggregate only the `_static` and `_shared` targets exist; the `TK4CPP::Zip` alias comes
+   from `TK4CPP_ZipConfig.cmake`. Logging and Process load through the aggregate as well.
+   Fixed on the way: the vendored libzip headers `zip.h` and `zipconf.h` were not installed.
 6. **Verify Zip with the documented libzip version.** Install libzip 1.11 or newer and run
    `zip_tests` and `zip_highlevel_tests`.
 7. ~~**FolderHandler integration.**~~ Closed: `FolderHandler` is compiled into Utility

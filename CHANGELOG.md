@@ -5,6 +5,30 @@ All notable changes to TK4CPP are recorded here, newest first. The format follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and are declared in `VERSION` of `project()`
 in the root `CMakeLists.txt`.
 
+## [1.1.1] - 2026-12-07
+
+### Added
+
+- `Scheduler` is part of the root build: listed in `TK4CPP_KNOWN_MODULES` with
+  `TK4CPP_MODULE_DEPENDS_SCHEDULER Thread`. Its 47 GoogleTest cases pass from the root build (static and
+  shared) and it installs with the package. Requires the SQLite3 development files.
+
+### Fixed
+
+- `find_package(TK4CPP COMPONENTS Zip)` loads: Zip installs `TK4CPP_ZipDeps.cmake` when built inside the
+  framework. With a vendored libzip, `zip.h` and `zipconf.h` are installed too, so `ZipWrapper/Zip.h`
+  compiles for consumers.
+- `find_package(TK4CPP COMPONENTS Logging)` loads: Logging installs `TK4CPP_LoggingDeps.cmake`.
+- Configuration with `TK4CPP_BUILD_THREAD=OFF` and `TK4CPP_BUILD_UTILITY=ON` fails with a clear message.
+  The root declares `TK4CPP_MODULE_DEPENDS_UTILITY Thread`, and Thread precedes Utility in the module list.
+- Removed the unbuilt Poco-based `modules/Utility/wip/` drafts. No Poco include remains outside `3rdParty/`.
+
+### Changed
+
+- README: build status with verified counts (184 of 184 tests with a vendored or an installed libzip 1.12.1),
+  JSON module guide, Scheduler module entry, Zip packaging note.
+- TODO, CLAUDE.md and CHANGELOG reflect the verified state: items 1, 3, 5 and 7 are closed.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

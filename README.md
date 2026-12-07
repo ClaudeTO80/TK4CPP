@@ -5,7 +5,7 @@
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C?logo=c%2B%2B&logoColor=white)](https://en.cppreference.com/w/cpp/23)
 [![CMake ≥ 3.23](https://img.shields.io/badge/CMake-%E2%89%A5%203.23-064F8C?logo=cmake&logoColor=white)](https://cmake.org)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)](#build)
-[![Version](https://img.shields.io/badge/version-1.1.0-blue)](CMakeLists.txt)
+[![Version](https://img.shields.io/badge/version-1.1.1-blue)](CMakeLists.txt)
 [![Status](https://img.shields.io/badge/status-early%20development-orange)](#build-status)
 [![Last commit](https://img.shields.io/github/last-commit/ClaudeTO80/TK4CPP)](https://github.com/ClaudeTO80/TK4CPP/commits/main)
 
@@ -16,7 +16,7 @@ modern-C++ wrappers around well-known third-party libraries (spdlog, libxml2, li
 Every module is a separate CMake component with its own namespace, can be enabled or disabled
 independently, and is built as a shared library, a static library, or both.
 
-> **Status: early development (1.1.0).** APIs may still change. See [Build status](#build-status)
+> **Status: early development (1.1.1).** APIs may still change. See [Build status](#build-status)
 > for what has actually been verified.
 
 - Language: C++23 (`std::expected`, `std::move_only_function`, `std::jthread`, ...)
@@ -50,24 +50,20 @@ independently, and is built as a shared library, a static library, or both.
 | `Process` | `TK4CPP_BUILD_PROCESS`   | `TK4CPP::Process`  | Cross-platform child-process execution (no shell), output capture, process-tree ownership |
 | `Thread`  | `TK4CPP_BUILD_THREAD`    | `TK4CPP::TP`       | Prioritised, dynamically scaling thread pool with typed events (headers under `TK4CPP/ThreadPool/`) |
 | `Zip`     | `TK4CPP_BUILD_ZIP`       | `Zip`              | C++23 RAII wrapper around libzip with a high-level one-call API (headers under `ZipWrapper/`) |
+| `Scheduler` | `TK4CPP_BUILD_SCHEDULER` | `TK4CPP::Scheduler` | Quartz-style job scheduler (cron, interval and one-shot triggers, UTC) with SQLite persistence and a ThreadPool executor |
 
 Reserved but **not present in the tree yet**: `DataLayer`, `Chart`, `ArgsParse`, `Lua` (off by
 default when it arrives), `Crypto`. They are already listed in the root `CMakeLists.txt`; a module is
 only configured when its directory exists under `modules/`.
 
-`Scheduler` (`modules/Scheduler`, Quartz-style jobs with a SQLite store and a ThreadPool adapter) is in
-the tree but **not built**: it is missing from `TK4CPP_KNOWN_MODULES`, so the root never configures it.
-Its own README describes behaviour that has not been verified through the root build.
-
-Hard dependencies between modules:
+Hard dependencies between modules (declared in the root `CMakeLists.txt`; configuration fails with a
+message when a required module is disabled):
 
 | Module | Requires |
 | ------ | -------- |
 | `Utility` | `Thread` |
 | `XML` | `Utility` |
-
-> The root `CMakeLists.txt` currently declares only `XML → Utility` in `TK4CPP_MODULE_DEPENDS_*`.
-> `Utility` links `Thread` through `MODULE_DEPENDS`, so leave `Thread` enabled whenever `Utility` is.
+| `Scheduler` | `Thread` |
 
 ## Getting the sources
 
@@ -159,17 +155,22 @@ Ubuntu 24.04, GCC 13.3, CMake 3.28.3, Ninja 1.11.1, Release, static libraries on
 `TK4CPP_BUILD_XML=OFF`, `TK4CPP_BUILD_ZIP=OFF`. Initialised submodules: `spdlog`, `jsoncpp`, `picojson`,
 `nlohmann-json`, `tinyxml2`, `jwt-cpp`. Not initialised: `libxml2` and `libzip`.
 
+Verified locally on **2026-12-06**: Ubuntu 24.04, GCC 13.3, CMake 3.28.3, Ninja 1.11.1, Release,
+`TK4CPP_BUILD_XML=OFF`, shared and static libraries, tests on. Modules configured:
+`Logging;Thread;Utility;JWT;Encode;JSON;Process;Zip;Scheduler`.
+
 | Step | Result |
 | ---- | ------ |
-| Configure | succeeds; modules `Logging;Utility;JWT;Encode;JSON;Process;Thread` |
-| Build | all steps built, 0 errors |
-| `ctest` | **124 of 124 tests pass** with the default `TK4CPP_JSON_BACKEND=JSONCPP` |
-| JSON backends | `PICOJSON` and `NLOHMANN`: 35 of 36 JSON tests pass; the 36th is skipped by design (`DeepNestingLimitIsBackendDependent`) |
-| Install + consumer project | `find_package(TK4CPP REQUIRED COMPONENTS Logging)` configures and builds a consumer against a static install |
+| Build, libzip vendored (`3rdParty/libzip`, `TK4CPP_LIBZIP_SOURCE=AUTO` with nothing installed) | all steps built, 0 errors |
+| Build, libzip 1.12.1 installed (`TK4CPP_LIBZIP_SOURCE=AUTO` finds it) | all steps built, 0 errors |
+| `ctest` | **184 of 184 tests pass** in each of the two libzip configurations |
+| Installed package, consumer projects | `find_package(TK4CPP REQUIRED COMPONENTS Logging Process JSON Encode)` and `COMPONENTS Scheduler Zip` configure and build; a `Zip` consumer links `TK4CPP::Zip_static` and `TK4CPP::Zip_shared`, runs and writes an archive |
+| JSON backends | `PICOJSON` and `NLOHMANN`: 35 of 36 JSON tests pass, the 36th is skipped by design (`DeepNestingLimitIsBackendDependent`); checked earlier on the static, XML- and Zip-off configuration |
+| Dependency check | `TK4CPP_BUILD_THREAD=OFF` with `TK4CPP_BUILD_UTILITY=ON` fails at configure time with a message naming the missing module |
 
-Not verified in this run: shared libraries, `TK4CPP_BUILD_XML=ON`, `TK4CPP_BUILD_ZIP=ON`, the
-`TK4CPP_LOGGING_USE_SYSTEM_SPDLOG=ON` path, Windows, macOS and Clang. The full run from 2026-10-27
-(commit `34069e8`, XML and Zip enabled, 110 ctest entries) is not repeated here.
+Not verified: `TK4CPP_BUILD_XML=ON` in this run, `TK4CPP_LOGGING_USE_SYSTEM_SPDLOG=ON`, a
+`find_package(TK4CPP COMPONENTS Scheduler)` consumer on a shared-only install, sanitizers, Windows,
+macOS and Clang. The full run from 2026-10-27 (commit `34069e8`) is not repeated here.
 
 XML module, re-verified on **2026-12-06** (commit `cb16464`, GCC 13.3, CMake 3.28.3, Ninja, Linux):
 `TK4CPP_XML_tests` runs 28 GoogleTest cases, and all of them pass with the `TINYXML2` backend (static,
@@ -183,9 +184,8 @@ Doxygen build, and the CMake presets other than the plain configuration above.
 
 Known limitations:
 
-- The aggregate package does not yet load `Zip`: its installed package has no `TK4CPP_ZipDeps.cmake`,
-  so `find_package(TK4CPP COMPONENTS Zip)` fails. See [Installed package](#installed-package) for the
-  workaround. `Logging` and `Process` load through the aggregate package.
+- Through the aggregate package, `Zip` provides `TK4CPP::Zip_static` and `TK4CPP::Zip_shared` only; the
+  `TK4CPP::Zip` alias is created by `TK4CPP_ZipConfig.cmake`, which the aggregate does not load.
 - The vendored libzip is built without any crypto backend (`ENABLE_OPENSSL=OFF`), so AES-protected
   archives need an installed libzip built with OpenSSL, see [Zip](#zip).
 - `TK4CPP_BUILD_DOCS=ON` only prints a warning: there is no root `docs/CMakeLists.txt` yet, so the
@@ -210,16 +210,18 @@ target_link_libraries(app PRIVATE TK4CPP::Utility TK4CPP::Encode)   # *_static f
 Without `COMPONENTS`, every installed module is loaded. `TK4CPP::<Module>` is the shared library
 when both variants were built, and `TK4CPP::<Module>_static` the static one.
 
-**Known limitation:** `Zip` installs its own package file (`TK4CPP_ZipConfig.cmake`) but not the
-`TK4CPP_ZipDeps.cmake` that the aggregate `TK4CPPConfig.cmake` expects, so
-`find_package(TK4CPP COMPONENTS Zip)` fails. Load it directly and point CMake at the shared package
-directory:
+The modules are loaded through the aggregate package, and the consumer projects checked in
+[Build status](#build-status) cover `Logging`, `Process`, `JSON`, `Encode`, `Scheduler` and `Zip`.
+With `Zip`, use `TK4CPP::Zip_static` or `TK4CPP::Zip_shared`, because the `TK4CPP::Zip` alias is only
+created by the package config of `Zip` itself:
 
 ```cmake
-set(TK4CPP_Zip_DIR /opt/tk4cpp/lib/cmake/TK4CPP)
-find_package(TK4CPP_Zip REQUIRED)
-target_link_libraries(app PRIVATE TK4CPP::Zip)
+find_package(TK4CPP REQUIRED COMPONENTS Zip)
+target_link_libraries(app PRIVATE TK4CPP::Zip_static)
 ```
+
+Installed `Zip` needs libzip ≥ 1.11 found by `find_package(libzip)` when it was built against an
+installed libzip; with the vendored copy the only dependencies are its own (ZLIB, BZip2, LibLZMA).
 
 ### In-tree
 
@@ -484,6 +486,15 @@ pool.shutdown();
 
 Event handlers run synchronously on the emitting thread and may run concurrently; do not call
 `shutdown()` from a pool thread. The Windows export path (`TK4CPP_TP_API`) is covered by CI only.
+
+### Scheduler
+
+Namespace `TK4CPP::Scheduler`, headers in `TK4CPP/Scheduler/`. Quartz-style job scheduling in UTC:
+cron, interval and one-shot triggers (`CronExpression`, `Trigger`), a `JobScheduler` that runs jobs on
+the `Thread` module's pool through `ThreadPoolAdapter`, and two job stores: `RamJobStore` (in memory)
+and `SqliteJobStore` (persistent across restarts and crashes). Building it needs the SQLite3 development
+files (`find_package(SQLite3)`). Usage, persistence semantics and the test list are in
+[modules/Scheduler/README.md](modules/Scheduler/README.md).
 
 ### Zip
 
