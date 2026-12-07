@@ -5,6 +5,34 @@ All notable changes to TK4CPP are recorded here, newest first. The format follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and are declared in `VERSION` of `project()`
 in the root `CMakeLists.txt`.
 
+## [Unreleased]
+
+## [1.2.0] - 2026-12-07
+
+### Added
+
+- `DB` module (`TK4CPP::DB`): backend-independent database access with `IConnection`, named parameters
+  (`:name`), `ResultSet` and transactions, all reported through `std::expected`. The backend is chosen with
+  `TK4CPP_DB_BACKEND` (`SOCI`, which uses the SQLite3 driver). Soci 4.1.4 is vendored in `3rdParty/soci`
+  (Boost Software License 1.0) and linked privately, so no Soci header is part of the public API.
+  Requires the SQLite3 development files. Built as shared and static; the static install carries Soci.
+- Query builder in `TK4CPP::DB` (`Table`, `Select`, `Insert`, `Update`, `Delete`, `Expr`, `Column`):
+  conditions are written with C++ operators (`col >= 18 && !(name == "Bob")`), every value is bound as a
+  parameter, `col == Value{}` becomes `IS NULL`, and UPDATE/DELETE without WHERE are rejected unless
+  `all()` is called. `execute()` and `query()` run a builder or a `Statement` on any `IConnection`.
+- Query builder, second step: table and column aliases (`Table::as`, `Column::as`), aggregates
+  (`Column::count/countDistinct/sum/avg/min/max`), `GROUP BY` and `HAVING`, subqueries in `IN`/`NOT IN`,
+  `EXISTS`, scalar comparisons and as derived tables (`Select::fromSubquery`), and `JOIN` on aliased tables
+  or subqueries. Subquery parameters share the numbering of the outer statement.
+- Prepared-statement cache in the Soci backend of `TK4CPP::DB`: a statement is kept per connection (up to 64)
+  and reused for the same SQL and parameter names and types. In one transaction, 2.000 inserts take
+  about 40% less time (6.6–6.9 ms before, 3.8–4.1 ms after, same machine); autocommit is unchanged.
+
+### Fixed
+
+- `TK4CPP::DB` (Soci backend): cells of columns without a declared type and of expressions, such as
+  `COUNT(*)` or `SELECT 1`, are returned as integers and reals, as SQLite stores them, instead of text.
+
 ## [1.1.1] - 2026-12-07
 
 ### Added

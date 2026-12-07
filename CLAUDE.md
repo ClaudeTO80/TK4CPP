@@ -11,7 +11,7 @@ TK4CPP ("Toolkit 4 C++") is a modular C++23 framework built with CMake. Each mod
 from scratch (Process, Thread, Encode, Utility), others wrap third-party libraries (Logging → spdlog,
 XML → libxml2, Zip → libzip, JWT → jwt-cpp).
 
-Version 1.1.1 (declared in `project()` of the root `CMakeLists.txt`; documented as such; several modules are still early development). The repository is mid-integration: several modules were imported
+Version 1.2.0 (declared in `project()` of the root `CMakeLists.txt`; documented as such; several modules are still early development). The repository is mid-integration: several modules were imported
 from standalone projects and still carry their old build files. Treat the *Known problems* section
 below as authoritative for the state at the time of writing, and re-check before relying on it.
 
@@ -113,7 +113,7 @@ The root documentation is built with `cmake -S . -B build -DTK4CPP_BUILD_DOCS=ON
 
 | Kind | Modules | How they build |
 | ---- | ------- | -------------- |
-| Framework-native | Utility, JWT, XML, Encode, Thread | `tk4cpp_add_module(...)`; generated `Export.h`; install handled by the helper; discoverable through `find_package(TK4CPP COMPONENTS ...)` |
+| Framework-native | Utility, JWT, XML, Encode, Thread, DB | `tk4cpp_add_module(...)`; generated `Export.h`; install handled by the helper; discoverable through `find_package(TK4CPP COMPONENTS ...)` |
 | Standalone-style (imported) | Logging, Process, Zip | Own `project()`, own targets, own install and package config; honour `TK4CPP_*` variables when defined, with defaults otherwise; add themselves to `TK4CPP_BUILT_MODULES` manually |
 
 Standalone-style modules emit `TK4CPP_<Name>Deps.cmake` inside the framework (Process since 2026-11-24, Logging on
@@ -136,6 +136,7 @@ and say so.
 | Zip | `Zip` | `ZipWrapper/{Zip,HighLevel,Export}.h` | libzip ≥ 1.11 |
 | JSON | `TK4CPP::JSON` | `TK4CPP/JSON/{Json,Value,Error}.h` | none (jsoncpp, picojson or nlohmann/json, chosen by `TK4CPP_JSON_BACKEND`, private) | framework-native |
 | Scheduler | `TK4CPP::Scheduler` | `TK4CPP/Scheduler/*.h` | Thread; SQLite3 (system package) | framework-native; in the root build since 2026-12-06 | Core RAII layer plus high-level API; `docs/snippets` are built as tests |
+| DB | `TK4CPP::DB` | `TK4CPP/DB/{DB,Connection,Value,Error}.h` | none at the API level; Soci (vendored in `3rdParty/soci`, static, private) and SQLite3 (system) | framework-native; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`) |
 
 Naming is not uniform. Watch for these: module `Thread` ↔ namespace `TK4CPP::TP` ↔ directory
 `include/TK4CPP/ThreadPool/` ↔ README title "ThreadPool"; module `Zip` ↔ namespace `Zip` ↔ directory
@@ -197,7 +198,7 @@ by building and running as described under *Working rules*.
    `TK4CPP_MODULE_DEPENDS_*` in the root `CMakeLists.txt`, which only declares `TK4CPP_MODULE_DEPENDS_XML`.
 8. **Metadata placeholders (still open, re-verified 2026-11-19).** The root `project()` has
    `HOMEPAGE_URL "https://github.com/OWNER/TK4CPP"`; `THIRD_PARTY_NOTICES.md` lacks entries for spdlog and
-   libzip. The version is now 1.1.1 (`project()` in the root `CMakeLists.txt`). The docs workflow publishes to
+   libzip. The version is now 1.2.0 (`project()` in the root `CMakeLists.txt`). The docs workflow publishes to
    `gh-pages`; GitHub Pages must be set to deploy from that branch once.
 9. **Unverified:** Windows, macOS, Clang, `TK4CPP_CXX_STANDARD=20`, sanitizer builds
    (`TK4CPP_PROCESS_SANITIZE`), the Doxygen builds, the `msvc` and `debug-clang` presets, the `Logging` and `Process`
@@ -219,6 +220,11 @@ by building and running as described under *Working rules*.
 | Zip against libzip 1.12.1 built from `3rdParty/libzip` (OpenSSL, GnuTLS, MbedTLS, bzip2, LZMA, zstd off), static, GCC 13.3 | build OK; ctest 11 of 11 pass (2026-11-24, `b162be4`) |
 | Process + Encode, static, tests ON | `process_tests`, `process_tests_forkpath`, `TK4CPP_Encode_tests` pass, 3 of 3 (2026-11-24, `b162be4`) |
 | Process + Encode installed (static only), consumer project | `find_package(TK4CPP REQUIRED COMPONENTS Process Encode)` configures, builds and links (2026-11-24, `b162be4`) |
+| DB (branch `feature/db-module`, 2026-12-07): shared and static, tests ON, GCC 13.3, Ninja | build OK, 0 warnings; ctest 16 of 16 pass in each variant (static also with `-Werror`) |
+| DB query builder (branch `feature/db-module`, 2026-12-07): shared, static with `-Werror`, and static with ASan + UBSan, GCC 13.3, Ninja | build OK, 0 warnings; ctest 47 of 47 pass in each variant (16 existing + 31 new) |
+| DB query builder, aliases / aggregates / GROUP BY / HAVING / subqueries (branch `feature/db-module`, 2026-12-07): shared, static with `-Werror`, static with ASan + UBSan, GCC 13.3, Ninja | build OK, 0 warnings; ctest 60 of 60 pass in each variant (47 + 13 new) |
+| DB, static, ASan + UBSan + LeakSanitizer (RelWithDebInfo) | build OK; 16 of 16 pass, no sanitizer report, no leak |
+| DB, static install + external consumer (`find_package(TK4CPP COMPONENTS DB)`) | configures, links and runs against the installed package; SQLite3 is resolved through the export |
 | Installed package + consumer project | `TK4CPP::Encode` via `find_package(TK4CPP COMPONENTS Utility Encode Thread)` builds and runs; Logging/Process/Zip need the `*_DIR` workaround (2026-10-23, not re-run) |
 
 ## Tips for common tasks

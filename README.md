@@ -5,7 +5,7 @@
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C?logo=c%2B%2B&logoColor=white)](https://en.cppreference.com/w/cpp/23)
 [![CMake ≥ 3.23](https://img.shields.io/badge/CMake-%E2%89%A5%203.23-064F8C?logo=cmake&logoColor=white)](https://cmake.org)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)](#build)
-[![Version](https://img.shields.io/badge/version-1.1.1-blue)](CMakeLists.txt)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue)](CMakeLists.txt)
 [![Status](https://img.shields.io/badge/status-early%20development-orange)](#build-status)
 [![Last commit](https://img.shields.io/github/last-commit/ClaudeTO80/TK4CPP)](https://github.com/ClaudeTO80/TK4CPP/commits/main)
 
@@ -16,7 +16,7 @@ modern-C++ wrappers around well-known third-party libraries (spdlog, libxml2, li
 Every module is a separate CMake component with its own namespace, can be enabled or disabled
 independently, and is built as a shared library, a static library, or both.
 
-> **Status: early development (1.1.1).** APIs may still change. See [Build status](#build-status)
+> **Status: early development (1.2.0).** APIs may still change. See [Build status](#build-status)
 > for what has actually been verified.
 
 - Language: C++23 (`std::expected`, `std::move_only_function`, `std::jthread`, ...)
@@ -46,6 +46,7 @@ independently, and is built as a shared library, a static library, or both.
 | `JWT`     | `TK4CPP_BUILD_JWT`       | `TK4CPP::JWT`      | JSON Web Token creation and validation (HS256) on top of jwt-cpp |
 | `XML`     | `TK4CPP_BUILD_XML`       | `TK4CPP::XML`      | XML documents: abstract interfaces plus a backend chosen with `TK4CPP_XML_BACKEND` (`LIBXML2` default or `TINYXML2`) |
 | `Encode`  | `TK4CPP_BUILD_ENCODE`    | `TK4CPP::Encode`   | Base64 and URL percent-encoding codecs with incremental, stream, file and folder support |
+| `DB`      | `TK4CPP_BUILD_DB`        | `TK4CPP::DB`       | Backend-independent database access: connections, named parameters, result sets and transactions; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`, SQLite3 driver) |
 | `Logging` | `TK4CPP_BUILD_LOGGING`   | `TK4CPP::Logging`  | spdlog-based logging with observers and notifications |
 | `Process` | `TK4CPP_BUILD_PROCESS`   | `TK4CPP::Process`  | Cross-platform child-process execution (no shell), output capture, process-tree ownership |
 | `Thread`  | `TK4CPP_BUILD_THREAD`    | `TK4CPP::TP`       | Prioritised, dynamically scaling thread pool with typed events (headers under `TK4CPP/ThreadPool/`) |
@@ -602,6 +603,7 @@ Deviations from the pattern: `Thread` keeps its headers under `include/TK4CPP/Th
 | [tinyxml2](https://github.com/leethomason/tinyxml2) | `XML` (`TINYXML2` backend) | zlib |
 | [spdlog](https://github.com/gabime/spdlog) | `Logging` | MIT |
 | [libzip](https://libzip.org) | `Zip` | BSD-3-Clause |
+| [SOCI](https://github.com/SOCI/soci) 4.1.4 (+ bundled [fmt](https://github.com/fmtlib/fmt)) | `DB` (`SOCI` backend) | Boost Software License 1.0 (fmt: MIT) |
 | [GoogleTest](https://github.com/google/googletest) 1.15.2 | tests only | BSD-3-Clause |
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Its entries for spdlog and libzip are not

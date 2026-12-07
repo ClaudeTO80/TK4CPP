@@ -38,6 +38,21 @@ TK4CPP itself is MIT licensed (see `LICENSE`). It bundles or uses the following 
 - License: MIT, Copyright (c) 2013-2026 Niels Lohmann (full text in `3rdParty/nlohmann-json/LICENSE.MIT`)
 - Used by: `JSON` module (selected with `TK4CPP_JSON_BACKEND=NLOHMANN`, header-only, implementation detail)
 
+## SOCI 4.1.4 (vendored in `3rdParty/soci`)
+
+- Project: https://github.com/SOCI/soci
+- License: Boost Software License 1.0 (full text in `3rdParty/soci/LICENSE_1_0.txt`)
+- Used by: `DB` module (`TK4CPP_DB_BACKEND=SOCI`, with the SQLite3 driver). Linked statically and privately;
+  no Soci header is part of the public API of `DB`
+
+## {fmt} 12.1.0 (bundled in `3rdParty/soci/3rdparty/fmt`, used by SOCI)
+
+- Project: https://github.com/fmtlib/fmt
+- License: MIT, Copyright (c) 2012 - present, Victor Zverovich and {fmt} contributors (full text in
+  `3rdParty/soci/3rdparty/fmt/LICENSE`)
+- Used by: SOCI, header-only: its code is compiled into the SOCI objects that `DB` links, and no fmt header
+  is part of the public API
+
 ## GoogleTest 1.15.2 (tests only, downloaded at configure time, not distributed)
 
 - Project: https://github.com/google/googletest

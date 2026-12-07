@@ -1,0 +1,374 @@
+/**
+ * @file SociBackend.cpp
+ * @brief Soci implementation of TK4CPP::DB::IConnection (compiled when TK4CPP_DB_BACKEND=SOCI).
+ * @details Soci is linked statically and privately; no Soci type appears in a public header.
+ *          The SQLite3 driver is registered explicitly because Soci's static drivers are not
+ *          discovered at run time. Only the SQLite3 driver is compiled in at present.
+ *          Prepared statements are cached per connection: a statement is reused when the same SQL is
+ *          run again with parameters of the same names and types.
+ */
+#include "../Backend.h"
+
+#include <cstddef>
+#include <ctime>
+#include <deque>
+#include <exception>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <unordered_map>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include <soci/soci.h>
+#include <soci/sqlite3/soci-sqlite3.h>
+#include <sqlite3.h>
+
+namespace TK4CPP::DB::detail {
+namespace {
+
+/**
+ * @brief Maximum number of prepared statements kept per connection.
+ * @details When the cache is full it is emptied entirely; statements are cheap to prepare again.
+ */
+constexpr std::size_t kMaxCachedStatements = 64;
+
+/**
+ * @brief Overload helper for std::visit.
+ * @tparam Ts Lambda types.
+ */
+template <class... Ts>
+struct Overloaded : Ts... {
+    using Ts::operator()...;
+};
+
+/** @brief Registers the Soci drivers once per process. */
+void ensureDriversRegistered() {
+    static std::once_flag once;
+    std::call_once(once, [] { soci::register_factory_sqlite3(); });
+}
+
+/**
+ * @brief Storage for one bound parameter.
+ * @details Soci keeps references to the bound variables until the statement is executed, so they live in
+ *          a std::deque (element addresses stay valid when it grows) owned by a cached statement.
+ */
+struct ParamHolder {
+    long long integer = 0;
+    double real = 0.0;
+    std::string text;
+    soci::indicator indicator = soci::i_ok;
+};
+
+/**
+ * @brief Binds one named parameter to the statement with an explicit, typed use-element.
+ * @details The type of the use-element is the type of @p value, so the statement is only reusable for
+ *          values of the same type; see statementKey().
+ * @param st The prepared statement.
+ * @param name Parameter name without the colon.
+ * @param value The value whose alternative selects the bound type.
+ * @param h Storage that must outlive the execution of @p st.
+ */
+void bindParam(soci::statement& st, const std::string& name, const Value& value, ParamHolder& h) {
+    std::visit(Overloaded{
+                   [&](std::monostate) { st.exchange(soci::use(h.integer, h.indicator, name)); },
+                   [&](std::int64_t) { st.exchange(soci::use(h.integer, h.indicator, name)); },
+                   [&](double) { st.exchange(soci::use(h.real, h.indicator, name)); },
+                   [&](const std::string&) { st.exchange(soci::use(h.text, h.indicator, name)); },
+               },
+               value);
+}
+
+/**
+ * @brief Copies one value into the storage bound to a parameter.
+ * @param h Storage already bound to the statement.
+ * @param value The new value; its alternative must match the one the statement was bound with.
+ */
+void storeValue(ParamHolder& h, const Value& value) {
+    std::visit(Overloaded{
+                   [&](std::monostate) { h.indicator = soci::i_null; },
+                   [&](std::int64_t v) {
+                       h.integer = static_cast<long long>(v);
+                       h.indicator = soci::i_ok;
+                   },
+                   [&](double v) {
+                       h.real = v;
+                       h.indicator = soci::i_ok;
+                   },
+                   [&](const std::string& v) {
+                       h.text = v;
+                       h.indicator = soci::i_ok;
+                   },
+               },
+               value);
+}
+
+/**
+ * @brief Appends the names and types of the parameters to a cache key.
+ * @param key The key under construction.
+ * @param params Named parameters, in their (sorted) map order.
+ */
+void appendSignature(std::string& key, const Params& params) {
+    for (const auto& [name, value] : params) {
+        key += name;
+        key += '\x1f';
+        key += static_cast<char>('0' + value.index());
+        key += '\x1e';
+    }
+}
+
+/**
+ * @brief Returns the native SQLite statement behind a Soci statement.
+ * @details Used only to read the SQLite type of the current row: Soci reports columns and expressions
+ *          without a declared type (such as COUNT(*)) as text, which hides whether SQLite stored an
+ *          integer, a real or a string.
+ * @param st The Soci statement, after define_and_bind().
+ * @return The native handle, or nullptr if the statement does not belong to the SQLite3 backend.
+ */
+sqlite3_stmt* nativeStatement(soci::statement& st) {
+    auto* backend = dynamic_cast<soci::sqlite3_statement_backend*>(st.get_backend());
+    return backend ? reinterpret_cast<sqlite3_stmt*>(backend->stmt_) : nullptr;
+}
+
+/**
+ * @brief Converts one cell of a Soci row into a Value.
+ * @param row The row currently fetched.
+ * @param index Zero-based column index.
+ * @param native The native SQLite statement positioned on @p row, or nullptr.
+ * @return The cell as a Value; NULL cells become std::monostate.
+ */
+Value cellToValue(const soci::row& row, std::size_t index, sqlite3_stmt* native) {
+    if (row.get_indicator(index) == soci::i_null) {
+        return std::monostate{};
+    }
+    switch (row.get_properties(index).get_data_type()) {
+        case soci::dt_integer:
+        case soci::dt_long_long:
+            return static_cast<std::int64_t>(row.get<long long>(index));
+        case soci::dt_unsigned_long_long:
+            return static_cast<std::int64_t>(row.get<unsigned long long>(index));
+        case soci::dt_double:
+            return row.get<double>(index);
+        case soci::dt_date: {
+            const std::tm tm = row.get<std::tm>(index);
+            char buffer[32];
+            std::strftime(buffer, sizeof buffer, "%Y-%m-%d %H:%M:%S", &tm);
+            return std::string(buffer);
+        }
+        case soci::dt_string:
+        default:
+            // Untyped columns and expressions: take the number from SQLite when it is one.
+            if (native) {
+                const int column = static_cast<int>(index);
+                switch (sqlite3_column_type(native, column)) {
+                    case SQLITE_INTEGER:
+                        return static_cast<std::int64_t>(sqlite3_column_int64(native, column));
+                    case SQLITE_FLOAT:
+                        return sqlite3_column_double(native, column);
+                    default:
+                        break;
+                }
+            }
+            return row.get<std::string>(index);
+    }
+}
+
+/**
+ * @brief A prepared statement kept for reuse, together with the storage its bindings point to.
+ * @details Soci binds the parameters to the addresses of @c holders and the output to @c row, so all three
+ *          are owned here, next to the statement, and their addresses stay valid while the entry lives.
+ *          Declaration order matters: @c st is destroyed first, so it never outlives what it refers to.
+ */
+struct CachedStatement {
+    /**
+     * @brief Prepares and binds a statement.
+     * @param session The session that owns the statement; it must outlive the entry.
+     * @param sql The SQL text with named placeholders.
+     * @param params Named parameters, bound in their map order.
+     * @param withRow True when the statement returns rows and must be bound to @c row.
+     * @throws soci::soci_error if the statement cannot be prepared or bound.
+     */
+    CachedStatement(soci::session& session, std::string_view sql, const Params& params, bool withRow)
+        : st(session) {
+        st.prepare(std::string(sql));
+        for (const auto& [name, value] : params) {
+            ParamHolder& h = holders.emplace_back();
+            bindParam(st, name, value, h);
+            storeValue(h, value);
+        }
+        if (withRow) {
+            st.exchange(soci::into(row));
+        }
+        st.define_and_bind();
+    }
+
+    soci::statement st;
+    std::deque<ParamHolder> holders;
+    soci::row row;
+};
+
+/**
+ * @brief IConnection implemented on top of a soci::session.
+ */
+class SociConnection final : public IConnection {
+public:
+    /**
+     * @brief Takes ownership of an already connected session.
+     * @param session The connected session.
+     */
+    explicit SociConnection(std::unique_ptr<soci::session> session) : session_(std::move(session)) {}
+
+    ~SociConnection() override { close(); }
+
+    [[nodiscard]] bool isOpen() const noexcept override { return session_ != nullptr; }
+
+    void close() noexcept override {
+        if (session_) {
+            // Statements refer to the session, so they go first.
+            cache_.clear();
+            try {
+                session_->close();
+            } catch (...) {
+                // Closing must not throw; the session is discarded either way.
+            }
+            session_.reset();
+        }
+    }
+
+    [[nodiscard]] Result<std::int64_t> execute(std::string_view sql, const Params& params) override {
+        if (!isOpen()) {
+            return std::unexpected(notConnected());
+        }
+        try {
+            CachedStatement& cs = statementFor(false, sql, params);
+            cs.st.execute(true);
+            return static_cast<std::int64_t>(cs.st.get_affected_rows());
+        } catch (const std::exception& e) {
+            cache_.clear();
+            return std::unexpected(Error{ErrorCode::QueryFailed, e.what()});
+        }
+    }
+
+    [[nodiscard]] Result<ResultSet> query(std::string_view sql, const Params& params) override {
+        if (!isOpen()) {
+            return std::unexpected(notConnected());
+        }
+        try {
+            CachedStatement& cs = statementFor(true, sql, params);
+
+            // execute(true) runs the statement and fetches the first row into 'row', which also defines
+            // the column metadata; it returns false when the result set is empty.
+            ResultSet result;
+            sqlite3_stmt* native = nativeStatement(cs.st);
+            bool hasRow = cs.st.execute(true);
+            for (std::size_t i = 0; i < cs.row.size(); ++i) {
+                result.columns.push_back(cs.row.get_properties(i).get_name());
+            }
+            while (hasRow) {
+                std::vector<Value> cells;
+                cells.reserve(cs.row.size());
+                for (std::size_t i = 0; i < cs.row.size(); ++i) {
+                    cells.push_back(cellToValue(cs.row, i, native));
+                }
+                result.rows.push_back(std::move(cells));
+                hasRow = cs.st.fetch();
+            }
+            return result;
+        } catch (const std::exception& e) {
+            cache_.clear();
+            return std::unexpected(Error{ErrorCode::QueryFailed, e.what()});
+        }
+    }
+
+    [[nodiscard]] Result<void> beginTransaction() override {
+        return transactionStep([this] { session_->begin(); });
+    }
+
+    [[nodiscard]] Result<void> commit() override {
+        return transactionStep([this] { session_->commit(); });
+    }
+
+    [[nodiscard]] Result<void> rollback() override {
+        return transactionStep([this] { session_->rollback(); });
+    }
+
+private:
+    /** @brief Error returned by every operation on a closed connection. */
+    static Error notConnected() {
+        return Error{ErrorCode::NotConnected, "the connection is closed"};
+    }
+
+    /**
+     * @brief Returns the cached statement for this SQL and parameter signature, preparing it if needed.
+     * @details On a hit only the parameter values are copied in. On a miss the statement is prepared and
+     *          bound; when the cache is full it is emptied first.
+     * @param withRow True for query(), false for execute(): the two bind the output differently.
+     * @param sql The SQL text.
+     * @param params The named parameters.
+     * @return The statement, valid until the next call that changes the cache.
+     * @throws soci::soci_error if the statement cannot be prepared or bound.
+     */
+    CachedStatement& statementFor(bool withRow, std::string_view sql, const Params& params) {
+        std::string key;
+        key.reserve(sql.size() + 2 + params.size() * 16);
+        key += withRow ? 'Q' : 'E';
+        key += sql;
+        key += '\x1d';
+        appendSignature(key, params);
+
+        if (auto it = cache_.find(key); it != cache_.end()) {
+            std::size_t i = 0;
+            for (const auto& [name, value] : params) {
+                storeValue(it->second->holders[i++], value);
+            }
+            return *it->second;
+        }
+        if (cache_.size() >= kMaxCachedStatements) {
+            cache_.clear();
+        }
+        auto entry = std::make_unique<CachedStatement>(*session_, sql, params, withRow);
+        CachedStatement& ref = *entry;
+        cache_.emplace(std::move(key), std::move(entry));
+        return ref;
+    }
+
+    template <class Step>
+    Result<void> transactionStep(Step step) {
+        if (!isOpen()) {
+            return std::unexpected(notConnected());
+        }
+        try {
+            step();
+            return {};
+        } catch (const std::exception& e) {
+            return std::unexpected(Error{ErrorCode::TransactionFailed, e.what()});
+        }
+    }
+
+    /** @brief The session; declared before the cache so that the cache is destroyed first. */
+    std::unique_ptr<soci::session> session_;
+
+    /** @brief Prepared statements keyed by mode, SQL and parameter signature. */
+    std::unordered_map<std::string, std::unique_ptr<CachedStatement>> cache_;
+};
+
+} // namespace
+
+Result<std::unique_ptr<IConnection>> backendConnect(const ConnectionSettings& settings) {
+    ensureDriversRegistered();
+    try {
+        auto session = std::make_unique<soci::session>(settings.driver, settings.parameters);
+        return std::unique_ptr<IConnection>(new SociConnection(std::move(session)));
+    } catch (const std::exception& e) {
+        return std::unexpected(Error{ErrorCode::ConnectionFailed, e.what()});
+    }
+}
+
+std::string_view backendName() noexcept {
+    return "soci";
+}
+
+} // namespace TK4CPP::DB::detail

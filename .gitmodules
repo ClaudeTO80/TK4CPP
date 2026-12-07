@@ -22,3 +22,6 @@
 [submodule "3rdParty/tinyxml2"]
 	path = 3rdParty/tinyxml2
 	url = https://github.com/leethomason/tinyxml2
+[submodule "3rdParty/soci"]
+	path = 3rdParty/soci
+	url = https://github.com/SOCI/soci
