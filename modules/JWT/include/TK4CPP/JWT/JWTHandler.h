@@ -43,8 +43,12 @@ namespace TK4CPP
 		 */
 		enum class KeyError
 		{
-			Empty,		///< The key is an empty string.
-			TooShort	///< The key is shorter than `JWTHandler::minSecretKeyBytes` bytes.
+			Empty,			///< The key or the master secret is an empty string.
+			TooShort,		///< The key is shorter than `JWTHandler::minSecretKeyBytes` bytes.
+			InvalidKeyId,	///< The key id is empty or longer than 256 bytes.
+			InvalidLength,	///< The requested derived-key length is 0 or above the HKDF limit of 255 * 32 bytes.
+			RandomFailure,	///< OpenSSL could not produce random bytes.
+			KdfFailure		///< OpenSSL could not derive the key (HKDF).
 		};
 
 		/**
@@ -190,6 +194,58 @@ namespace TK4CPP
 			static void clearSecretKey() noexcept;
 
 			/**
+			 * @brief Adds a signing key with an id and makes it the key that signs new tokens.
+			 * @details
+			 * This is the rotation entry point. The new key is stored under @p kid, and `create()` writes that id
+			 * in the `kid` header. The keys added before stay in the keyring, so tokens they signed still
+			 * validate until they are removed with `removeSigningKey()`. The legacy key from `setSecretKey()`
+			 * (empty id) also stays until it is removed.
+			 *
+			 * @param kid The key id, 1 to 256 bytes. It is public, so it must not be secret.
+			 * @param key The secret key, at least `minSecretKeyBytes` bytes.
+			 * @return An empty value on success, or the reason the id or key was rejected. The keyring is unchanged on failure.
+			 * @post `hasSecretKey()` returns true, and `create()` signs with the key whose id is @p kid.
+			 * @sa removeSigningKey(), setSecretKey(), generateSecretKey()
+			 */
+			static std::expected<void, KeyError> addSigningKey(std::string kid, std::string key);
+
+			/**
+			 * @brief Removes the key with the given id from the keyring.
+			 * @details
+			 * Tokens signed with that key stop validating. If the key was the signing key, no key signs
+			 * afterwards and `create()` throws until another key is added.
+			 * @param kid The key id to remove. The empty id removes the legacy key.
+			 * @return True if a key was removed, false if no key had that id.
+			 */
+			static bool removeSigningKey(const std::string& kid);
+
+			/**
+			 * @brief Generates a random key with the OpenSSL CSPRNG.
+			 * @details Uses `RAND_bytes`. The random bytes are wiped from the temporary buffer after the copy into the result.
+			 * @param bytes The key length, at least `minSecretKeyBytes`. The default is the minimum.
+			 * @return The random key, or a `KeyError` (`TooShort` or `RandomFailure`).
+			 * @note The result is a plain string owned by the caller. Pass it to `setSecretKey()` or `addSigningKey()`
+			 * and then let it go out of scope.
+			 */
+			static std::expected<std::string, KeyError> generateSecretKey(std::size_t bytes = minSecretKeyBytes);
+
+			/**
+			 * @brief Derives a sub-key from a master secret with HKDF-SHA256 (RFC 5869).
+			 * @details
+			 * Use one derived key per purpose, for example one for tokens and one for another signature, so that
+			 * a leak of one purpose does not reveal the others. The function is deterministic: the same inputs
+			 * always give the same output.
+			 * @param master The input keying material, not empty.
+			 * @param salt An optional, public, random value. It may be empty.
+			 * @param info A context label that binds the output to its purpose, for example `"tk4cpp-jwt-v1"`.
+			 * @param length The number of bytes to derive, from 1 to 255 * 32.
+			 * @return The derived bytes, or a `KeyError` (`Empty`, `InvalidLength` or `KdfFailure`).
+			 * @sa addSigningKey()
+			 */
+			static std::expected<std::string, KeyError> deriveSecretKey(const std::string& master, const std::string& salt,
+				const std::string& info, std::size_t length);
+
+			/**
 			 * @brief Sets the token duration.
 			 * @details
 			 * Sets the process-wide default lifetime that the two-argument overload of `create()` uses. The
@@ -221,9 +277,9 @@ namespace TK4CPP
 			 * for the full sequence.
 			 * @param token The JWT token to validate.
 			 * @return True if the token is valid, false otherwise, including when no key is set.
-			 * @note Any error, including an empty string or a malformed token, results in `false`. The function
-			 * does not throw for an invalid token. It can throw `std::bad_alloc`, because the verifier is built
-			 * outside the `try` block.
+			 * @note Any error, including an empty string, a malformed token or an unknown key id, results in `false`.
+			 * The function does not throw for an invalid token. It rethrows `std::bad_alloc`, so that memory
+			 * exhaustion is not reported as an invalid token.
 			 * @sa validate(const std::string&, const std::string&, const std::map<std::string, std::string>&)
 			 */
 			static bool validate(const std::string& token);
@@ -263,7 +319,8 @@ namespace TK4CPP
 			 * @details
 			 * This is the complete validation entry point. The other overloads forward to it. The
 			 * function checks, in this order of intent:
-			 * 0. A signing key is set. Without a key every token is rejected.
+			 * 0. The key is selected by the token's `kid` header, or the legacy empty-id key when there is no
+			 *    `kid`. If no key has that id, the token is rejected.
 			 * 1. The token has three dot-separated base64url parts, and the header and payload are JSON.
 			 * 2. The header `alg` is `HS256`. No other algorithm is accepted, so the `none` algorithm is
 			 *    rejected.
@@ -332,10 +389,9 @@ namespace TK4CPP
 			 * @param issuer The expected issuer of the token. An empty string disables the issuer check.
 			 * @param claims The expected string claims in the token.
 			 * @return True if the token is valid, the issuer matches, and the claims match, false otherwise.
-			 * @pre A signing key is set with `setSecretKey()`. Without one the function returns `false`.
-			 * @note The signature is compared with a loop over the bytes of the two values, without an early
-			 * exit. The comparison is in jwt-cpp and is not a dedicated constant-time primitive, so constant
-			 * time is not guaranteed.
+			 * @pre The key with the token's id is set with `setSecretKey()` or `addSigningKey()`. Otherwise the function returns `false`.
+			 * @note The signature is compared with `CRYPTO_memcmp` (OpenSSL), which takes the same time whatever the
+			 * position of the first difference. The module does not use the jwt-cpp comparison, which is a plain loop.
 			 * @note The time checks use the system clock, which is not monotonic. A clock change can make a
 			 * fresh token invalid.
 			 * @sa create(), getUser(), setSecretKey(), JWTHandler

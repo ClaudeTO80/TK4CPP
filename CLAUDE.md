@@ -193,8 +193,11 @@ by building and running as described under *Working rules*.
    templates with different names; only one of each is used.
 6. **Fixed (JWT key injection):** `JWTHandler::setSecretKey()` injects the HS256 key (at least 32 bytes, rejected
    with `std::expected<void, KeyError>` otherwise). No key literal remains in the module. Without a key,
-   `create()` throws `std::logic_error` and `validate()` rejects every token. Verified: 12 of 12 JWT tests pass
-   (GCC 13.3, Linux, Debug with `-Werror`, and ASan + UBSan). Consumers now need C++23 for `<expected>`.
+   `create()` throws `std::logic_error` and `validate()` rejects every token. Key ids (`kid`) allow rotation
+   (`addSigningKey` / `removeSigningKey`); keys are wiped with `OPENSSL_cleanse`; signatures are compared with
+   `CRYPTO_memcmp`; `generateSecretKey` and `deriveSecretKey` (HKDF) use OpenSSL. Verified: 30 of 30 JWT tests pass
+   (GCC 13.3, Linux, Debug with `-Werror`, and ASan + UBSan with leak detection; the HKDF output matches RFC 5869
+   test case 1; tokens are accepted by jwt-cpp's HS256 verifier and vice versa). Consumers need C++23 and OpenSSL 3.0+.
 7. **Fixed 2026-12-06 (`chore/open-points-zip-scheduler-deps`):** `TK4CPP_MODULE_DEPENDS_UTILITY Thread` and `TK4CPP_MODULE_DEPENDS_SCHEDULER Thread` are declared, and Thread precedes Utility in `TK4CPP_KNOWN_MODULES`. Original description: `Utility → Thread` is missing from
    `TK4CPP_MODULE_DEPENDS_*` in the root `CMakeLists.txt`, which only declares `TK4CPP_MODULE_DEPENDS_XML`.
 8. **Metadata placeholders (still open, re-verified 2026-11-19).** The root `project()` has

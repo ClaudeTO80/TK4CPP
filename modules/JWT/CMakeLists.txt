@@ -5,7 +5,8 @@ if(NOT EXISTS "${_jwtcpp_include}/jwt-cpp/jwt.h")
     message(FATAL_ERROR "TK4CPP JWT: vendored jwt-cpp not found in ${_jwtcpp_include}")
 endif()
 
-find_package(OpenSSL REQUIRED)
+# OpenSSL 3.0 is required: the module uses EVP_MAC (HMAC), EVP_KDF (HKDF) and OSSL_PARAM.
+find_package(OpenSSL 3.0 REQUIRED)
 
 tk4cpp_add_module(
     NAME            JWT

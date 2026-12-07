@@ -286,9 +286,22 @@ auto token = JWTHandler::create("alice", {"admin", "dev"}, std::chrono::minutes(
 if (JWTHandler::validate(token)) { auto user = JWTHandler::getUser(token); }
 ```
 
-> **Security note:** the module never embeds a key. Changing the key invalidates every token signed
-> with the previous one. `create()` throws `std::logic_error` when no key is set, and `validate()`
-> rejects every token in that state. The module uses `std::expected`, so consumers need C++23.
+Key rotation with key ids (`kid`), keeping old keys valid until they are removed:
+
+```cpp
+JWTHandler::addSigningKey("2026-12", newSecret);   // new tokens carry kid "2026-12"
+JWTHandler::removeSigningKey("2026-06");           // tokens signed with the old key stop validating
+
+auto key = JWTHandler::generateSecretKey();        // OpenSSL CSPRNG, 32 bytes by default
+auto sub = JWTHandler::deriveSecretKey(master, salt, "tk4cpp-jwt-v1", 32);   // HKDF-SHA256
+```
+
+> **Security notes:** the module never embeds a key. The keys are wiped from memory when they are
+> replaced or removed, once no copy remains. Signatures are compared in constant time (`CRYPTO_memcmp`).
+> Changing the key invalidates every token signed with the previous one. `create()` throws
+> `std::logic_error` when no key is set, and `validate()` rejects every token in that state. The
+> legacy key from `setSecretKey()` has the empty id: tokens it signs have no `kid` header, and it stays
+> valid until `removeSigningKey("")` is called. The module needs OpenSSL 3.0 or newer and C++23.
 
 jwt-cpp is an implementation detail: none of its headers is part of the public API.
 

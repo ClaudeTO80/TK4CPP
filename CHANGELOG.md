@@ -7,6 +7,23 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+### Added
+
+- **JWT:** key rotation with key ids. `addSigningKey(kid, key)` makes a new signing key current, and the
+  previous keys still validate until `removeSigningKey(kid)`. `create()` writes the `kid` header. Tokens
+  with no `kid` use the legacy key set by `setSecretKey()` (empty id).
+- **JWT:** `generateSecretKey(bytes)` (OpenSSL `RAND_bytes`) and `deriveSecretKey(master, salt, info, length)`
+  (HKDF-SHA256, RFC 5869, OpenSSL `EVP_KDF`).
+- **JWT:** `KeyError` values `InvalidKeyId`, `InvalidLength`, `RandomFailure` and `KdfFailure`.
+
+### Changed
+
+- **JWT:** the signature is computed with OpenSSL `EVP_MAC` and compared with `CRYPTO_memcmp`, instead of the
+  jwt-cpp comparison loop. Tokens are accepted by jwt-cpp's HS256 verifier and vice versa (tested in both directions).
+- **JWT:** key bytes are wiped with `OPENSSL_cleanse` when a key is replaced or removed, once no copy remains.
+- **JWT:** requires OpenSSL 3.0 or newer (`find_package(OpenSSL 3.0)`).
+- **JWT:** `validate()` now rethrows `std::bad_alloc` instead of returning `false`.
+
 ## [1.2.1] - 2026-12-07
 
 ### Changed
