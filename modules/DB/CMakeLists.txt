@@ -80,3 +80,9 @@ if(TK4CPP_BUILD_SHARED AND TARGET TK4CPP_DB AND CMAKE_SYSTEM_NAME STREQUAL "Linu
         target_link_options(TK4CPP_DB PRIVATE "LINKER:--exclude-libs,ALL")
     endif()
 endif()
+
+# Benchmark executable (off by default): see bench/CMakeLists.txt.
+option(TK4CPP_DB_BUILD_BENCH "Build the TK4CPP::DB insert benchmark" OFF)
+if(TK4CPP_DB_BUILD_BENCH)
+    add_subdirectory(bench)
+endif()
