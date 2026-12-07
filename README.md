@@ -55,6 +55,10 @@ Reserved but **not present in the tree yet**: `DataLayer`, `Chart`, `ArgsParse`,
 default when it arrives), `Crypto`. They are already listed in the root `CMakeLists.txt`; a module is
 only configured when its directory exists under `modules/`.
 
+`Scheduler` (`modules/Scheduler`, Quartz-style jobs with a SQLite store and a ThreadPool adapter) is in
+the tree but **not built**: it is missing from `TK4CPP_KNOWN_MODULES`, so the root never configures it.
+Its own README describes behaviour that has not been verified through the root build.
+
 Hard dependencies between modules:
 
 | Module | Requires |
@@ -150,20 +154,22 @@ Continuous integration (`.github/workflows/ci.yml`) builds and tests every push 
 pull request on Linux (GCC, Clang), Windows (MinGW-w64) and macOS (AppleClang), with
 `TK4CPP_WARNINGS_AS_ERRORS=ON`. The badge at the top shows the current result.
 
-Last verified locally on **2026-10-27** against commit `34069e8`: Ubuntu 24.04, GCC 13.3, CMake 3.28.3,
-Ninja 1.11.1, Release, `TK4CPP_WARNINGS_AS_ERRORS=ON`, submodules initialised, default options
-(shared and static variants of every module, tests on, all eight modules).
+Verified locally on **2026-12-06** (branch `chore/module-status-logging-packaging`, based on `dbe6ef7`):
+Ubuntu 24.04, GCC 13.3, CMake 3.28.3, Ninja 1.11.1, Release, static libraries only, tests on,
+`TK4CPP_BUILD_XML=OFF`, `TK4CPP_BUILD_ZIP=OFF`. Initialised submodules: `spdlog`, `jsoncpp`, `picojson`,
+`nlohmann-json`, `tinyxml2`, `jwt-cpp`. Not initialised: `libxml2` and `libzip`.
 
 | Step | Result |
 | ---- | ------ |
-| Configure | succeeds; modules `Logging;Utility;JWT;XML;Encode;Process;Thread;Zip` |
-| Build | 297 of 297 steps, 0 errors, about 2 min 34 s wall time |
-| `ctest` | **110 of 110 tests pass** (about 4.5 s) |
-| Install + consumer project | `find_package(TK4CPP COMPONENTS Utility Encode Thread)` builds and runs a program that links `TK4CPP::Encode` |
+| Configure | succeeds; modules `Logging;Utility;JWT;Encode;JSON;Process;Thread` |
+| Build | all steps built, 0 errors |
+| `ctest` | **124 of 124 tests pass** with the default `TK4CPP_JSON_BACKEND=JSONCPP` |
+| JSON backends | `PICOJSON` and `NLOHMANN`: 35 of 36 JSON tests pass; the 36th is skipped by design (`DeepNestingLimitIsBackendDependent`) |
+| Install + consumer project | `find_package(TK4CPP REQUIRED COMPONENTS Logging)` configures and builds a consumer against a static install |
 
-The 110 ctest entries cover every module: GoogleTest cases (Logging, Utility, JWT, XML), one
-GoogleTest executable each for Encode and Thread, `process_tests` and `process_tests_forkpath` for
-Process, and the Zip test programs (static and shared) plus the compiled documentation snippets.
+Not verified in this run: shared libraries, `TK4CPP_BUILD_XML=ON`, `TK4CPP_BUILD_ZIP=ON`, the
+`TK4CPP_LOGGING_USE_SYSTEM_SPDLOG=ON` path, Windows, macOS and Clang. The full run from 2026-10-27
+(commit `34069e8`, XML and Zip enabled, 110 ctest entries) is not repeated here.
 
 XML module, re-verified on **2026-12-06** (commit `cb16464`, GCC 13.3, CMake 3.28.3, Ninja, Linux):
 `TK4CPP_XML_tests` runs 28 GoogleTest cases, and all of them pass with the `TINYXML2` backend (static,
@@ -177,9 +183,9 @@ Doxygen build, and the CMake presets other than the plain configuration above.
 
 Known limitations:
 
-- The aggregate package does not know `Logging`, `Process` and `Zip`; see
-  [Installed package](#installed-package) for the workaround (checked: `find_package(TK4CPP COMPONENTS
-  Logging)` still fails against an installed tree).
+- The aggregate package does not yet load `Zip`: its installed package has no `TK4CPP_ZipDeps.cmake`,
+  so `find_package(TK4CPP COMPONENTS Zip)` fails. See [Installed package](#installed-package) for the
+  workaround. `Logging` and `Process` load through the aggregate package.
 - The vendored libzip is built without any crypto backend (`ENABLE_OPENSSL=OFF`), so AES-protected
   archives need an installed libzip built with OpenSSL, see [Zip](#zip).
 - `TK4CPP_BUILD_DOCS=ON` only prints a warning: there is no root `docs/CMakeLists.txt` yet, so the
@@ -204,19 +210,15 @@ target_link_libraries(app PRIVATE TK4CPP::Utility TK4CPP::Encode)   # *_static f
 Without `COMPONENTS`, every installed module is loaded. `TK4CPP::<Module>` is the shared library
 when both variants were built, and `TK4CPP::<Module>_static` the static one.
 
-**Known limitation:** `Logging`, `Process` and `Zip` install their own package files
-(`TK4CPP_LoggingConfig.cmake`, ...) but not the `TK4CPP_<Module>Deps.cmake` files the aggregate
-`TK4CPPConfig.cmake` expects, so `find_package(TK4CPP COMPONENTS Logging)` fails. Load them one by
-one and point CMake at the shared package directory:
+**Known limitation:** `Zip` installs its own package file (`TK4CPP_ZipConfig.cmake`) but not the
+`TK4CPP_ZipDeps.cmake` that the aggregate `TK4CPPConfig.cmake` expects, so
+`find_package(TK4CPP COMPONENTS Zip)` fails. Load it directly and point CMake at the shared package
+directory:
 
 ```cmake
-set(_dir /opt/tk4cpp/lib/cmake/TK4CPP)
-set(TK4CPP_Logging_DIR ${_dir})
-set(TK4CPP_Process_DIR ${_dir})
-set(TK4CPP_Zip_DIR     ${_dir})
-find_package(TK4CPP_Logging REQUIRED)
-find_package(TK4CPP_Process REQUIRED)
-target_link_libraries(app PRIVATE TK4CPP::Logging TK4CPP::Process)
+set(TK4CPP_Zip_DIR /opt/tk4cpp/lib/cmake/TK4CPP)
+find_package(TK4CPP_Zip REQUIRED)
+target_link_libraries(app PRIVATE TK4CPP::Zip)
 ```
 
 ### In-tree
@@ -374,6 +376,29 @@ auto q = UrlEncoding::encode("a b&c", UrlEncoding::Mode::Component);   // "a%20b
 ```
 
 A complete example is in `modules/Encode/examples/main.cpp`.
+
+### JSON
+
+Namespace `TK4CPP::JSON`, headers in `TK4CPP/JSON/`: `Json.h` for `parse` and `serialize`, `Value.h`
+for the value type, `Error.h` for `ErrorCode`. Exactly one parser backend is compiled into the module,
+chosen at configure time with `TK4CPP_JSON_BACKEND`:
+
+- `JSONCPP` (default): jsoncpp, compiled from `3rdParty/jsoncpp`.
+- `PICOJSON`: header-only, from `3rdParty/picojson`.
+- `NLOHMANN`: header-only, from `3rdParty/nlohmann-json`.
+
+All backends accept strict RFC 8259 JSON. Where they differ, `Json.h` says so: jsoncpp rejects
+documents nested more than 1000 levels and the other two do not, and the precision of very large
+integers depends on the backend. Backend headers are private and not installed.
+
+```cpp
+#include <TK4CPP/JSON/Json.h>
+
+auto doc = TK4CPP::JSON::parse(R"({"name":"tk4cpp"})");
+if (doc) {
+    std::string text = TK4CPP::JSON::serialize(*doc, {.pretty = true});
+}
+```
 
 ### Logging
 
