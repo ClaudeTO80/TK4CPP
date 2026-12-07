@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.23)
 
 project(TK4CPP
-    VERSION      1.1.0
+    VERSION      1.1.1
     DESCRIPTION  "TK4CPP - Toolkit 4 C++: a cross-compiler C++ framework with high-level APIs and optimised low-level implementations"
     HOMEPAGE_URL "https://github.com/OWNER/TK4CPP"
     LANGUAGES    CXX
