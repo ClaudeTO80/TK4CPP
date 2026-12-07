@@ -7,6 +7,8 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-07
+
 ### Added
 
 - `DB` module (`TK4CPP::DB`): backend-independent database access with `IConnection`, named parameters
