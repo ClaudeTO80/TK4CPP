@@ -14,6 +14,10 @@ in the root `CMakeLists.txt`.
   `TK4CPP_DB_BACKEND` (`SOCI`, which uses the SQLite3 driver). Soci 4.1.4 is vendored in `3rdParty/soci`
   (Boost Software License 1.0) and linked privately, so no Soci header is part of the public API.
   Requires the SQLite3 development files. Built as shared and static; the static install carries Soci.
+- Query builder in `TK4CPP::DB` (`Table`, `Select`, `Insert`, `Update`, `Delete`, `Expr`, `Column`):
+  conditions are written with C++ operators (`col >= 18 && !(name == "Bob")`), every value is bound as a
+  parameter, `col == Value{}` becomes `IS NULL`, and UPDATE/DELETE without WHERE are rejected unless
+  `all()` is called. `execute()` and `query()` run a builder or a `Statement` on any `IConnection`.
 
 ## [1.1.1] - 2026-12-07
 

@@ -1,0 +1,326 @@
+/**
+ * @file DbQueryTest.cpp
+ * @brief GoogleTest cases for the database-independent query builders (exact SQL, parameters, errors)
+ *        and an end-to-end run on an in-memory SQLite database.
+ */
+#include <cstdint>
+#include <initializer_list>
+#include <string>
+
+#include <gtest/gtest.h>
+
+#include "TK4CPP/DB/DB.h"
+#include "TK4CPP/DB/Query.h"
+
+using namespace TK4CPP::DB;
+
+namespace {
+
+/**
+ * @brief Expects a builder to succeed and returns its statement.
+ * @param result The result of build().
+ * @return The statement, or an empty one if the build failed.
+ */
+Statement mustBuild(const Result<Statement>& result) {
+    EXPECT_TRUE(result.has_value()) << (result.has_value() ? "" : result.error().message);
+    return result.has_value() ? *result : Statement{};
+}
+
+/** @brief Expects a builder to fail with InvalidArgument. */
+void expectRejected(const Result<Statement>& result) {
+    ASSERT_FALSE(result.has_value()) << "statement was accepted: " << result->sql;
+    EXPECT_EQ(result.error().code, ErrorCode::InvalidArgument);
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// SELECT
+// ---------------------------------------------------------------------------
+
+TEST(DbQuerySelect, AllColumnsWhenNoneSelected) {
+    Table users{"users"};
+    auto s = mustBuild(users.select().build());
+    EXPECT_EQ(s.sql, R"(SELECT * FROM "users")");
+    EXPECT_TRUE(s.params.empty());
+}
+
+TEST(DbQuerySelect, ColumnsAndWhereBindValues) {
+    Table users{"users"};
+    auto s = mustBuild(users.select()
+                           .columns({users.column("id"), users.column("name")})
+                           .where(users.column("age") >= 18)
+                           .build());
+    EXPECT_EQ(s.sql, R"(SELECT "users"."id", "users"."name" FROM "users" WHERE "users"."age" >= :p1)");
+    ASSERT_EQ(s.params.size(), 1U);
+    EXPECT_EQ(s.params.at("p1"), Value{std::int64_t{18}});
+}
+
+TEST(DbQuerySelect, SeveralWhereCallsAreAndCombined) {
+    Table users{"users"};
+    auto s = mustBuild(users.select()
+                           .where(users.column("age") >= 18)
+                           .where(users.column("name") == "Ann")
+                           .build());
+    EXPECT_EQ(s.sql, R"(SELECT * FROM "users" WHERE ("users"."age" >= :p1) AND ("users"."name" = :p2))");
+    EXPECT_EQ(s.params.at("p2"), Value{std::string("Ann")});
+}
+
+TEST(DbQuerySelect, OperatorPrecedenceMatchesCpp) {
+    Table users{"users"};
+    Column a = users.column("age");
+    Column n = users.column("name");
+    Column i = users.column("id");
+    auto s = mustBuild(users.select().where(((a >= 18) && (n == "Bob")) || !(i == 3)).build());
+    EXPECT_EQ(s.sql, R"(SELECT * FROM "users" WHERE (("users"."age" >= :p1 AND "users"."name" = :p2) )"
+                     R"(OR NOT ("users"."id" = :p3)))");
+    EXPECT_EQ(s.params.at("p1"), Value{std::int64_t{18}});
+    EXPECT_EQ(s.params.at("p2"), Value{std::string("Bob")});
+    EXPECT_EQ(s.params.at("p3"), Value{std::int64_t{3}});
+}
+
+TEST(DbQuerySelect, NullComparisonsBecomeIsNull) {
+    Table users{"users"};
+    auto isNull = mustBuild(users.select().where(users.column("name") == Value{}).build());
+    EXPECT_EQ(isNull.sql, R"(SELECT * FROM "users" WHERE "users"."name" IS NULL)");
+    EXPECT_TRUE(isNull.params.empty());
+
+    auto notNull = mustBuild(users.select().where(users.column("name") != Value{}).build());
+    EXPECT_EQ(notNull.sql, R"(SELECT * FROM "users" WHERE "users"."name" IS NOT NULL)");
+}
+
+TEST(DbQuerySelect, OrderingAgainstNullIsRejected) {
+    Table users{"users"};
+    expectRejected(users.select().where(users.column("age") < Value{}).build());
+}
+
+TEST(DbQuerySelect, InListBindsEveryValue) {
+    Table users{"users"};
+    auto s = mustBuild(users.select().where(users.column("id").in({1, 2, 3})).build());
+    EXPECT_EQ(s.sql, R"(SELECT * FROM "users" WHERE "users"."id" IN (:p1, :p2, :p3))");
+    EXPECT_EQ(s.params.size(), 3U);
+}
+
+TEST(DbQuerySelect, EmptyInListIsRejected) {
+    Table users{"users"};
+    expectRejected(users.select().where(users.column("id").in(std::initializer_list<int>{})).build());
+}
+
+TEST(DbQuerySelect, BetweenAndLikeRender) {
+    Table users{"users"};
+    auto s = mustBuild(users.select()
+                           .where(users.column("age").between(18, 65) && users.column("name").like("A%"))
+                           .build());
+    EXPECT_EQ(s.sql, R"(SELECT * FROM "users" WHERE ("users"."age" BETWEEN :p1 AND :p2 AND "users"."name" LIKE :p3))");
+    EXPECT_EQ(s.params.at("p3"), Value{std::string("A%")});
+}
+
+TEST(DbQuerySelect, RawConditionIsCopiedAsIs) {
+    Table users{"users"};
+    auto s = mustBuild(users.select().where(Expr::raw("1 = 1")).build());
+    EXPECT_EQ(s.sql, R"(SELECT * FROM "users" WHERE 1 = 1)");
+}
+
+TEST(DbQuerySelect, IdentifiersAreQuotedAndEscaped) {
+    Table odd{"my\"table"};
+    auto s = mustBuild(odd.select().build());
+    EXPECT_EQ(s.sql, R"(SELECT * FROM "my""table")");
+}
+
+TEST(DbQuerySelect, InnerAndLeftJoins) {
+    Table users{"users"};
+    Table orders{"orders"};
+    Table items{"items"};
+    auto s = mustBuild(users.select()
+                           .columns({users.column("name"), orders.column("total")})
+                           .innerJoin(orders, users.column("id") == orders.column("user_id"))
+                           .leftJoin(items, orders.column("id") == items.column("order_id"))
+                           .build());
+    EXPECT_EQ(s.sql,
+              R"(SELECT "users"."name", "orders"."total" FROM "users" )"
+              R"(INNER JOIN "orders" ON "users"."id" = "orders"."user_id" )"
+              R"(LEFT JOIN "items" ON "orders"."id" = "items"."order_id")");
+}
+
+TEST(DbQuerySelect, OrderLimitOffset) {
+    Table users{"users"};
+    auto s = mustBuild(users.select()
+                           .orderBy(users.column("age"), Order::Descending)
+                           .orderBy(users.column("name"))
+                           .limit(10)
+                           .offset(20)
+                           .build());
+    EXPECT_EQ(s.sql,
+              R"(SELECT * FROM "users" ORDER BY "users"."age" DESC, "users"."name" ASC LIMIT 10 OFFSET 20)");
+}
+
+TEST(DbQuerySelect, OffsetWithoutLimitIsRejected) {
+    Table users{"users"};
+    expectRejected(users.select().offset(5).build());
+}
+
+TEST(DbQuerySelect, NegativeLimitIsRejected) {
+    Table users{"users"};
+    expectRejected(users.select().limit(-1).build());
+}
+
+TEST(DbQuerySelect, EmptyTableNameIsRejected) {
+    Table nameless{""};
+    expectRejected(nameless.select().build());
+}
+
+TEST(DbQuerySelect, EmptyColumnNameIsRejected) {
+    Table users{"users"};
+    expectRejected(users.select().where(users.column("") == 1).build());
+}
+
+// ---------------------------------------------------------------------------
+// INSERT
+// ---------------------------------------------------------------------------
+
+TEST(DbQueryInsert, RendersColumnsAndBoundValues) {
+    Table users{"users"};
+    auto s = mustBuild(users.insert().set("name", "Ann").set("age", 30).build());
+    EXPECT_EQ(s.sql, R"(INSERT INTO "users" ("name", "age") VALUES (:p1, :p2))");
+    EXPECT_EQ(s.params.at("p1"), Value{std::string("Ann")});
+    EXPECT_EQ(s.params.at("p2"), Value{std::int64_t{30}});
+}
+
+TEST(DbQueryInsert, NullValueIsBound) {
+    Table users{"users"};
+    auto s = mustBuild(users.insert().set("note", Value{}).build());
+    EXPECT_EQ(s.params.at("p1"), Value{});
+}
+
+TEST(DbQueryInsert, WithoutValuesIsRejected) {
+    Table users{"users"};
+    expectRejected(users.insert().build());
+}
+
+// ---------------------------------------------------------------------------
+// UPDATE
+// ---------------------------------------------------------------------------
+
+TEST(DbQueryUpdate, RendersSetAndWhere) {
+    Table users{"users"};
+    auto s = mustBuild(users.update().set("age", 31).where(users.column("id") == 7).build());
+    EXPECT_EQ(s.sql, R"(UPDATE "users" SET "age" = :p1 WHERE "users"."id" = :p2)");
+    EXPECT_EQ(s.params.at("p1"), Value{std::int64_t{31}});
+    EXPECT_EQ(s.params.at("p2"), Value{std::int64_t{7}});
+}
+
+TEST(DbQueryUpdate, WithoutWhereIsRejected) {
+    Table users{"users"};
+    expectRejected(users.update().set("age", 31).build());
+}
+
+TEST(DbQueryUpdate, AllAllowsUpdatingEveryRow) {
+    Table users{"users"};
+    auto s = mustBuild(users.update().set("age", 31).all().build());
+    EXPECT_EQ(s.sql, R"(UPDATE "users" SET "age" = :p1)");
+}
+
+TEST(DbQueryUpdate, AllWithWhereIsRejected) {
+    Table users{"users"};
+    expectRejected(users.update().set("age", 31).all().where(users.column("id") == 1).build());
+}
+
+TEST(DbQueryUpdate, WithoutSetIsRejected) {
+    Table users{"users"};
+    expectRejected(users.update().where(users.column("id") == 1).build());
+}
+
+// ---------------------------------------------------------------------------
+// DELETE
+// ---------------------------------------------------------------------------
+
+TEST(DbQueryDelete, RendersWhere) {
+    Table users{"users"};
+    auto s = mustBuild(users.remove().where(users.column("id") == 1).build());
+    EXPECT_EQ(s.sql, R"(DELETE FROM "users" WHERE "users"."id" = :p1)");
+}
+
+TEST(DbQueryDelete, WithoutWhereIsRejected) {
+    Table users{"users"};
+    expectRejected(users.remove().build());
+}
+
+TEST(DbQueryDelete, AllDeletesEveryRow) {
+    Table users{"users"};
+    auto s = mustBuild(users.remove().all().build());
+    EXPECT_EQ(s.sql, R"(DELETE FROM "users")");
+}
+
+// ---------------------------------------------------------------------------
+// Safety
+// ---------------------------------------------------------------------------
+
+TEST(DbQuerySafety, ValuesAreNeverInlinedIntoSql) {
+    Table users{"users"};
+    const std::string hostile = "x'); DROP TABLE users; --";
+    auto ins = mustBuild(users.insert().set("name", hostile).build());
+    EXPECT_EQ(ins.sql.find("DROP"), std::string::npos);
+    EXPECT_EQ(ins.params.at("p1"), Value{hostile});
+
+    auto sel = mustBuild(users.select().where(users.column("name") == hostile).build());
+    EXPECT_EQ(sel.sql.find("DROP"), std::string::npos);
+    EXPECT_EQ(sel.params.at("p1"), Value{hostile});
+}
+
+// ---------------------------------------------------------------------------
+// End-to-end on in-memory SQLite
+// ---------------------------------------------------------------------------
+
+TEST(DbQueryEndToEnd, InsertSelectUpdateDelete) {
+    auto conn = connect({"sqlite3", "db=:memory:"});
+    ASSERT_TRUE(conn.has_value()) << conn.error().message;
+    IConnection& db = **conn;
+    ASSERT_TRUE(db.execute("CREATE TABLE people (id INTEGER, name TEXT, age INTEGER)").has_value());
+
+    Table people{"people"};
+    ASSERT_TRUE(execute(db, people.insert().set("id", 1).set("name", "Ann").set("age", 30)).has_value());
+    ASSERT_TRUE(execute(db, people.insert().set("id", 2).set("name", "Bob").set("age", 17)).has_value());
+    ASSERT_TRUE(execute(db, people.insert().set("id", 3).set("name", "Carl").set("age", Value{})).has_value());
+
+    auto adults = query(db, people.select()
+                                .columns({people.column("name")})
+                                .where(people.column("age") >= 18)
+                                .orderBy(people.column("name")));
+    ASSERT_TRUE(adults.has_value()) << adults.error().message;
+    ASSERT_EQ(adults->rows.size(), 1U);
+    EXPECT_EQ(std::get<std::string>(adults->rows[0][0]), "Ann");
+
+    auto updated = execute(db, people.update().set("age", 31).where(people.column("name") == "Ann"));
+    ASSERT_TRUE(updated.has_value()) << updated.error().message;
+    EXPECT_EQ(*updated, 1);
+
+    auto deleted = execute(db, people.remove().where(people.column("age") < 18));
+    ASSERT_TRUE(deleted.has_value()) << deleted.error().message;
+    EXPECT_EQ(*deleted, 1);
+
+    auto unknownAge = query(db, people.select().where(people.column("age").isNull()));
+    ASSERT_TRUE(unknownAge.has_value()) << unknownAge.error().message;
+    ASSERT_EQ(unknownAge->rows.size(), 1U);
+    EXPECT_EQ(std::get<std::string>(unknownAge->rows[0][1]), "Carl");
+
+    auto everyone = query(db, people.select());
+    ASSERT_TRUE(everyone.has_value());
+    EXPECT_EQ(everyone->rows.size(), 2U);
+}
+
+TEST(DbQueryEndToEnd, UnsafeDeleteIsRejectedAndTableUntouched) {
+    auto conn = connect({"sqlite3", "db=:memory:"});
+    ASSERT_TRUE(conn.has_value()) << conn.error().message;
+    IConnection& db = **conn;
+    ASSERT_TRUE(db.execute("CREATE TABLE t (id INTEGER)").has_value());
+    Table t{"t"};
+    ASSERT_TRUE(execute(db, t.insert().set("id", 1)).has_value());
+
+    auto rejected = execute(db, t.remove());
+    ASSERT_FALSE(rejected.has_value());
+    EXPECT_EQ(rejected.error().code, ErrorCode::InvalidArgument);
+
+    auto rows = query(db, t.select());
+    ASSERT_TRUE(rows.has_value());
+    EXPECT_EQ(rows->rows.size(), 1U);
+}

@@ -14,6 +14,8 @@
 #include "TK4CPP/DB/Connection.h"
 #include "TK4CPP/DB/Error.h"
 #include "TK4CPP/DB/Export.h"
+#include "TK4CPP/DB/Expr.h"
+#include "TK4CPP/DB/Query.h"
 #include "TK4CPP/DB/Value.h"
 
 namespace TK4CPP::DB {
