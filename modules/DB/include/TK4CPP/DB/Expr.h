@@ -1,15 +1,17 @@
 /**
  * @file Expr.h
- * @brief Column references and boolean SQL conditions of the TK4CPP::DB query builder.
+ * @brief Columns, aggregates, subqueries and boolean SQL conditions of the TK4CPP::DB query builder.
  * @details Conditions are written with C++ operators, for example `age >= 18 && !(name == "Bob")`.
  *          Every literal value becomes a named parameter when the query is built, so user data never
  *          becomes SQL text. Comparing a column with a NULL `Value` produces `IS NULL` / `IS NOT NULL`.
+ *          A subquery is a Select passed as an operand; it is rendered in place, with its own parameters.
  */
 #pragma once
 
 #include <concepts>
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -25,6 +27,7 @@ namespace TK4CPP::DB {
 
 class Expr;
 class Column;
+class Select;
 
 /**
  * @brief A type that can be used as a literal in a condition: a Value, an integer, a floating-point
@@ -36,16 +39,16 @@ concept ValueLike = std::same_as<std::remove_cvref_t<T>, Value> || std::integral
 
 namespace detail {
 
-/** @brief One fragment of a condition: SQL text, or a value that becomes a parameter. */
-using ExprPiece = std::variant<std::string, Value>;
+/**
+ * @brief One fragment of a condition: SQL text, a value (which becomes a parameter), or a subquery
+ *        (which is rendered in place, without parentheses).
+ */
+using ExprPiece = std::variant<std::string, Value, std::shared_ptr<const Select>>;
 
 /** @brief Comparison operators of Column. */
 enum class CompareOp { Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual };
 
-/**
- * @brief Converts a literal to a Value.
- * @details Integers become int64, floating-point numbers become double, and strings become text.
- */
+/** @brief Literal of type Value: returned as is. */
 inline Value toValue(Value v) { return v; }
 
 /** @brief Integer literal to Value (int64). */
@@ -87,8 +90,11 @@ inline std::string quoteIdentifier(std::string_view identifier) {
     return out;
 }
 
-/** @brief Internal access to the private state of Expr (implemented in Expr.cpp). */
+/** @brief Internal access to the private state of Expr (implemented in ExprAccess.h). */
 struct ExprAccess;
+
+/** @brief Internal access to the private state of Column (implemented in ExprAccess.h). */
+struct ColumnAccess;
 
 } // namespace detail
 
@@ -125,6 +131,13 @@ public:
      */
     [[nodiscard]] static Expr raw(std::string sql);
 
+    /**
+     * @brief `EXISTS (subquery)`.
+     * @param sub The subquery; it may refer to columns of the outer query (correlated subquery).
+     * @return The condition.
+     */
+    [[nodiscard]] static Expr exists(const Select& sub);
+
 private:
     std::vector<detail::ExprPiece> pieces_;
     std::optional<std::string> error_;
@@ -157,30 +170,71 @@ TK4CPP_DB_EXPORT Expr operator!(const Expr& expr);
 
 /**
  * @class Column
- * @brief A reference to a column, optionally qualified with its table.
- * @details Comparisons with a literal bind the literal as a parameter; comparisons with another Column
- *          compare the two columns. Write the column on the left: `col == 1`, not `1 == col`.
+ * @brief A reference to a column, an aggregate, or any value that can be compared in a condition.
+ * @details A Column is qualified with its table (or the alias of the table). Comparisons with a literal
+ *          bind the literal as a parameter; comparisons with another Column compare the two; comparisons
+ *          with a Select compare against a subquery. Write the column on the left: `col == 1`, not `1 == col`.
+ *
+ *          `as()` gives a SELECT-list alias (`SELECT ... AS "alias"`); it does not change the column when it
+ *          is compared. To sort or group by an alias, use `Column("", alias)`, which renders as `"alias"`.
+ *
+ * @par Example
+ * @code
+ * Table orders = Table{"orders"}.as("o");
+ * auto spent = Column::sum(orders.column("total")).as("spent");   // SUM("o"."total") AS "spent"
+ * @endcode
  */
 class TK4CPP_DB_EXPORT Column {
 public:
     /**
      * @brief An unqualified column.
-     * @param name The column name.
+     * @param name The column name. An empty name is reported as an error when the column is used.
      */
     explicit Column(std::string name);
 
     /**
-     * @brief A column qualified with its table.
-     * @param table The table name.
-     * @param name The column name.
+     * @brief A column qualified with its table, or with the alias of the table.
+     * @param table The table name or alias; an empty string gives an unqualified column.
+     * @param name  The column name.
      */
     Column(std::string table, std::string name);
 
     /** @brief The column name. */
     [[nodiscard]] const std::string& name() const noexcept { return name_; }
 
-    /** @brief The table name, if the column is qualified. */
+    /** @brief The table name or alias, if the column is qualified. */
     [[nodiscard]] const std::optional<std::string>& table() const noexcept { return table_; }
+
+    /** @brief The SELECT-list alias, if one was set with as(). */
+    [[nodiscard]] const std::optional<std::string>& alias() const noexcept { return alias_; }
+
+    /**
+     * @brief Sets the SELECT-list alias of this column.
+     * @param alias The alias; must not be empty.
+     * @return A copy of the column with the alias.
+     */
+    [[nodiscard]] Column as(std::string alias) const;
+
+    /** @brief `COUNT(*)`. */
+    [[nodiscard]] static Column count();
+
+    /** @brief `COUNT(column)`. */
+    [[nodiscard]] static Column count(const Column& column);
+
+    /** @brief `COUNT(DISTINCT column)`. */
+    [[nodiscard]] static Column countDistinct(const Column& column);
+
+    /** @brief `SUM(column)`. */
+    [[nodiscard]] static Column sum(const Column& column);
+
+    /** @brief `AVG(column)`. */
+    [[nodiscard]] static Column avg(const Column& column);
+
+    /** @brief `MIN(column)`. */
+    [[nodiscard]] static Column min(const Column& column);
+
+    /** @brief `MAX(column)`. */
+    [[nodiscard]] static Column max(const Column& column);
 
     /** @brief `column = value`; a NULL value renders as `IS NULL`. */
     template <ValueLike T>
@@ -226,6 +280,19 @@ public:
     /** @brief `column >= other`, comparing two columns. */
     [[nodiscard]] Expr operator>=(const Column& other) const;
 
+    /** @brief `column = (subquery)`; the subquery must return one value. */
+    [[nodiscard]] Expr operator==(const Select& sub) const;
+    /** @brief `column <> (subquery)`. */
+    [[nodiscard]] Expr operator!=(const Select& sub) const;
+    /** @brief `column < (subquery)`. */
+    [[nodiscard]] Expr operator<(const Select& sub) const;
+    /** @brief `column <= (subquery)`. */
+    [[nodiscard]] Expr operator<=(const Select& sub) const;
+    /** @brief `column > (subquery)`. */
+    [[nodiscard]] Expr operator>(const Select& sub) const;
+    /** @brief `column >= (subquery)`. */
+    [[nodiscard]] Expr operator>=(const Select& sub) const;
+
     /** @brief `column IS NULL`. */
     [[nodiscard]] Expr isNull() const;
     /** @brief `column IS NOT NULL`. */
@@ -251,6 +318,27 @@ public:
         return inValues(std::move(converted));
     }
 
+    /**
+     * @brief `NOT (column IN (v1, v2, ...))`. An empty list is an error.
+     * @param values The values to exclude.
+     */
+    template <ValueLike T>
+    [[nodiscard]] Expr notIn(std::initializer_list<T> values) const {
+        return !in(values);
+    }
+
+    /**
+     * @brief `column IN (subquery)`; the subquery must return one column.
+     * @param sub The subquery.
+     */
+    [[nodiscard]] Expr in(const Select& sub) const;
+
+    /**
+     * @brief `NOT (column IN (subquery))`.
+     * @param sub The subquery.
+     */
+    [[nodiscard]] Expr notIn(const Select& sub) const;
+
     /** @brief `column BETWEEN low AND high`. */
     template <ValueLike T>
     [[nodiscard]] Expr between(T low, T high) const {
@@ -258,13 +346,26 @@ public:
     }
 
 private:
+    /** @brief Tag selecting the constructor that makes an expression column. */
+    struct ExpressionTag {};
+
+    /** @brief Expression column, such as an aggregate; see detail::ColumnAccess. */
+    Column(ExpressionTag, std::string sql, std::optional<std::string> error);
+
     std::string name_;
     std::optional<std::string> table_;
+    std::optional<std::string> expression_;
+    std::optional<std::string> alias_;
+    std::optional<std::string> error_;
+
+    friend struct detail::ColumnAccess;
 
     [[nodiscard]] Expr compare(detail::CompareOp op, Value value) const;
     [[nodiscard]] Expr compareColumn(detail::CompareOp op, const Column& other) const;
+    [[nodiscard]] Expr compareSelect(detail::CompareOp op, const Select& sub) const;
     [[nodiscard]] Expr matchValue(Value pattern) const;
     [[nodiscard]] Expr inValues(std::vector<Value> values) const;
+    [[nodiscard]] Expr inSelect(const Select& sub) const;
     [[nodiscard]] Expr betweenValues(Value low, Value high) const;
 };
 

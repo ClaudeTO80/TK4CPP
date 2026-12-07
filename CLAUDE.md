@@ -222,6 +222,7 @@ by building and running as described under *Working rules*.
 | Process + Encode installed (static only), consumer project | `find_package(TK4CPP REQUIRED COMPONENTS Process Encode)` configures, builds and links (2026-11-24, `b162be4`) |
 | DB (branch `feature/db-module`, 2026-12-07): shared and static, tests ON, GCC 13.3, Ninja | build OK, 0 warnings; ctest 16 of 16 pass in each variant (static also with `-Werror`) |
 | DB query builder (branch `feature/db-module`, 2026-12-07): shared, static with `-Werror`, and static with ASan + UBSan, GCC 13.3, Ninja | build OK, 0 warnings; ctest 47 of 47 pass in each variant (16 existing + 31 new) |
+| DB query builder, aliases / aggregates / GROUP BY / HAVING / subqueries (branch `feature/db-module`, 2026-12-07): shared, static with `-Werror`, static with ASan + UBSan, GCC 13.3, Ninja | build OK, 0 warnings; ctest 60 of 60 pass in each variant (47 + 13 new) |
 | DB, static, ASan + UBSan + LeakSanitizer (RelWithDebInfo) | build OK; 16 of 16 pass, no sanitizer report, no leak |
 | DB, static install + external consumer (`find_package(TK4CPP COMPONENTS DB)`) | configures, links and runs against the installed package; SQLite3 is resolved through the export |
 | Installed package + consumer project | `TK4CPP::Encode` via `find_package(TK4CPP COMPONENTS Utility Encode Thread)` builds and runs; Logging/Process/Zip need the `*_DIR` workaround (2026-10-23, not re-run) |

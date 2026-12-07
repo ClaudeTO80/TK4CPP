@@ -9,18 +9,18 @@
  * @par Example
  * @code
  * using namespace TK4CPP::DB;
- * Table users{"users"};
+ * Table users = Table{"users"}.as("u");
+ * Table orders = Table{"orders"}.as("o");
  *
- * auto adults = Select(users)
- *                   .columns({users.column("id"), users.column("name")})
- *                   .where(users.column("age") >= 18)
- *                   .orderBy(users.column("name"))
- *                   .limit(50);
+ * auto report = Select(users)
+ *                   .columns({users.column("name"), Column::sum(orders.column("total")).as("spent")})
+ *                   .innerJoin(orders, users.column("id") == orders.column("user_id"))
+ *                   .groupBy({users.column("name")})
+ *                   .having(Column::sum(orders.column("total")) > 100)
+ *                   .orderBy(users.column("name"));
  *
- * auto rows = query(*conn, adults);                  // Result<ResultSet>
- * execute(*conn, Insert(users).set("name", "Ann").set("age", 30));
- * execute(*conn, Update(users).set("age", 31).where(users.column("name") == "Ann"));
- * execute(*conn, Delete(users).where(users.column("age") < 18));
+ * auto rows = query(*conn, report);                       // Result<ResultSet>
+ * execute(*conn, Insert(users).set("name", "Ann"));       // see Table::insert()
  * @endcode
  *
  * @par Safety
@@ -30,10 +30,11 @@
  */
 #pragma once
 
+#include <concepts>
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 #include <optional>
-#include <concepts>
 #include <string>
 #include <utility>
 #include <vector>
@@ -61,6 +62,7 @@ enum class Order {
     Descending  ///< `DESC`.
 };
 
+class Select;
 class Table;
 
 namespace detail {
@@ -68,51 +70,91 @@ namespace detail {
 /** @brief Kind of a JOIN. */
 enum class JoinKind { Inner, Left };
 
-/** @brief One JOIN of a SELECT: kind, table name and ON condition. */
+/**
+ * @brief A row source of a SELECT: a table (with optional alias) or a derived table (a subquery with an alias).
+ */
+struct Source {
+    std::string name;                         ///< Table name; empty for a derived table.
+    std::optional<std::string> alias;         ///< Alias, mandatory for a derived table.
+    std::shared_ptr<const Select> subquery;   ///< The subquery of a derived table; null for a table.
+};
+
+/** @brief One JOIN of a SELECT: kind, row source and ON condition. */
 struct JoinSpec {
     JoinKind kind;
-    std::string table;
+    Source source;
     Expr on;
 };
+
+/** @brief Internal access to the private state of Select (implemented in Query.cpp). */
+struct SelectAccess;
 
 } // namespace detail
 
 /**
  * @class Select
- * @brief Builder for a SELECT statement over one table, with optional joins.
- * @details Without columns() the statement selects `*`. Several where() calls are combined with AND.
- *          OFFSET requires LIMIT, because the two keywords are not portable without it.
+ * @brief Builder for a SELECT statement: one row source, joins, filters, grouping, ordering and paging.
+ * @details Without columns() the statement selects `*`. Several where() or having() calls are combined
+ *          with AND. OFFSET requires LIMIT, because the two keywords are not portable without it.
+ *          A Select can be a subquery: pass it to Column::in(), Expr::exists(), a comparison operator,
+ *          or fromSubquery() to use it as a derived table.
  */
 class TK4CPP_DB_EXPORT Select {
 public:
     /**
-     * @brief Starts a SELECT from a table.
-     * @param from The table to read.
+     * @brief Starts a SELECT from a table (or a table alias).
+     * @param from The table to read; use Table::as() for an alias.
      */
     explicit Select(const Table& from);
 
     /**
-     * @brief Sets the selected columns. Replaces any previous list.
-     * @param cols The columns, qualified with their table when they come from a join.
+     * @brief Starts a SELECT from a derived table: a subquery used as a row source.
+     * @param sub   The subquery.
+     * @param alias The alias of the derived table; must not be empty.
+     * @return The builder.
+     */
+    [[nodiscard]] static Select fromSubquery(const Select& sub, std::string alias);
+
+    /**
+     * @brief Sets the selected columns and expressions. Replaces any previous list.
+     * @param cols Columns, possibly aggregates or aliased with as().
      * @return This builder.
      */
     Select& columns(std::initializer_list<Column> cols);
 
     /**
-     * @brief Adds an INNER JOIN.
+     * @brief Adds an INNER JOIN with a table (or a table alias).
      * @param other The table to join.
-     * @param on    The join condition, for example `users.column("id") == orders.column("user_id")`.
+     * @param on    The join condition.
      * @return This builder.
      */
     Select& innerJoin(const Table& other, Expr on);
 
     /**
-     * @brief Adds a LEFT JOIN.
+     * @brief Adds an INNER JOIN with a derived table.
+     * @param sub   The subquery to join.
+     * @param alias The alias of the derived table; must not be empty.
+     * @param on    The join condition.
+     * @return This builder.
+     */
+    Select& innerJoin(const Select& sub, std::string alias, Expr on);
+
+    /**
+     * @brief Adds a LEFT JOIN with a table (or a table alias).
      * @param other The table to join.
      * @param on    The join condition.
      * @return This builder.
      */
     Select& leftJoin(const Table& other, Expr on);
+
+    /**
+     * @brief Adds a LEFT JOIN with a derived table.
+     * @param sub   The subquery to join.
+     * @param alias The alias of the derived table; must not be empty.
+     * @param on    The join condition.
+     * @return This builder.
+     */
+    Select& leftJoin(const Select& sub, std::string alias, Expr on);
 
     /**
      * @brief Adds a WHERE condition, combined with AND with the previous ones.
@@ -122,8 +164,22 @@ public:
     Select& where(Expr condition);
 
     /**
+     * @brief Sets the GROUP BY columns. Replaces any previous list.
+     * @param cols The grouping columns.
+     * @return This builder.
+     */
+    Select& groupBy(std::initializer_list<Column> cols);
+
+    /**
+     * @brief Adds a HAVING condition, combined with AND with the previous ones.
+     * @param condition The condition on groups, usually with aggregates: `Column::sum(...) > 100`.
+     * @return This builder.
+     */
+    Select& having(Expr condition);
+
+    /**
      * @brief Adds an ORDER BY term.
-     * @param column The column to sort by.
+     * @param column The column to sort by; use `Column("", alias)` to sort by a SELECT-list alias.
      * @param order  Sort direction.
      * @return This builder.
      */
@@ -150,10 +206,17 @@ public:
     [[nodiscard]] Result<Statement> build() const;
 
 private:
-    std::string table_;
+    friend struct detail::SelectAccess;
+
+    /** @brief Starts a SELECT from an already described row source. */
+    explicit Select(detail::Source from);
+
+    detail::Source from_;
     std::vector<Column> columns_;
     std::vector<detail::JoinSpec> joins_;
     std::vector<Expr> where_;
+    std::vector<Column> groupBy_;
+    std::vector<Expr> having_;
     std::vector<std::pair<Column, Order>> order_;
     std::optional<std::int64_t> limit_;
     std::optional<std::int64_t> offset_;
@@ -289,9 +352,9 @@ private:
 
 /**
  * @class Table
- * @brief A table name, the entry point for columns and statements.
- * @details Table is a lightweight value: copy it freely. Columns obtained from it are qualified with
- *          its name, so they stay unambiguous in joins.
+ * @brief A table name with an optional alias: the entry point for columns and statements.
+ * @details Table is a lightweight value: copy it freely. Columns obtained from it are qualified with its
+ *          alias when it has one, otherwise with its name, so they stay unambiguous in joins.
  */
 class TK4CPP_DB_EXPORT Table {
 public:
@@ -304,8 +367,18 @@ public:
     /** @brief The table name. */
     [[nodiscard]] const std::string& name() const noexcept { return name_; }
 
+    /** @brief The alias, if one was set with as(). */
+    [[nodiscard]] const std::optional<std::string>& alias() const noexcept { return alias_; }
+
     /**
-     * @brief A column of this table.
+     * @brief A copy of this table with an alias, rendered as `"table" AS "alias"` in FROM and JOIN.
+     * @param alias The alias; must not be empty.
+     * @return The aliased table.
+     */
+    [[nodiscard]] Table as(std::string alias) const;
+
+    /**
+     * @brief A column of this table, qualified with the alias when there is one.
      * @param column The column name.
      * @return The qualified column.
      */
@@ -325,6 +398,7 @@ public:
 
 private:
     std::string name_;
+    std::optional<std::string> alias_;
 };
 
 /**

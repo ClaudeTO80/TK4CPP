@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <initializer_list>
 #include <string>
+#include <type_traits>
+#include <variant>
 
 #include <gtest/gtest.h>
 
@@ -323,4 +325,202 @@ TEST(DbQueryEndToEnd, UnsafeDeleteIsRejectedAndTableUntouched) {
     auto rows = query(db, t.select());
     ASSERT_TRUE(rows.has_value());
     EXPECT_EQ(rows->rows.size(), 1U);
+}
+
+// ---------------------------------------------------------------------------
+// Aliases, aggregates, GROUP BY / HAVING, subqueries
+// ---------------------------------------------------------------------------
+
+namespace {
+
+/** @brief Renders a Value as text, to compare results regardless of the declared type. */
+std::string asText(const Value& v) {
+    return std::visit(
+        [](const auto& x) -> std::string {
+            using T = std::decay_t<decltype(x)>;
+            if constexpr (std::is_same_v<T, std::string>) {
+                return x;
+            } else if constexpr (std::is_same_v<T, std::monostate>) {
+                return "NULL";
+            } else {
+                return std::to_string(x);
+            }
+        },
+        v);
+}
+
+} // namespace
+
+TEST(DbQueryAlias, TableAndColumnAliases) {
+    Table users{"users"};
+    auto u = users.as("u");
+    auto s = mustBuild(Select(u).columns({u.column("name").as("n")}).where(u.column("id") == 1).build());
+    EXPECT_EQ(s.sql, R"(SELECT "u"."name" AS "n" FROM "users" AS "u" WHERE "u"."id" = :p1)");
+}
+
+TEST(DbQueryAlias, JoinWithAliases) {
+    Table users{"users"};
+    Table orders{"orders"};
+    auto u = users.as("u");
+    auto o = orders.as("o");
+    auto s = mustBuild(Select(u)
+                           .columns({u.column("name"), o.column("total")})
+                           .innerJoin(o, u.column("id") == o.column("user_id"))
+                           .build());
+    EXPECT_EQ(s.sql,
+              R"(SELECT "u"."name", "o"."total" FROM "users" AS "u" )"
+              R"(INNER JOIN "orders" AS "o" ON "u"."id" = "o"."user_id")");
+}
+
+TEST(DbQueryAggregate, GroupByHavingWithSum) {
+    auto o = Table{"orders"}.as("o");
+    auto spent = Column::sum(o.column("total")).as("spent");
+    auto s = mustBuild(Select(o)
+                           .columns({o.column("user_id"), spent})
+                           .groupBy({o.column("user_id")})
+                           .having(Column::sum(o.column("total")) > 100)
+                           .orderBy(o.column("user_id"))
+                           .build());
+    EXPECT_EQ(s.sql,
+              R"(SELECT "o"."user_id", SUM("o"."total") AS "spent" FROM "orders" AS "o" )"
+              R"(GROUP BY "o"."user_id" HAVING SUM("o"."total") > :p1 ORDER BY "o"."user_id" ASC)");
+    EXPECT_EQ(s.params.at("p1"), Value{std::int64_t{100}});
+}
+
+TEST(DbQueryAggregate, CountStarAndCountDistinct) {
+    auto o = Table{"orders"}.as("o");
+    auto s = mustBuild(Select(o)
+                           .columns({o.column("user_id"), Column::count().as("n")})
+                           .groupBy({o.column("user_id")})
+                           .having(Column::count() > 1)
+                           .build());
+    EXPECT_EQ(s.sql,
+              R"(SELECT "o"."user_id", COUNT(*) AS "n" FROM "orders" AS "o" )"
+              R"(GROUP BY "o"."user_id" HAVING COUNT(*) > :p1)");
+
+    auto d = mustBuild(Select(o).columns({Column::countDistinct(o.column("user_id"))}).build());
+    EXPECT_EQ(d.sql, R"(SELECT COUNT(DISTINCT "o"."user_id") FROM "orders" AS "o")");
+}
+
+TEST(DbQueryAggregate, OrderByAliasUsesUnqualifiedName) {
+    Table orders{"orders"};
+    auto s = mustBuild(Select(orders)
+                           .columns({Column::sum(orders.column("total")).as("spent")})
+                           .orderBy(Column("", "spent"), Order::Descending)
+                           .build());
+    EXPECT_EQ(s.sql, R"(SELECT SUM("orders"."total") AS "spent" FROM "orders" ORDER BY "spent" DESC)");
+}
+
+TEST(DbQuerySubquery, InSubqueryInWhere) {
+    Table users{"users"};
+    auto o = Table{"orders"}.as("o");
+    auto big = Select(o).columns({o.column("user_id")}).where(o.column("total") > 100);
+    auto s = mustBuild(users.select().where(users.column("id").in(big)).build());
+    EXPECT_EQ(s.sql,
+              R"(SELECT * FROM "users" WHERE "users"."id" IN )"
+              R"((SELECT "o"."user_id" FROM "orders" AS "o" WHERE "o"."total" > :p1))");
+    EXPECT_EQ(s.params.at("p1"), Value{std::int64_t{100}});
+}
+
+TEST(DbQuerySubquery, NotInSubquery) {
+    Table users{"users"};
+    auto o = Table{"orders"}.as("o");
+    auto big = Select(o).columns({o.column("user_id")}).where(o.column("total") > 100);
+    auto s = mustBuild(users.select().where(users.column("id").notIn(big)).build());
+    EXPECT_EQ(s.sql,
+              R"(SELECT * FROM "users" WHERE NOT ("users"."id" IN )"
+              R"((SELECT "o"."user_id" FROM "orders" AS "o" WHERE "o"."total" > :p1)))");
+}
+
+TEST(DbQuerySubquery, CorrelatedExists) {
+    Table users{"users"};
+    auto o = Table{"orders"}.as("o");
+    auto match = Select(o).where(o.column("user_id") == users.column("id"));
+    auto s = mustBuild(users.select().where(Expr::exists(match)).build());
+    EXPECT_EQ(s.sql,
+              R"(SELECT * FROM "users" WHERE EXISTS )"
+              R"((SELECT * FROM "orders" AS "o" WHERE "o"."user_id" = "users"."id"))");
+}
+
+TEST(DbQuerySubquery, ScalarSubqueryComparison) {
+    Table users{"users"};
+    auto x = Table{"users"}.as("x");
+    auto avgAge = Select(x).columns({Column::avg(x.column("age"))});
+    auto s = mustBuild(users.select().where(users.column("age") > avgAge).build());
+    EXPECT_EQ(s.sql,
+              R"(SELECT * FROM "users" WHERE "users"."age" > )"
+              R"((SELECT AVG("x"."age") FROM "users" AS "x"))");
+}
+
+TEST(DbQuerySubquery, DerivedTableInFrom) {
+    auto o = Table{"orders"}.as("o");
+    auto perUser = Select(o).columns({o.column("user_id").as("uid")});
+    auto s = mustBuild(Select::fromSubquery(perUser, "t").columns({Column("t", "uid")}).build());
+    EXPECT_EQ(s.sql, R"(SELECT "t"."uid" FROM (SELECT "o"."user_id" AS "uid" FROM "orders" AS "o") AS "t")");
+}
+
+TEST(DbQuerySubquery, SubqueryParametersAreNumberedInSqlOrder) {
+    Table users{"users"};
+    auto o = Table{"orders"}.as("o");
+    auto big = Select(o).columns({o.column("user_id")}).where(o.column("total") > 100);
+    auto s = mustBuild(users.select()
+                           .where(users.column("age") >= 18)
+                           .where(users.column("id").in(big))
+                           .build());
+    EXPECT_EQ(s.params.at("p1"), Value{std::int64_t{18}});
+    EXPECT_EQ(s.params.at("p2"), Value{std::int64_t{100}});
+}
+
+TEST(DbQueryAlias, EmptyAliasesAndInvalidColumnsAreRejected) {
+    Table users{"users"};
+    expectRejected(Select(users.as("")).build());
+    expectRejected(Select(users).columns({users.column("name").as("")}).build());
+    expectRejected(Select::fromSubquery(Select(users), "").build());
+    expectRejected(Select(users).columns({Column::sum(Column(""))}).build());
+    expectRejected(Select(users).groupBy({users.column("")}).build());
+    expectRejected(Select(users).having(Column::sum(Column("")) > 1).build());
+}
+
+TEST(DbQueryEndToEnd, AliasesJoinGroupByHavingAndSubquery) {
+    auto conn = connect({"sqlite3", "db=:memory:"});
+    ASSERT_TRUE(conn.has_value()) << conn.error().message;
+    IConnection& db = **conn;
+    ASSERT_TRUE(db.execute("CREATE TABLE users (id INTEGER, name TEXT)").has_value());
+    ASSERT_TRUE(db.execute("CREATE TABLE orders (user_id INTEGER, total INTEGER)").has_value());
+
+    Table users{"users"};
+    Table orders{"orders"};
+    ASSERT_TRUE(execute(db, users.insert().set("id", 1).set("name", "Ann")).has_value());
+    ASSERT_TRUE(execute(db, users.insert().set("id", 2).set("name", "Bob")).has_value());
+    ASSERT_TRUE(execute(db, users.insert().set("id", 3).set("name", "Carl")).has_value());
+    ASSERT_TRUE(execute(db, orders.insert().set("user_id", 1).set("total", 50)).has_value());
+    ASSERT_TRUE(execute(db, orders.insert().set("user_id", 1).set("total", 70)).has_value());
+    ASSERT_TRUE(execute(db, orders.insert().set("user_id", 2).set("total", 10)).has_value());
+    ASSERT_TRUE(execute(db, orders.insert().set("user_id", 3).set("total", 300)).has_value());
+
+    auto u = users.as("u");
+    auto o = orders.as("o");
+    auto report = Select(u)
+                      .columns({u.column("name"), Column::sum(o.column("total")).as("spent")})
+                      .innerJoin(o, u.column("id") == o.column("user_id"))
+                      .groupBy({u.column("name")})
+                      .having(Column::sum(o.column("total")) > 100)
+                      .orderBy(u.column("name"));
+    auto rows = query(db, report);
+    ASSERT_TRUE(rows.has_value()) << rows.error().message;
+    ASSERT_EQ(rows->rows.size(), 2U);
+    EXPECT_EQ(std::get<std::string>(rows->rows[0][0]), "Ann");
+    EXPECT_EQ(asText(rows->rows[0][1]), "120");
+    EXPECT_EQ(std::get<std::string>(rows->rows[1][0]), "Carl");
+    EXPECT_EQ(asText(rows->rows[1][1]), "300");
+
+    auto bigOrderers = Select(o).columns({o.column("user_id")}).where(o.column("total") > 60);
+    auto withBigOrders = query(db, Select(u)
+                                       .columns({u.column("name")})
+                                       .where(u.column("id").in(bigOrderers))
+                                       .orderBy(u.column("name")));
+    ASSERT_TRUE(withBigOrders.has_value()) << withBigOrders.error().message;
+    ASSERT_EQ(withBigOrders->rows.size(), 2U);
+    EXPECT_EQ(std::get<std::string>(withBigOrders->rows[0][0]), "Ann");
+    EXPECT_EQ(std::get<std::string>(withBigOrders->rows[1][0]), "Carl");
 }

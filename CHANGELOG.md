@@ -18,6 +18,10 @@ in the root `CMakeLists.txt`.
   conditions are written with C++ operators (`col >= 18 && !(name == "Bob")`), every value is bound as a
   parameter, `col == Value{}` becomes `IS NULL`, and UPDATE/DELETE without WHERE are rejected unless
   `all()` is called. `execute()` and `query()` run a builder or a `Statement` on any `IConnection`.
+- Query builder, second step: table and column aliases (`Table::as`, `Column::as`), aggregates
+  (`Column::count/countDistinct/sum/avg/min/max`), `GROUP BY` and `HAVING`, subqueries in `IN`/`NOT IN`,
+  `EXISTS`, scalar comparisons and as derived tables (`Select::fromSubquery`), and `JOIN` on aliased tables
+  or subqueries. Subquery parameters share the numbering of the outer statement.
 
 ## [1.1.1] - 2026-12-07
 

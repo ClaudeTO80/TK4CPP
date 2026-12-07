@@ -1,17 +1,20 @@
 /**
  * @file Expr.cpp
- * @brief Implementation of the condition expressions of the TK4CPP::DB query builder.
- * @details A condition is a sequence of pieces: SQL text and values. Values are not rendered here;
- *          the query renderer turns each value into a named parameter.
+ * @brief Implementation of the conditions, columns, aggregates and subqueries of the TK4CPP::DB query builder.
+ * @details A condition is a sequence of pieces: SQL text, values and subqueries. Values are not rendered
+ *          here; the query renderer turns each value into a named parameter and each subquery into SQL.
  */
 #include "TK4CPP/DB/Expr.h"
 
 #include <cstddef>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "ExprAccess.h"
+#include "TK4CPP/DB/Query.h"
 
 namespace TK4CPP::DB {
 
@@ -84,6 +87,22 @@ Expr joinBoolean(const Expr& lhs, std::string_view op, const Expr& rhs) {
     return detail::ExprAccess::make(std::move(out), std::nullopt);
 }
 
+/**
+ * @brief Builds an aggregate over a column, such as `SUM("o"."total")`.
+ * @param function The SQL function name.
+ * @param argument The column the function applies to.
+ * @param distinct Whether to add the DISTINCT keyword.
+ * @return The expression column; it carries the argument's error, if any.
+ */
+Column aggregateOf(std::string_view function, const Column& argument, bool distinct = false) {
+    if (detail::ColumnAccess::error(argument)) {
+        return detail::ColumnAccess::expression("", detail::ColumnAccess::error(argument));
+    }
+    std::string sql = std::string(function) + "(" + (distinct ? "DISTINCT " : "") +
+                      detail::ColumnAccess::ref(argument) + ")";
+    return detail::ColumnAccess::expression(std::move(sql), std::nullopt);
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -102,6 +121,14 @@ Expr Expr::raw(std::string sql) {
     }
     std::vector<detail::ExprPiece> pieces;
     pieces.emplace_back(std::move(sql));
+    return detail::ExprAccess::make(std::move(pieces), std::nullopt);
+}
+
+Expr Expr::exists(const Select& sub) {
+    std::vector<detail::ExprPiece> pieces;
+    pieces.emplace_back(std::string("EXISTS ("));
+    pieces.emplace_back(std::make_shared<const Select>(sub));
+    pieces.emplace_back(std::string(")"));
     return detail::ExprAccess::make(std::move(pieces), std::nullopt);
 }
 
@@ -132,14 +159,64 @@ Expr operator!(const Expr& expr) {
 // Column
 // ---------------------------------------------------------------------------
 
-Column::Column(std::string name) : name_(std::move(name)) {}
+Column::Column(std::string name) : name_(std::move(name)) {
+    if (name_.empty()) {
+        error_ = std::string("column name is empty");
+    }
+}
 
-Column::Column(std::string table, std::string name)
-    : name_(std::move(name)), table_(std::move(table)) {}
+Column::Column(std::string table, std::string name) : name_(std::move(name)), table_(std::move(table)) {
+    if (table_->empty()) {
+        table_.reset(); // an empty qualifier means an unqualified column, e.g. Column("", alias)
+    }
+    if (name_.empty()) {
+        error_ = std::string("column name is empty");
+    }
+}
+
+Column::Column(ExpressionTag, std::string sql, std::optional<std::string> error)
+    : expression_(std::move(sql)), error_(std::move(error)) {}
+
+Column Column::as(std::string alias) const {
+    Column copy = *this;
+    if (alias.empty() && !copy.error_) {
+        copy.error_ = std::string("alias is empty");
+    }
+    copy.alias_ = std::move(alias);
+    return copy;
+}
+
+Column Column::count() {
+    return detail::ColumnAccess::expression("COUNT(*)", std::nullopt);
+}
+
+Column Column::count(const Column& column) {
+    return aggregateOf("COUNT", column);
+}
+
+Column Column::countDistinct(const Column& column) {
+    return aggregateOf("COUNT", column, true);
+}
+
+Column Column::sum(const Column& column) {
+    return aggregateOf("SUM", column);
+}
+
+Column Column::avg(const Column& column) {
+    return aggregateOf("AVG", column);
+}
+
+Column Column::min(const Column& column) {
+    return aggregateOf("MIN", column);
+}
+
+Column Column::max(const Column& column) {
+    return aggregateOf("MAX", column);
+}
 
 Expr Column::compare(detail::CompareOp op, Value value) const {
-    if (name_.empty()) {
-        return fail("column name is empty");
+    if (error_) {
+        return fail(*error_);
     }
     if (std::holds_alternative<std::monostate>(value)) {
         // SQL never matches "= NULL": translate to the IS NULL forms.
@@ -152,43 +229,58 @@ Expr Column::compare(detail::CompareOp op, Value value) const {
         return fail("ordering comparison with NULL is not allowed; use isNull() or isNotNull()");
     }
     std::vector<detail::ExprPiece> pieces;
-    pieces.emplace_back(detail::columnRef(*this) + " " + std::string(opSql(op)) + " ");
+    pieces.emplace_back(detail::ColumnAccess::ref(*this) + " " + std::string(opSql(op)) + " ");
     pieces.emplace_back(std::move(value));
     return detail::ExprAccess::make(std::move(pieces), std::nullopt);
 }
 
 Expr Column::compareColumn(detail::CompareOp op, const Column& other) const {
-    if (name_.empty() || other.name_.empty()) {
-        return fail("column name is empty");
+    if (error_) {
+        return fail(*error_);
     }
-    std::string sql = detail::columnRef(*this) + " " + std::string(opSql(op)) + " " + detail::columnRef(other);
+    if (other.error_) {
+        return fail(*other.error_);
+    }
+    std::string sql = detail::ColumnAccess::ref(*this) + " " + std::string(opSql(op)) + " " +
+                      detail::ColumnAccess::ref(other);
     std::vector<detail::ExprPiece> pieces;
     pieces.emplace_back(std::move(sql));
     return detail::ExprAccess::make(std::move(pieces), std::nullopt);
 }
 
+Expr Column::compareSelect(detail::CompareOp op, const Select& sub) const {
+    if (error_) {
+        return fail(*error_);
+    }
+    std::vector<detail::ExprPiece> pieces;
+    pieces.emplace_back(detail::ColumnAccess::ref(*this) + " " + std::string(opSql(op)) + " (");
+    pieces.emplace_back(std::make_shared<const Select>(sub));
+    pieces.emplace_back(std::string(")"));
+    return detail::ExprAccess::make(std::move(pieces), std::nullopt);
+}
+
 Expr Column::matchValue(Value pattern) const {
-    if (name_.empty()) {
-        return fail("column name is empty");
+    if (error_) {
+        return fail(*error_);
     }
     if (std::holds_alternative<std::monostate>(pattern)) {
         return fail("LIKE with a NULL pattern never matches; use isNull()");
     }
     std::vector<detail::ExprPiece> pieces;
-    pieces.emplace_back(detail::columnRef(*this) + " LIKE ");
+    pieces.emplace_back(detail::ColumnAccess::ref(*this) + " LIKE ");
     pieces.emplace_back(std::move(pattern));
     return detail::ExprAccess::make(std::move(pieces), std::nullopt);
 }
 
 Expr Column::inValues(std::vector<Value> values) const {
-    if (name_.empty()) {
-        return fail("column name is empty");
+    if (error_) {
+        return fail(*error_);
     }
     if (values.empty()) {
         return fail("IN with an empty list of values is not allowed");
     }
     std::vector<detail::ExprPiece> pieces;
-    pieces.emplace_back(detail::columnRef(*this) + " IN (");
+    pieces.emplace_back(detail::ColumnAccess::ref(*this) + " IN (");
     for (std::size_t i = 0; i < values.size(); ++i) {
         if (i > 0) {
             pieces.emplace_back(std::string(", "));
@@ -199,15 +291,34 @@ Expr Column::inValues(std::vector<Value> values) const {
     return detail::ExprAccess::make(std::move(pieces), std::nullopt);
 }
 
+Expr Column::inSelect(const Select& sub) const {
+    if (error_) {
+        return fail(*error_);
+    }
+    std::vector<detail::ExprPiece> pieces;
+    pieces.emplace_back(detail::ColumnAccess::ref(*this) + " IN (");
+    pieces.emplace_back(std::make_shared<const Select>(sub));
+    pieces.emplace_back(std::string(")"));
+    return detail::ExprAccess::make(std::move(pieces), std::nullopt);
+}
+
+Expr Column::in(const Select& sub) const {
+    return inSelect(sub);
+}
+
+Expr Column::notIn(const Select& sub) const {
+    return !inSelect(sub);
+}
+
 Expr Column::betweenValues(Value low, Value high) const {
-    if (name_.empty()) {
-        return fail("column name is empty");
+    if (error_) {
+        return fail(*error_);
     }
     if (std::holds_alternative<std::monostate>(low) || std::holds_alternative<std::monostate>(high)) {
         return fail("BETWEEN with a NULL bound is not allowed");
     }
     std::vector<detail::ExprPiece> pieces;
-    pieces.emplace_back(detail::columnRef(*this) + " BETWEEN ");
+    pieces.emplace_back(detail::ColumnAccess::ref(*this) + " BETWEEN ");
     pieces.emplace_back(std::move(low));
     pieces.emplace_back(std::string(" AND "));
     pieces.emplace_back(std::move(high));
@@ -215,20 +326,20 @@ Expr Column::betweenValues(Value low, Value high) const {
 }
 
 Expr Column::isNull() const {
-    if (name_.empty()) {
-        return fail("column name is empty");
+    if (error_) {
+        return fail(*error_);
     }
     std::vector<detail::ExprPiece> pieces;
-    pieces.emplace_back(detail::columnRef(*this) + " IS NULL");
+    pieces.emplace_back(detail::ColumnAccess::ref(*this) + " IS NULL");
     return detail::ExprAccess::make(std::move(pieces), std::nullopt);
 }
 
 Expr Column::isNotNull() const {
-    if (name_.empty()) {
-        return fail("column name is empty");
+    if (error_) {
+        return fail(*error_);
     }
     std::vector<detail::ExprPiece> pieces;
-    pieces.emplace_back(detail::columnRef(*this) + " IS NOT NULL");
+    pieces.emplace_back(detail::ColumnAccess::ref(*this) + " IS NOT NULL");
     return detail::ExprAccess::make(std::move(pieces), std::nullopt);
 }
 
@@ -238,5 +349,12 @@ Expr Column::operator<(const Column& other) const { return compareColumn(detail:
 Expr Column::operator<=(const Column& other) const { return compareColumn(detail::CompareOp::LessEqual, other); }
 Expr Column::operator>(const Column& other) const { return compareColumn(detail::CompareOp::Greater, other); }
 Expr Column::operator>=(const Column& other) const { return compareColumn(detail::CompareOp::GreaterEqual, other); }
+
+Expr Column::operator==(const Select& sub) const { return compareSelect(detail::CompareOp::Equal, sub); }
+Expr Column::operator!=(const Select& sub) const { return compareSelect(detail::CompareOp::NotEqual, sub); }
+Expr Column::operator<(const Select& sub) const { return compareSelect(detail::CompareOp::Less, sub); }
+Expr Column::operator<=(const Select& sub) const { return compareSelect(detail::CompareOp::LessEqual, sub); }
+Expr Column::operator>(const Select& sub) const { return compareSelect(detail::CompareOp::Greater, sub); }
+Expr Column::operator>=(const Select& sub) const { return compareSelect(detail::CompareOp::GreaterEqual, sub); }
 
 } // namespace TK4CPP::DB

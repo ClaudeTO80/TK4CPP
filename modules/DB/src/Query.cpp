@@ -2,13 +2,17 @@
  * @file Query.cpp
  * @brief Implementation of the database-independent query builders.
  * @details Every builder validates its state in build() and renders SQL through a Renderer, which is the
- *          only place where values become named parameters (`:p1`, `:p2`, ...).
+ *          only place where values become named parameters (`:p1`, `:p2`, ...). A subquery is rendered by
+ *          the same Renderer, so the parameters of the whole statement are numbered in SQL order.
  */
 #include "TK4CPP/DB/Query.h"
 
 #include <cstddef>
-#include <string>
+#include <cstdint>
 #include <expected>
+#include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -28,7 +32,46 @@ Error invalid(std::string message) {
 }
 
 /**
- * @brief Turns SQL fragments and values into SQL text with named placeholders.
+ * @brief Checks a table name and returns it quoted.
+ * @param name The table name.
+ * @return The quoted name, or an InvalidArgument error if it is empty.
+ */
+Result<std::string> tableRef(const std::string& name) {
+    if (name.empty()) {
+        return std::unexpected(invalid("table name is empty"));
+    }
+    return detail::quoteIdentifier(name);
+}
+
+} // namespace
+
+namespace detail {
+
+class Renderer;
+
+/**
+ * @brief Friend of Select: renders the SELECT statement and its row sources.
+ */
+struct SelectAccess {
+    /**
+     * @brief Renders a SELECT statement, binding its values through the given renderer.
+     * @param s The statement to render.
+     * @param r The renderer that owns the parameter numbering.
+     * @return The SQL text, or an InvalidArgument error.
+     */
+    static Result<std::string> render(const Select& s, Renderer& r);
+
+    /**
+     * @brief Renders a row source: a table, optionally aliased, or a derived table.
+     * @param src The row source.
+     * @param r   The renderer that owns the parameter numbering.
+     * @return The SQL text, or an InvalidArgument error.
+     */
+    static Result<std::string> source(const Source& src, Renderer& r);
+};
+
+/**
+ * @brief Turns SQL fragments, values and subqueries into SQL text with named placeholders.
  * @details One Renderer belongs to one statement: placeholder numbers are unique within it.
  */
 class Renderer {
@@ -45,15 +88,15 @@ public:
     }
 
     /**
-     * @brief Renders a condition, binding its values.
-     * @param expr The condition.
+     * @brief Renders a condition, binding its values and rendering its subqueries.
+     * @param expression The condition.
      * @return The SQL text, or an InvalidArgument error if the condition is invalid.
      */
-    Result<std::string> expr(const Expr& expr) {
-        if (const auto& err = detail::ExprAccess::error(expr)) {
+    Result<std::string> expr(const Expr& expression) {
+        if (const auto& err = ExprAccess::error(expression)) {
             return std::unexpected(invalid(*err));
         }
-        const auto& pieces = detail::ExprAccess::pieces(expr);
+        const auto& pieces = ExprAccess::pieces(expression);
         if (pieces.empty()) {
             return std::unexpected(invalid("empty condition"));
         }
@@ -61,8 +104,15 @@ public:
         for (const auto& piece : pieces) {
             if (const auto* text = std::get_if<std::string>(&piece)) {
                 sql += *text;
+            } else if (const auto* value = std::get_if<Value>(&piece)) {
+                sql += bind(*value);
             } else {
-                sql += bind(std::get<Value>(piece));
+                const auto& sub = std::get<std::shared_ptr<const Select>>(piece);
+                auto rendered = SelectAccess::render(*sub, *this);
+                if (!rendered) {
+                    return std::unexpected(rendered.error());
+                }
+                sql += *rendered;
             }
         }
         return sql;
@@ -98,49 +148,135 @@ Result<std::string> renderConditions(Renderer& renderer, const std::vector<Expr>
     return sql;
 }
 
-/**
- * @brief Checks a table name and returns it quoted.
- * @param name The table name.
- * @return The quoted name, or an InvalidArgument error if it is empty.
- */
-Result<std::string> tableRef(const std::string& name) {
-    if (name.empty()) {
+Result<std::string> SelectAccess::source(const Source& src, Renderer& r) {
+    if (src.subquery) {
+        if (!src.alias || src.alias->empty()) {
+            return std::unexpected(invalid("a derived table requires an alias"));
+        }
+        auto inner = render(*src.subquery, r);
+        if (!inner) {
+            return std::unexpected(inner.error());
+        }
+        return "(" + *inner + ") AS " + quoteIdentifier(*src.alias);
+    }
+    if (src.name.empty()) {
         return std::unexpected(invalid("table name is empty"));
     }
-    return detail::quoteIdentifier(name);
-}
-
-/**
- * @brief Checks that a column reference is usable in a statement.
- * @param column The column.
- * @return Nothing on success, or an InvalidArgument error if the name is empty.
- */
-Result<void> checkColumn(const Column& column) {
-    if (column.name().empty()) {
-        return std::unexpected(invalid("column name is empty"));
+    std::string out = quoteIdentifier(src.name);
+    if (src.alias) {
+        if (src.alias->empty()) {
+            return std::unexpected(invalid("table alias is empty"));
+        }
+        out += " AS " + quoteIdentifier(*src.alias);
     }
-    return {};
+    return out;
 }
 
-/**
- * @brief Checks that a column name given as plain text is usable.
- * @param name The column name.
- * @return Nothing on success, or an InvalidArgument error if the name is empty.
- */
-Result<void> checkColumnName(const std::string& name) {
-    if (name.empty()) {
-        return std::unexpected(invalid("column name is empty"));
+Result<std::string> SelectAccess::render(const Select& s, Renderer& r) {
+    std::string sql = "SELECT ";
+    if (s.columns_.empty()) {
+        sql += "*";
     }
-    return {};
+    for (std::size_t i = 0; i < s.columns_.size(); ++i) {
+        const Column& column = s.columns_[i];
+        if (const auto& err = ColumnAccess::error(column)) {
+            return std::unexpected(invalid(*err));
+        }
+        if (i > 0) {
+            sql += ", ";
+        }
+        sql += ColumnAccess::ref(column);
+        if (const auto& alias = ColumnAccess::alias(column)) {
+            if (alias->empty()) {
+                return std::unexpected(invalid("column alias is empty"));
+            }
+            sql += " AS " + quoteIdentifier(*alias);
+        }
+    }
+
+    auto from = source(s.from_, r);
+    if (!from) {
+        return std::unexpected(from.error());
+    }
+    sql += " FROM " + *from;
+
+    for (const auto& join : s.joins_) {
+        auto target = source(join.source, r);
+        if (!target) {
+            return std::unexpected(target.error());
+        }
+        auto on = r.expr(join.on);
+        if (!on) {
+            return std::unexpected(on.error());
+        }
+        const char* keyword = join.kind == JoinKind::Inner ? " INNER JOIN " : " LEFT JOIN ";
+        sql += keyword + *target + " ON " + *on;
+    }
+
+    auto where = renderConditions(r, s.where_);
+    if (!where) {
+        return std::unexpected(where.error());
+    }
+    if (!where->empty()) {
+        sql += " WHERE " + *where;
+    }
+
+    for (std::size_t i = 0; i < s.groupBy_.size(); ++i) {
+        if (const auto& err = ColumnAccess::error(s.groupBy_[i])) {
+            return std::unexpected(invalid(*err));
+        }
+        sql += (i == 0 ? " GROUP BY " : ", ") + ColumnAccess::ref(s.groupBy_[i]);
+    }
+
+    auto having = renderConditions(r, s.having_);
+    if (!having) {
+        return std::unexpected(having.error());
+    }
+    if (!having->empty()) {
+        sql += " HAVING " + *having;
+    }
+
+    for (std::size_t i = 0; i < s.order_.size(); ++i) {
+        const Column& column = s.order_[i].first;
+        if (const auto& err = ColumnAccess::error(column)) {
+            return std::unexpected(invalid(*err));
+        }
+        sql += i == 0 ? " ORDER BY " : ", ";
+        sql += ColumnAccess::ref(column);
+        sql += s.order_[i].second == Order::Ascending ? " ASC" : " DESC";
+    }
+
+    if (s.limit_ && *s.limit_ < 0) {
+        return std::unexpected(invalid("LIMIT must not be negative"));
+    }
+    if (s.offset_ && *s.offset_ < 0) {
+        return std::unexpected(invalid("OFFSET must not be negative"));
+    }
+    if (s.offset_ && !s.limit_) {
+        return std::unexpected(invalid("OFFSET requires LIMIT"));
+    }
+    if (s.limit_) {
+        sql += " LIMIT " + std::to_string(*s.limit_);
+    }
+    if (s.offset_) {
+        sql += " OFFSET " + std::to_string(*s.offset_);
+    }
+    return sql;
 }
 
-} // namespace
+} // namespace detail
 
 // ---------------------------------------------------------------------------
 // Select
 // ---------------------------------------------------------------------------
 
-Select::Select(const Table& from) : table_(from.name()) {}
+Select::Select(const Table& from) : from_{from.name(), from.alias(), nullptr} {}
+
+Select::Select(detail::Source from) : from_(std::move(from)) {}
+
+Select Select::fromSubquery(const Select& sub, std::string alias) {
+    return Select(detail::Source{"", std::move(alias), std::make_shared<const Select>(sub)});
+}
 
 Select& Select::columns(std::initializer_list<Column> cols) {
     columns_.assign(cols.begin(), cols.end());
@@ -148,17 +284,43 @@ Select& Select::columns(std::initializer_list<Column> cols) {
 }
 
 Select& Select::innerJoin(const Table& other, Expr on) {
-    joins_.push_back(detail::JoinSpec{detail::JoinKind::Inner, other.name(), std::move(on)});
+    joins_.push_back(detail::JoinSpec{detail::JoinKind::Inner,
+                                      detail::Source{other.name(), other.alias(), nullptr}, std::move(on)});
+    return *this;
+}
+
+Select& Select::innerJoin(const Select& sub, std::string alias, Expr on) {
+    joins_.push_back(detail::JoinSpec{detail::JoinKind::Inner,
+                                      detail::Source{"", std::move(alias), std::make_shared<const Select>(sub)},
+                                      std::move(on)});
     return *this;
 }
 
 Select& Select::leftJoin(const Table& other, Expr on) {
-    joins_.push_back(detail::JoinSpec{detail::JoinKind::Left, other.name(), std::move(on)});
+    joins_.push_back(detail::JoinSpec{detail::JoinKind::Left,
+                                      detail::Source{other.name(), other.alias(), nullptr}, std::move(on)});
+    return *this;
+}
+
+Select& Select::leftJoin(const Select& sub, std::string alias, Expr on) {
+    joins_.push_back(detail::JoinSpec{detail::JoinKind::Left,
+                                      detail::Source{"", std::move(alias), std::make_shared<const Select>(sub)},
+                                      std::move(on)});
     return *this;
 }
 
 Select& Select::where(Expr condition) {
     where_.push_back(std::move(condition));
+    return *this;
+}
+
+Select& Select::groupBy(std::initializer_list<Column> cols) {
+    groupBy_.assign(cols.begin(), cols.end());
+    return *this;
+}
+
+Select& Select::having(Expr condition) {
+    having_.push_back(std::move(condition));
     return *this;
 }
 
@@ -178,69 +340,12 @@ Select& Select::offset(std::int64_t count) {
 }
 
 Result<Statement> Select::build() const {
-    auto from = tableRef(table_);
-    if (!from) {
-        return std::unexpected(from.error());
+    detail::Renderer renderer;
+    auto sql = detail::SelectAccess::render(*this, renderer);
+    if (!sql) {
+        return std::unexpected(sql.error());
     }
-    if (limit_ && *limit_ < 0) {
-        return std::unexpected(invalid("LIMIT must not be negative"));
-    }
-    if (offset_ && *offset_ < 0) {
-        return std::unexpected(invalid("OFFSET must not be negative"));
-    }
-    if (offset_ && !limit_) {
-        return std::unexpected(invalid("OFFSET requires LIMIT"));
-    }
-
-    Renderer renderer;
-    std::string sql = "SELECT ";
-    if (columns_.empty()) {
-        sql += "*";
-    }
-    for (std::size_t i = 0; i < columns_.size(); ++i) {
-        if (auto ok = checkColumn(columns_[i]); !ok) {
-            return std::unexpected(ok.error());
-        }
-        if (i > 0) {
-            sql += ", ";
-        }
-        sql += detail::columnRef(columns_[i]);
-    }
-    sql += " FROM " + *from;
-
-    for (const auto& join : joins_) {
-        auto on = renderer.expr(join.on);
-        if (!on) {
-            return std::unexpected(on.error());
-        }
-        const std::string keyword = join.kind == detail::JoinKind::Inner ? " INNER JOIN " : " LEFT JOIN ";
-        sql += keyword + detail::quoteIdentifier(join.table) + " ON " + *on;
-    }
-
-    auto conditions = renderConditions(renderer, where_);
-    if (!conditions) {
-        return std::unexpected(conditions.error());
-    }
-    if (!conditions->empty()) {
-        sql += " WHERE " + *conditions;
-    }
-
-    for (std::size_t i = 0; i < order_.size(); ++i) {
-        if (auto ok = checkColumn(order_[i].first); !ok) {
-            return std::unexpected(ok.error());
-        }
-        sql += i == 0 ? " ORDER BY " : ", ";
-        sql += detail::columnRef(order_[i].first);
-        sql += order_[i].second == Order::Ascending ? " ASC" : " DESC";
-    }
-
-    if (limit_) {
-        sql += " LIMIT " + std::to_string(*limit_);
-    }
-    if (offset_) {
-        sql += " OFFSET " + std::to_string(*offset_);
-    }
-    return Statement{std::move(sql), renderer.takeParams()};
+    return Statement{std::move(*sql), renderer.takeParams()};
 }
 
 // ---------------------------------------------------------------------------
@@ -258,12 +363,12 @@ Result<Statement> Insert::build() const {
         return std::unexpected(invalid("INSERT without values: call set() at least once"));
     }
 
-    Renderer renderer;
+    detail::Renderer renderer;
     std::string columns;
     std::string placeholders;
     for (std::size_t i = 0; i < values_.size(); ++i) {
-        if (auto ok = checkColumnName(values_[i].first); !ok) {
-            return std::unexpected(ok.error());
+        if (values_[i].first.empty()) {
+            return std::unexpected(invalid("column name is empty"));
         }
         if (i > 0) {
             columns += ", ";
@@ -307,11 +412,11 @@ Result<Statement> Update::build() const {
         return std::unexpected(invalid("UPDATE without WHERE: add where() or call all() explicitly"));
     }
 
-    Renderer renderer;
+    detail::Renderer renderer;
     std::string sql = "UPDATE " + *target + " SET ";
     for (std::size_t i = 0; i < assignments_.size(); ++i) {
-        if (auto ok = checkColumnName(assignments_[i].first); !ok) {
-            return std::unexpected(ok.error());
+        if (assignments_[i].first.empty()) {
+            return std::unexpected(invalid("column name is empty"));
         }
         if (i > 0) {
             sql += ", ";
@@ -319,7 +424,7 @@ Result<Statement> Update::build() const {
         sql += detail::quoteIdentifier(assignments_[i].first) + " = " + renderer.bind(assignments_[i].second);
     }
 
-    auto conditions = renderConditions(renderer, where_);
+    auto conditions = detail::renderConditions(renderer, where_);
     if (!conditions) {
         return std::unexpected(conditions.error());
     }
@@ -357,9 +462,9 @@ Result<Statement> Delete::build() const {
         return std::unexpected(invalid("DELETE without WHERE: add where() or call all() explicitly"));
     }
 
-    Renderer renderer;
+    detail::Renderer renderer;
     std::string sql = "DELETE FROM " + *source;
-    auto conditions = renderConditions(renderer, where_);
+    auto conditions = detail::renderConditions(renderer, where_);
     if (!conditions) {
         return std::unexpected(conditions.error());
     }
@@ -375,8 +480,14 @@ Result<Statement> Delete::build() const {
 
 Table::Table(std::string name) : name_(std::move(name)) {}
 
+Table Table::as(std::string alias) const {
+    Table copy = *this;
+    copy.alias_ = std::move(alias);
+    return copy;
+}
+
 Column Table::column(std::string column) const {
-    return Column(name_, std::move(column));
+    return Column(alias_ ? *alias_ : name_, std::move(column));
 }
 
 Select Table::select() const {

@@ -1,6 +1,6 @@
 /**
  * @file ExprAccess.h
- * @brief Private access to the state of Expr, and identifier helpers shared by the query builder.
+ * @brief Private access to the state of Expr and Column, and identifier helpers shared by the query builder.
  * @details Not installed. Only the .cpp files of the DB module include this header.
  */
 #pragma once
@@ -20,7 +20,7 @@ namespace TK4CPP::DB::detail {
 struct ExprAccess {
     /**
      * @brief Builds an Expr from its pieces and an optional error.
-     * @param pieces The SQL text and values of the condition.
+     * @param pieces The SQL text, values and subqueries of the condition.
      * @param error  Error message, if the condition is invalid.
      * @return The new expression.
      */
@@ -39,16 +39,40 @@ struct ExprAccess {
 };
 
 /**
- * @brief Quoted, table-qualified reference to a column.
- * @param column The column; the table part is omitted when the column is not qualified.
- * @return Text such as `"users"."age"` or `"age"`.
+ * @brief Friend of Column: creates expression columns (aggregates) and reads their internal state.
  */
-inline std::string columnRef(const Column& column) {
-    std::string out;
-    if (column.table()) {
-        out = quoteIdentifier(*column.table()) + ".";
+struct ColumnAccess {
+    /**
+     * @brief Builds a column whose SQL text is an expression, such as `SUM("o"."total")`.
+     * @param sql   The SQL text, already quoted.
+     * @param error Error message, if the expression is invalid.
+     * @return The new column.
+     */
+    static Column expression(std::string sql, std::optional<std::string> error) {
+        return Column(Column::ExpressionTag{}, std::move(sql), std::move(error));
     }
-    return out + quoteIdentifier(column.name());
-}
+
+    /** @brief Error of a column, if any. */
+    static const std::optional<std::string>& error(const Column& c) { return c.error_; }
+
+    /** @brief SELECT-list alias of a column, if any. */
+    static const std::optional<std::string>& alias(const Column& c) { return c.alias_; }
+
+    /**
+     * @brief SQL text that refers to a column or expression.
+     * @param c The column.
+     * @return The expression as is, or the quoted, table-qualified column name.
+     */
+    static std::string ref(const Column& c) {
+        if (c.expression_) {
+            return *c.expression_;
+        }
+        std::string out;
+        if (c.table_) {
+            out = quoteIdentifier(*c.table_) + ".";
+        }
+        return out + quoteIdentifier(c.name_);
+    }
+};
 
 } // namespace TK4CPP::DB::detail
