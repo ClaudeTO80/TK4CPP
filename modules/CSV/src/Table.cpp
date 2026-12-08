@@ -6,8 +6,10 @@
 
 #include <cstddef>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 #include <set>
+#include <sstream>
 #include <string>
 #include <utility>
 
@@ -57,6 +59,33 @@ bool nameUsed(const std::vector<std::string>& header, std::string_view name, std
     return false;
 }
 
+/**
+ * @brief Checks the separator and quote characters.
+ * @param options The options to check.
+ * @param code The error code to report on failure.
+ * @return Success, or an error with the given code.
+ */
+Result<void> checkDelimiters(const ParseOptions& options, ErrorCode code) {
+    for (const char c : {options.separator, options.quote}) {
+        if (c == '\n' || c == '\r' || c == '\0') {
+            return std::unexpected(Error{code, "separator and quote must not be a line feed, a carriage return or NUL"});
+        }
+    }
+    if (options.separator == options.quote) {
+        return std::unexpected(Error{code, "the separator and the quote character must differ"});
+    }
+    return {};
+}
+
+/**
+ * @brief Reader settings derived from the table options.
+ * @param options The table options.
+ * @return The settings for detail::readRecords.
+ */
+detail::ReadSettings readSettings(const ParseOptions& options) {
+    return detail::ReadSettings{options.separator, options.quote, options.trimSpaces};
+}
+
 } // namespace
 
 std::string_view toString(ErrorCode code) noexcept {
@@ -86,77 +115,116 @@ std::string neutralizeFormula(std::string_view cell) {
     return std::string(cell);
 }
 
+/**
+ * @brief Fills this table from records read by the backend, applying the header and ragged-row options.
+ * @param records All records, the header first when the options say so.
+ * @return Success, or ParseError when the Reject policy finds a row of another width.
+ */
+Result<void> Table::adoptRecords(std::vector<std::vector<std::string>> records) {
+    std::size_t first = 0;
+    bool haveReference = false;
+    std::size_t reference = 0;
+    if (options_.hasHeader && !records.empty()) {
+        header_ = std::move(records.front());
+        first = 1;
+        haveReference = true;
+        reference = header_.size();
+    }
+    rows_.assign(std::make_move_iterator(records.begin() + static_cast<std::ptrdiff_t>(first)),
+                 std::make_move_iterator(records.end()));
+
+    if (options_.raggedRows == RaggedRows::Pad) {
+        std::size_t width = reference;
+        if (!haveReference) {
+            width = widestRow();
+        }
+        for (auto& row : rows_) {
+            if (row.size() < width) {
+                row.resize(width);
+            }
+        }
+    } else if (options_.raggedRows == RaggedRows::Reject) {
+        if (!haveReference && !rows_.empty()) {
+            reference = rows_.front().size();
+        }
+        for (std::size_t i = 0; i < rows_.size(); ++i) {
+            if (rows_[i].size() != reference) {
+                return std::unexpected(Error{ErrorCode::ParseError,
+                                             "row " + std::to_string(i) + " has " +
+                                                 std::to_string(rows_[i].size()) + " cells, expected " +
+                                                 std::to_string(reference)});
+            }
+        }
+    }
+    return {};
+}
+
 Result<Table> Table::parse(std::string_view text, ParseOptions options) {
+    if (auto ok = checkDelimiters(options, ErrorCode::ParseError); !ok) {
+        return std::unexpected(ok.error());
+    }
     std::string decoded;
     if (options.encoding == TextEncoding::Windows1252) {
         decoded = detail::decodeWindows1252(text);
         text = decoded;
     }
-
-    auto parsed = detail::backendParse(text, options.separator, options.trimSpaces);
-    if (!parsed) {
-        return std::unexpected(parsed.error());
+    std::istringstream in{std::string(text)};
+    auto records = detail::readRecords(in, readSettings(options));
+    if (!records) {
+        return std::unexpected(records.error());
     }
-
     Table table;
     table.options_ = options;
-    detail::Records& records = *parsed;
-    std::size_t first = 0;
-    bool haveReference = false;
-    std::size_t reference = 0;
-    if (options.hasHeader && !records.empty()) {
-        table.header_ = std::move(records.front());
-        first = 1;
-        haveReference = true;
-        reference = table.header_.size();
-    }
-    table.rows_.assign(std::make_move_iterator(records.begin() + static_cast<std::ptrdiff_t>(first)),
-                       std::make_move_iterator(records.end()));
-
-    if (options.raggedRows == RaggedRows::Pad) {
-        std::size_t width = reference;
-        if (!haveReference) {
-            width = table.widestRow();
-        }
-        for (auto& row : table.rows_) {
-            if (row.size() < width) {
-                row.resize(width);
-            }
-        }
-    } else if (options.raggedRows == RaggedRows::Reject) {
-        if (!haveReference && !table.rows_.empty()) {
-            reference = table.rows_.front().size();
-        }
-        for (std::size_t i = 0; i < table.rows_.size(); ++i) {
-            if (table.rows_[i].size() != reference) {
-                return std::unexpected(Error{ErrorCode::ParseError,
-                                             "row " + std::to_string(i) + " has " +
-                                                 std::to_string(table.rows_[i].size()) + " cells, expected " +
-                                                 std::to_string(reference)});
-            }
-        }
+    if (auto ok = table.adoptRecords(std::move(*records)); !ok) {
+        return std::unexpected(ok.error());
     }
     return table;
 }
 
 Result<Table> Table::load(const std::filesystem::path& path, ParseOptions options) {
+    if (auto ok = checkDelimiters(options, ErrorCode::ParseError); !ok) {
+        return std::unexpected(ok.error());
+    }
+    if (options.encoding == TextEncoding::Windows1252) {
+        // Windows-1252 is converted to UTF-8 in memory before parsing, so the file is read whole.
+        std::ifstream file(path, std::ios::binary);
+        if (!file) {
+            return std::unexpected(Error{ErrorCode::IoError, "cannot open file: " + path.string()});
+        }
+        const std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        if (file.bad()) {
+            return std::unexpected(Error{ErrorCode::IoError, "cannot read file: " + path.string()});
+        }
+        return parse(content, options);
+    }
+    // UTF-8: the file stream is handed to the reader directly; no copy of the file is made.
     std::ifstream file(path, std::ios::binary);
     if (!file) {
         return std::unexpected(Error{ErrorCode::IoError, "cannot open file: " + path.string()});
     }
-    // Read through the iterator, not operator<<: inserting zero characters (an empty file) would set
-    // failbit on a stream, which must not be mistaken for a read error.
-    const std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    auto records = detail::readRecords(file, readSettings(options));
     if (file.bad()) {
         return std::unexpected(Error{ErrorCode::IoError, "cannot read file: " + path.string()});
     }
-    return parse(content, options);
+    if (!records) {
+        return std::unexpected(records.error());
+    }
+    Table table;
+    table.options_ = options;
+    if (auto ok = table.adoptRecords(std::move(*records)); !ok) {
+        return std::unexpected(ok.error());
+    }
+    return table;
 }
 
 Result<std::string> Table::toString() const {
+    if (auto ok = checkDelimiters(options_, ErrorCode::WriteError); !ok) {
+        return std::unexpected(ok.error());
+    }
     const std::vector<std::string>* header =
         (options_.hasHeader && !header_.empty()) ? &header_ : nullptr;
-    auto text = detail::backendWrite(header, rows_, options_.separator, options_.lineEnding);
+    const detail::WriteSettings settings{options_.separator, options_.quote, options_.lineEnding};
+    auto text = detail::writeRecords(header, rows_, settings);
     if (!text) {
         return std::unexpected(text.error());
     }

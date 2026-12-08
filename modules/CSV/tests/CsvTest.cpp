@@ -877,3 +877,249 @@ TEST(CsvTableProperty, LargeTableParsesWithinAGenerousTimeBound) {
     RecordProperty("parse_seconds", std::to_string(elapsed));
     EXPECT_LT(elapsed, 10.0);
 }
+
+// ---------------------------------------------------------------------------
+// Carriage returns after a quote in the middle of a cell (regression)
+// ---------------------------------------------------------------------------
+
+TEST(CsvTable, BareCarriageReturnAfterAMidCellQuoteIsParseError) {
+    // The quote does not open a quoted field here, so the CR is outside quotes and must be rejected.
+    // Before the fix the check treated the CR as quoted and rapidcsv dropped it silently.
+    auto table = csv::Table::parse("a\"b\rc\n");
+    ASSERT_FALSE(table.has_value());
+    EXPECT_EQ(table.error().code, csv::ErrorCode::ParseError);
+}
+
+TEST(CsvTable, BareCarriageReturnAfterAMidCellQuoteIsParseErrorWithCustomQuote) {
+    csv::ParseOptions options;
+    options.quote = '\'';
+    auto table = csv::Table::parse("a'b\rc\n", options);
+    ASSERT_FALSE(table.has_value());
+    EXPECT_EQ(table.error().code, csv::ErrorCode::ParseError);
+}
+
+TEST(CsvTable, CarriageReturnInsideAQuotedFieldAfterAMidCellQuoteIsKept) {
+    // "x"y opens nothing for the CR that follows, but a real quoted field containing a CR is still kept.
+    auto table = csv::Table::parse("a,b\n\"x\rq\",y\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->cell(0, "a").value(), "x\rq");
+}
+
+// ---------------------------------------------------------------------------
+// Quote character option
+// ---------------------------------------------------------------------------
+
+TEST(CsvTable, SingleQuoteCharacterParsesQuotedFields) {
+    csv::ParseOptions options;
+    options.quote = '\'';
+    auto table = csv::Table::parse("a,b\n'x,y','it''s'\n", options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->cell(0, "a").value(), "x,y");
+    EXPECT_EQ(table->cell(0, "b").value(), "it's");
+}
+
+TEST(CsvTable, DoubleQuoteIsOrdinaryTextWhenTheQuoteIsSingle) {
+    csv::ParseOptions options;
+    options.quote = '\'';
+    auto table = csv::Table::parse("a\n\"plain\"\n", options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->cell(0, 0).value(), "\"plain\"");
+}
+
+TEST(CsvTable, WritingWithASingleQuoteQuotesWithIt) {
+    csv::ParseOptions options;
+    options.quote = '\'';
+    auto table = csv::Table::parse("a,b\n", options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    table->appendRow({"x,y", "it's"});
+    auto text = table->toString();
+    ASSERT_TRUE(text.has_value()) << text.error().message;
+    EXPECT_EQ(*text, "a,b\n'x,y','it''s'\n");
+}
+
+TEST(CsvTable, QuoteEqualToSeparatorOrLineBreakIsRejected) {
+    csv::ParseOptions sameAsSeparator;
+    sameAsSeparator.quote = ',';
+    EXPECT_EQ(csv::Table::parse("a\n", sameAsSeparator).error().code, csv::ErrorCode::ParseError);
+
+    csv::ParseOptions lineBreak;
+    lineBreak.quote = '\n';
+    EXPECT_EQ(csv::Table::parse("a\n", lineBreak).error().code, csv::ErrorCode::ParseError);
+
+    auto table = csv::Table::parse("a\nx\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    table->setCell(0, 0, "x");
+    csv::ParseOptions bad = table->options();
+    bad.quote = bad.separator;
+    auto invalid = csv::Table::parse("a\nx\n", bad);
+    EXPECT_FALSE(invalid.has_value());
+}
+
+TEST(CsvTable, UnterminatedQuoteWithCustomQuoteIsParseError) {
+    csv::ParseOptions options;
+    options.quote = '\'';
+    auto table = csv::Table::parse("a\n'open\n", options);
+    ASSERT_FALSE(table.has_value());
+    EXPECT_EQ(table.error().code, csv::ErrorCode::ParseError);
+}
+
+TEST(CsvTable, Utf8ByteOrderMarkIsSkippedWithCustomQuote) {
+    csv::ParseOptions options;
+    options.quote = '\'';
+    auto table = csv::Table::parse("\xEF\xBB\xBF" "a\n'x'\n", options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->columnNames(), (std::vector<std::string>{"a"}));
+    EXPECT_EQ(table->cell(0, 0).value(), "x");
+}
+
+TEST(CsvTable, Utf16InputIsRejectedWithCustomQuote) {
+    csv::ParseOptions options;
+    options.quote = '\'';
+    auto table = csv::Table::parse(std::string("\xFF\xFE", 2) + std::string(8, 'x'), options);
+    ASSERT_FALSE(table.has_value());
+    EXPECT_EQ(table.error().code, csv::ErrorCode::ParseError);
+}
+
+// ---------------------------------------------------------------------------
+// Loading from a file gives the same table as parsing the same text
+// ---------------------------------------------------------------------------
+
+TEST(CsvTableProperty, LoadFromFileMatchesParseOfTheSameText) {
+    ScratchFile file("load_matches_parse");
+    const std::string text = "name,qty,note\nbolt,4,\"a, b\"\n\"x\"\"y\",2,\n\n  z  ,3,q\r\nlast,1\n";
+    for (const bool trim : {false, true}) {
+        for (const auto ragged : {csv::RaggedRows::Keep, csv::RaggedRows::Pad}) {
+            csv::ParseOptions options;
+            options.trimSpaces = trim;
+            options.raggedRows = ragged;
+            {
+                std::ofstream out(file.path(), std::ios::binary);
+                out << text;
+            }
+            auto fromText = csv::Table::parse(text, options);
+            auto fromFile = csv::Table::load(file.path(), options);
+            ASSERT_EQ(fromText.has_value(), fromFile.has_value()) << "trim=" << trim;
+            if (!fromText) {
+                EXPECT_EQ(fromText.error().code, fromFile.error().code);
+                continue;
+            }
+            EXPECT_EQ(fromFile->columnNames(), fromText->columnNames());
+            ASSERT_EQ(fromFile->rowCount(), fromText->rowCount());
+            for (std::size_t r = 0; r < fromText->rowCount(); ++r) {
+                EXPECT_EQ(fromFile->row(r).value(), fromText->row(r).value()) << "row " << r << " trim=" << trim;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Property tests for the quote character
+// ---------------------------------------------------------------------------
+
+TEST(CsvTableProperty, RandomTablesSurviveWriteThenParseWithASingleQuote) {
+    const std::vector<std::string> alphabet = {"a", "Z", "0", " ", ",", "'", "\n", "\r", ";", "\xC3\xA9", "x y", "\""};
+    std::mt19937 rng(777);
+    std::uniform_int_distribution<int> cellLength(0, 6);
+    std::uniform_int_distribution<std::size_t> pick(0, alphabet.size() - 1);
+    std::uniform_int_distribution<int> width(1, 5);
+    std::uniform_int_distribution<int> height(0, 20);
+
+    for (int iteration = 0; iteration < 300; ++iteration) {
+        csv::Table table;
+        csv::ParseOptions options;
+        options.quote = '\'';
+        table = csv::Table::parse("h0\n", options).value();
+        const int columns = width(rng);
+        std::vector<std::string> header;
+        for (int c = 0; c < columns; ++c) {
+            header.push_back("h" + std::to_string(c));
+        }
+        ASSERT_TRUE(table.setColumnNames(header).has_value());
+        std::vector<std::vector<std::string>> expected;
+        for (int r = 0; r < height(rng); ++r) {
+            std::vector<std::string> cells;
+            for (int c = 0; c < columns; ++c) {
+                std::string cell;
+                const int length = cellLength(rng);
+                for (int i = 0; i < length; ++i) {
+                    cell += alphabet[pick(rng)];
+                }
+                cells.push_back(cell);
+            }
+            expected.push_back(cells);
+            table.appendRow(cells);
+        }
+        auto text = table.toString();
+        ASSERT_TRUE(text.has_value()) << "iteration " << iteration << ": " << text.error().message;
+        auto back = csv::Table::parse(*text, options);
+        ASSERT_TRUE(back.has_value()) << "iteration " << iteration << ": " << back.error().message;
+        ASSERT_EQ(back->rowCount(), expected.size()) << "iteration " << iteration;
+        for (std::size_t r = 0; r < expected.size(); ++r) {
+            ASSERT_EQ(back->row(r).value(), expected[r]) << "iteration " << iteration << ", row " << r;
+        }
+    }
+}
+
+TEST(CsvTableProperty, OwnReaderAgreesWithRapidCsvOnRandomInput) {
+    // Oracle: the default reader (rapidcsv) parses T with `"` as quote. The module's own reader parses the
+    // same T with `'` as quote, after every `"` is replaced by `'`. The alphabet has no `'`, so the
+    // substitution is a bijection on the quote character and both readers must return the same records,
+    // or both must fail. Covers trimming on and off.
+    const std::vector<std::string> alphabet = {"a", "b", " ", "\t", ",", "\"", "\n", "\r\n", "x y", "\xC3\xA9", "\"\"", "\r", ""};
+    std::mt19937 rng(4242);
+    std::uniform_int_distribution<int> length(0, 24);
+    std::uniform_int_distribution<std::size_t> pick(0, alphabet.size() - 1);
+
+    int agreedRecords = 0;
+    int agreedErrors = 0;
+    for (int iteration = 0; iteration < 3000; ++iteration) {
+        std::string text;
+        const int n = length(rng);
+        for (int i = 0; i < n; ++i) {
+            text += alphabet[pick(rng)];
+        }
+        std::string swapped = text;
+        for (char& c : swapped) {
+            if (c == '"') {
+                c = '\'';
+            }
+        }
+        for (const bool trim : {false, true}) {
+            csv::ParseOptions dflt;
+            dflt.hasHeader = false;
+            dflt.trimSpaces = trim;
+            csv::ParseOptions custom = dflt;
+            custom.quote = '\'';
+
+            auto reference = csv::Table::parse(text, dflt);
+            auto own = csv::Table::parse(swapped, custom);
+            ASSERT_EQ(reference.has_value(), own.has_value())
+                << "iteration " << iteration << " trim=" << trim << " input size " << text.size();
+            if (!reference) {
+                EXPECT_EQ(reference.error().code, own.error().code);
+                ++agreedErrors;
+                continue;
+            }
+            ASSERT_EQ(reference->rowCount(), own->rowCount()) << "iteration " << iteration << " trim=" << trim;
+            for (std::size_t r = 0; r < reference->rowCount(); ++r) {
+                // The values of the second run contain `'` wherever the first contains `"`: map them back.
+                auto expectedRow = reference->row(r).value();
+                for (auto& cell : expectedRow) {
+                    for (char& c : cell) {
+                        if (c == '"') {
+                            c = '\'';
+                        }
+                    }
+                }
+                ASSERT_EQ(own->row(r).value(), expectedRow)
+                    << "iteration " << iteration << " trim=" << trim << " row " << r;
+            }
+            ++agreedRecords;
+        }
+    }
+    // The property is only meaningful if both outcomes occur often enough.
+    RecordProperty("agreed_with_records", agreedRecords);
+    RecordProperty("agreed_with_errors", agreedErrors);
+    EXPECT_GT(agreedRecords, 500);
+    EXPECT_GT(agreedErrors, 100);
+}

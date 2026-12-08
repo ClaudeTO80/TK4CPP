@@ -1,106 +1,112 @@
 /**
  * @file RapidCsvBackend.cpp
- * @brief Parser and writer of the TK4CPP::CSV backend.
- * @details Parsing is done by rapidcsv, used with no labels so that every line is a data record and
- *          the header is handled by Table. Writing is done here, following RFC 4180, because rapidcsv
- *          cannot write a record with a single empty cell in a form that survives a round trip.
- *          Exceptions from rapidcsv are caught here and turned into Error values; none escapes.
+ * @brief Reader of the TK4CPP::CSV backend for the default quote character, based on rapidcsv.
+ * @details rapidcsv drops a carriage return that is outside quotes without reporting it, so before parsing
+ *          this file runs a separate pass over the input with the same quoted-state rules (detail::QuoteState)
+ *          and rejects every such carriage return that is not part of a CRLF pair. The pass reads the stream
+ *          in fixed-size chunks and keeps no copy of it. Exceptions from rapidcsv are caught here and turned
+ *          into Error values; none escapes.
  */
 #include "../Backend.h"
 
+#include <cstddef>
 #include <exception>
-#include <sstream>
 #include <string>
-#include <string_view>
+#include <vector>
 
+#include "../QuoteState.h"
 #include "rapidcsv.h"
-
-#include "TK4CPP/CSV/Table.h"
 
 namespace TK4CPP::CSV::detail {
 
 namespace {
 
 /**
- * @brief Tells whether a text starts with a UTF-16 byte order mark.
- * @param text The input text.
- * @return True for a little-endian (FF FE) or big-endian (FE FF) mark.
+ * @brief Checks that no carriage return outside quotes is left unpaired with a line feed.
+ * @param in The input; it is read from its current position to the end.
+ * @param settings Separator, quote and trimming, which decide where quoted fields are.
+ * @return Success, or ParseError naming the byte offset of the first offending carriage return.
+ * @details An input that starts with a UTF-16 byte order mark is not checked: rapidcsv decodes that
+ *          encoding itself and this pass would read it as garbage.
  */
-bool startsWithUtf16Bom(std::string_view text) {
-    return text.size() >= 2 &&
-           ((text[0] == '\xFF' && text[1] == '\xFE') || (text[0] == '\xFE' && text[1] == '\xFF'));
-}
+Result<void> checkCarriageReturns(std::istream& in, const ReadSettings& settings) {
+    constexpr std::streamsize kChunk = 64 * 1024;
+    std::vector<char> buffer(static_cast<std::size_t>(kChunk));
+    QuoteState state(settings.quote, settings.trimSpaces);
+    bool pendingCarriageReturn = false;
+    std::size_t pendingOffset = 0;
+    std::size_t offset = 0;
+    bool firstChunk = true;
 
-/**
- * @brief Finds a carriage return that is neither inside quotes nor part of a CRLF pair.
- * @param text The input text, UTF-8 or ASCII compatible.
- * @return The byte offset of the first such carriage return, or `std::string_view::npos`.
- * @details Quotes are tracked by parity: a doubled quote inside a quoted field toggles the state twice.
- *          rapidcsv drops a bare carriage return silently, so the check has to run before parsing.
- */
-std::size_t findBareCarriageReturn(std::string_view text) {
-    bool inQuotes = false;
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const char c = text[i];
-        if (c == '"') {
-            inQuotes = !inQuotes;
-        } else if (c == '\r' && !inQuotes && (i + 1 >= text.size() || text[i + 1] != '\n')) {
-            return i;
-        }
-    }
-    return std::string_view::npos;
-}
+    const auto bareError = [](std::size_t at) {
+        return std::unexpected(Error{ErrorCode::ParseError,
+                                     "carriage return at byte " + std::to_string(at) +
+                                         " outside a quoted field and not followed by a line feed"});
+    };
 
-/**
- * @brief Appends one cell to the output, quoting it when RFC 4180 or the module policy requires it.
- * @param out The output text being built.
- * @param cell The cell content.
- * @param separator The field separator.
- * @details A cell is quoted when it contains the separator, a quote, a line break, or leading or
- *          trailing spaces. The last rule keeps the cell intact when it is read back with trimSpaces.
- */
-void appendCell(std::string& out, std::string_view cell, char separator) {
-    bool needsQuotes = false;
-    if (!cell.empty() && (cell.front() == ' ' || cell.back() == ' ')) {
-        needsQuotes = true;
-    }
-    for (const char c : cell) {
-        if (c == separator || c == '"' || c == '\n' || c == '\r') {
-            needsQuotes = true;
+    while (in) {
+        in.read(buffer.data(), kChunk);
+        const std::streamsize got = in.gcount();
+        if (got <= 0) {
             break;
         }
-    }
-    if (!needsQuotes) {
-        out += cell;
-        return;
-    }
-    out += '"';
-    for (const char c : cell) {
-        if (c == '"') {
-            out += '"';
+        if (firstChunk) {
+            firstChunk = false;
+            if (got >= 2 && ((buffer[0] == '\xFF' && buffer[1] == '\xFE') || (buffer[0] == '\xFE' && buffer[1] == '\xFF'))) {
+                return {};
+            }
         }
-        out += c;
+        for (std::streamsize i = 0; i < got; ++i, ++offset) {
+            const char c = buffer[static_cast<std::size_t>(i)];
+            if (pendingCarriageReturn) {
+                if (c != '\n') {
+                    return bareError(pendingOffset);
+                }
+                pendingCarriageReturn = false;
+            }
+            if (c == settings.quote) {
+                state.onQuote();
+            } else if (c == settings.separator) {
+                state.onSeparator(c);
+            } else if (c == '\r') {
+                if (state.quoted()) {
+                    state.onOther(c);
+                } else {
+                    pendingCarriageReturn = true;
+                    pendingOffset = offset;
+                }
+            } else if (c == '\n') {
+                state.onLineFeed();
+            } else {
+                state.onOther(c);
+            }
+        }
     }
-    out += '"';
+    if (pendingCarriageReturn) {
+        return bareError(pendingOffset);
+    }
+    return {};
 }
 
 } // namespace
 
-Result<Records> backendParse(std::string_view text, char separator, bool trimSpaces) {
-    if (!startsWithUtf16Bom(text)) {
-        const std::size_t bare = findBareCarriageReturn(text);
-        if (bare != std::string_view::npos) {
-            return std::unexpected(Error{ErrorCode::ParseError,
-                                         "carriage return at byte " + std::to_string(bare) +
-                                             " outside a quoted field and not followed by a line feed"});
-        }
+Result<Records> readRecords(std::istream& in, const ReadSettings& settings) {
+    if (settings.quote != '"') {
+        return readWithCustomQuote(in, settings);
     }
+
+    in.clear();
+    in.seekg(0, std::ios::beg);
+    if (auto checked = checkCarriageReturns(in, settings); !checked) {
+        return std::unexpected(checked.error());
+    }
+
+    in.clear();
+    in.seekg(0, std::ios::beg);
     try {
-        const std::string buffer(text);
-        std::istringstream in(buffer);
         rapidcsv::Document doc(in,
                                rapidcsv::LabelParams(/*pColumnNameIdx=*/-1, /*pRowNameIdx=*/-1),
-                               rapidcsv::SeparatorParams(separator, trimSpaces, /*pHasCR=*/false,
+                               rapidcsv::SeparatorParams(settings.separator, settings.trimSpaces, /*pHasCR=*/false,
                                                          /*pQuotedLinebreaks=*/true, /*pAutoQuote=*/true),
                                rapidcsv::ConverterParams(),
                                rapidcsv::LineReaderParams(/*pSkipCommentLines=*/false,
@@ -114,40 +120,6 @@ Result<Records> backendParse(std::string_view text, char separator, bool trimSpa
         return records;
     } catch (const std::exception& e) {
         return std::unexpected(Error{ErrorCode::ParseError, e.what()});
-    }
-}
-
-Result<std::string> backendWrite(const std::vector<std::string>* header,
-                                 const std::vector<std::vector<std::string>>& rows,
-                                 char separator,
-                                 LineEnding lineEnding) {
-    try {
-        const std::string_view terminator = lineEnding == LineEnding::CrLf ? "\r\n" : "\n";
-        std::string out;
-        const auto writeRecord = [&](const std::vector<std::string>& record) {
-            if (record.size() == 1 && record.front().empty()) {
-                // A bare empty line would be skipped on parse; `""` reads back as one empty cell.
-                out += "\"\"";
-                out += terminator;
-                return;
-            }
-            for (std::size_t i = 0; i < record.size(); ++i) {
-                if (i != 0) {
-                    out += separator;
-                }
-                appendCell(out, record[i], separator);
-            }
-            out += terminator;
-        };
-        if (header != nullptr) {
-            writeRecord(*header);
-        }
-        for (const auto& row : rows) {
-            writeRecord(row);
-        }
-        return out;
-    } catch (const std::exception& e) {
-        return std::unexpected(Error{ErrorCode::WriteError, e.what()});
     }
 }
 

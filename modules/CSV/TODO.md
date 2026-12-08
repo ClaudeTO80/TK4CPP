@@ -2,17 +2,19 @@
 
 Last update: 2026-12-08, branch `feature/csv-module` (checkboxes below marked `[x]` are implemented and tested; see the README for behaviour).
 
-Status at commit `be0c9a6` (branch `feature/csv-module`). Expected file sizes: medium, so memory
-and throughput are not priorities. Items are grouped by area; the first items in each group are
-the ones to do first.
+Status: last commit `2d8fee2`; the changes marked below are in the working tree and not committed yet.
+Test count: 81 (GCC 13.3 and Clang 18 with libc++ 18, shared and static, all 81 of 81 pass; ASan + UBSan 81 of 81).
+Expected file sizes: medium, so memory and throughput are not priorities. Items are grouped by area;
+the first items in each group are the ones to do first.
 
 ## Priority 1 — platform coverage and data safety
 
-- [x] Build and test the module with Clang (release.yml uses GCC and Clang on Ubuntu). Clang 18 with libc++ 18, Debug `-Werror`, shared and static: 68 of 68. Clang with libstdc++ 13 does not build (no `std::expected`).
-- [ ] Build and test the module with MinGW-w64 on Windows (release.yml, MSYS2).
+- [x] Build and test the module with Clang (release.yml uses GCC and Clang on Ubuntu). Clang 18 with libc++ 18, Debug `-Werror`, shared and static: 81 of 81. Clang with libstdc++ 13 does not build (no `std::expected`).
+- [ ] Build and test the module with MinGW-w64 on Windows (release.yml, MSYS2). Cross-compiled with MinGW-w64 13.2: library and test executable link (PE32+). Not run: the test executable cannot start under Wine 9.0 in this environment (`free(): invalid pointer` even for a hello-world program). The test discovery step fails for the same reason.
 - [ ] Build and test on MSVC / Windows native (`msvc` preset), and on macOS.
 - [ ] Confirm that the CI jobs in `ci.yml` and `release.yml` build and run `TK4CPP_CSV_tests`.
-- [ ] `load()`: read through a stream instead of copying the whole file into a string first.
+- [x] `load()`: read through a stream instead of copying the whole file into a string first. Partly: UTF-8 input is read from the file stream with no copy of the file; Windows-1252 input is still read into a string first, and rapidcsv still reads the whole input before the table is built, so the records are held in memory (no true streaming). Peak RSS on a 25 MB, 500,000-row file (generated, 5 columns, quoted note field): 305 MB before, 232 MB after (three runs each, GCC 13.3, -O2, Linux). The 813 MB figure recorded for a 38 MB file in the Storage item below was not reproduced: the test file here is 25 MB, so the two numbers are not comparable.
+- [x] Regression: a bare carriage return after a quote in the middle of an unquoted cell was accepted silently. The check now follows rapidcsv's quoting state exactly; a regression test covers it.
 - [x] `save()`: write to a temporary file and rename it, so a failed write does not leave a partial file.
 - [x] Test: `save()` failing leaves the previous file intact. Covered by a blocked temporary file, not by a failure in the middle of a write (not reproducible without fault injection).
 
@@ -29,7 +31,7 @@ the ones to do first.
 ## Priority 3 — formatting options
 
 - [x] Line ending option: LF (current) or CRLF, for Windows spreadsheet tools (line breaks inside quoted fields stay LF).
-- [ ] Quote character option (default `"`).
+- [x] Quote character option (default `"`). Any other quote uses the module's own reader (`QuoteParser.cpp`), checked against rapidcsv on 6,000 generated inputs; UTF-16 input is rejected with a ParseError in that mode. Writing quotes with the chosen character.
 - [x] Ragged-row policy: keep (current), pad with empty cells, or report ParseError (`RaggedRows`).
 - [x] Output encoding option: Windows-1252 as well as UTF-8; unrepresentable characters are a WriteError.
 - [x] Optional UTF-8 BOM on output, for spreadsheet tools that need it (`writeBom`).
@@ -45,7 +47,7 @@ the ones to do first.
 - [x] `row(i)` without copying the cells: `rowView(i)` returns a `std::span` (`row(i)` still copies, to keep its API).
 - [x] Iterator or `forEachRow(callback)` for streaming access over many rows.
 - [ ] Storage: replace `vector<vector<string>>` with a flat arena and offsets. Reduces peak memory
-      (813 MB for a 38 MB input, measured on 500k rows). Only needed if file sizes grow.
+      (813 MB for a 38 MB input, measured on 500k rows, in an earlier measurement that was not reproduced; see the load item above). Only needed if file sizes grow.
 - [x] `toString()`: write directly from the table rows, without copying them into a `Records`.
 
 ## Priority 6 — robustness and helpers

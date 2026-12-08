@@ -39,6 +39,7 @@ int main() {
 | Option | Default | Meaning |
 | ------ | ------- | ------- |
 | `separator` | `,` | Field separator. |
+| `quote` | `"` | Quote character. Any other value uses the module's own reader; UTF-16 input is then a `ParseError`. |
 | `hasHeader` | `true` | First record holds column names. |
 | `trimSpaces` | `false` | Trim spaces around unquoted fields when parsing. |
 | `raggedRows` | `Keep` | `Pad` widens short rows, `Reject` fails with `ParseError` on a row of another width. |
@@ -63,9 +64,12 @@ Every failure is a `csv::Error` with an `ErrorCode` (`IoError`, `ParseError`, `W
   time are not coordinated.
 - `neutralizeFormula()` prefixes risky cells with an apostrophe. It is a policy for untrusted data,
   not a default: it also changes legitimate values such as `-5`.
-- `load()` reads the whole file into memory before parsing.
+- `load()` does not copy the file into a string for UTF-8 input; the parser reads the stream directly.
+  Windows-1252 input is still read into a string first. The parsed records stay in memory either way.
+- A carriage return outside quotes is checked before parsing; with the default quote the check is
+  done in 64 KiB chunks.
 
 ## Not implemented
 
-- Quote characters other than `"` (the parser is rapidcsv, fixed to `"`).
-- Streaming reads of very large files, and a flat cell storage (only needed if files grow large).
+- Streaming reads of very large files: the parser reads the whole input before the table is built.
+- Flat cell storage. Only needed if files grow large.

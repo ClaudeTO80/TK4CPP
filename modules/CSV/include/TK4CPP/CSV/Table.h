@@ -9,11 +9,12 @@
  * doubled.
  *
  * Behaviour shared by all operations:
- * - A UTF-8 byte order mark at the start of the input is removed. Input with a UTF-16 byte order
- *   mark is decoded to UTF-8 by rapidcsv.
+ * - A UTF-8 byte order mark at the start of the input is removed. With the default quote, input with
+ *   a UTF-16 byte order mark is decoded to UTF-8 by rapidcsv; with any other quote it is a ParseError.
  * - Empty lines are skipped; they do not become records.
- * - A carriage return outside quotes must be followed by a line feed; otherwise parsing fails with
- *   ParseError. Carriage returns inside quoted fields are kept.
+ * - A carriage return outside quotes is accepted only as part of a CRLF pair; otherwise parsing fails
+ *   with ParseError. Carriage returns inside quoted fields are kept. The quoting state follows the
+ *   rules of rapidcsv exactly: a quote in the middle of an unquoted cell does not open a quoted field.
  * - Rows may have different numbers of cells. The RaggedRows policy decides what parsing does with them.
  * - A table is never grown implicitly: setCell() and cell() fail outside the existing cells. Only the
  *   explicit operations (appendRow, insertRow, addColumn, setColumnNames) change the shape of a table.
@@ -71,9 +72,17 @@ enum class TextEncoding {
 struct TK4CPP_CSV_EXPORT ParseOptions {
     /**
      * @brief Field separator character. Default: `,`.
-     * @details Must not be a double quote, a line feed or a carriage return.
+     * @details Must not be a line feed, a carriage return or a NUL byte, and must differ from the quote.
      */
     char separator = ',';
+
+    /**
+     * @brief Quote character. Default: `"`.
+     * @details Must differ from the separator and must not be a line feed, a carriage return or a NUL byte.
+     *          With any quote other than `"`, parsing and writing use the module's own reader, which follows
+     *          the same rules as the default one and reads the input in a single pass.
+     */
+    char quote = '"';
 
     /**
      * @brief Whether the first record is a header with column names.
@@ -441,6 +450,13 @@ private:
      * @return The column index, or NoHeader or ColumnNotFound.
      */
     Result<std::size_t> columnIndex(std::string_view name) const;
+
+    /**
+     * @brief Fills this table from records read by the backend, applying the header and ragged-row options.
+     * @param records All records, the header first when the options say so.
+     * @return Success, or ParseError when the Reject policy finds a row of another width.
+     */
+    Result<void> adoptRecords(std::vector<std::vector<std::string>> records);
 
     /**
      * @brief Width of the widest data row.
