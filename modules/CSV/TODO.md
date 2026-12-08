@@ -2,7 +2,7 @@
 
 Last update: 2026-12-08, branch `feature/csv-module` (checkboxes below marked `[x]` are implemented and tested; see the README for behaviour).
 
-Status: last commit `2d8fee2`; the changes marked below are in the working tree and not committed yet.
+Status: last commit on `feature/csv-module` is `119a6b9`; the working tree was clean when this file was updated (2026-12-08).
 Test count: 81 (GCC 13.3 and Clang 18 with libc++ 18, shared and static, all 81 of 81 pass; ASan + UBSan 81 of 81).
 Expected file sizes: medium, so memory and throughput are not priorities. Items are grouped by area;
 the first items in each group are the ones to do first.
@@ -12,7 +12,7 @@ the first items in each group are the ones to do first.
 - [x] Build and test the module with Clang (release.yml uses GCC and Clang on Ubuntu). Clang 18 with libc++ 18, Debug `-Werror`, shared and static: 81 of 81. Clang with libstdc++ 13 does not build (no `std::expected`).
 - [ ] Build and test the module with MinGW-w64 on Windows (release.yml, MSYS2). Cross-compiled with MinGW-w64 13.2: library and test executable link (PE32+). Not run: the test executable cannot start under Wine 9.0 in this environment (`free(): invalid pointer` even for a hello-world program). The test discovery step fails for the same reason.
 - [ ] Build and test on MSVC / Windows native (`msvc` preset), and on macOS.
-- [ ] Confirm that the CI jobs in `ci.yml` and `release.yml` build and run `TK4CPP_CSV_tests`.
+- [ ] Confirm that the CI jobs in `ci.yml` and `release.yml` build and run `TK4CPP_CSV_tests`. Checked locally 2026-12-08: GCC 13.3 with `-Werror` builds and passes 81 of 81 (the CSV-only configuration). The `Linux Clang` job in `ci.yml` uses Clang with the default libstdc++ and fails here with `no template named 'expected' in namespace 'std'` (6 errors in `Error.h`, `Encoding.cpp`). Open: either the CI job switches to libc++, or the CSV module gets a fallback; not decided. The GitHub Actions run itself has not been observed.
 - [x] `load()`: read through a stream instead of copying the whole file into a string first. Partly: UTF-8 input is read from the file stream with no copy of the file; Windows-1252 input is still read into a string first, and rapidcsv still reads the whole input before the table is built, so the records are held in memory (no true streaming). Peak RSS on a 25 MB, 500,000-row file (generated, 5 columns, quoted note field): 305 MB before, 232 MB after (three runs each, GCC 13.3, -O2, Linux). The 813 MB figure recorded for a 38 MB file in the Storage item below was not reproduced: the test file here is 25 MB, so the two numbers are not comparable.
 - [x] Regression: a bare carriage return after a quote in the middle of an unquoted cell was accepted silently. The check now follows rapidcsv's quoting state exactly; a regression test covers it.
 - [x] `save()`: write to a temporary file and rename it, so a failed write does not leave a partial file.
@@ -65,9 +65,9 @@ the first items in each group are the ones to do first.
 
 ## Priority 8 — documentation and packaging
 
-- [ ] Build the Doxygen documentation (`TK4CPP_BUILD_DOCS=ON`) and check for warnings in the CSV module.
+- [x] Build the Doxygen documentation (`TK4CPP_BUILD_DOCS=ON`) and check for warnings in the CSV module. Checked 2026-12-08 with Doxygen 1.9.8: `docs` target builds; 60 generated pages reference CSV, and no warning in `doxygen-warnings.log` points at `modules/CSV`. The 91 warnings in the log come from other modules and the root README.
 - [x] Module README with a short usage example (`parse`, `cell`, `save`); the example compiles and runs against the installed package.
-- [ ] Installation example in the repository, next to the consumer project used for verification.
+- [x] Installation example in the repository, next to the consumer project used for verification. `examples/csv-consumer/` (CMakeLists.txt + main.cpp). Checked 2026-12-08: GCC build installed to a prefix, then the example configured with `find_package(TK4CPP REQUIRED COMPONENTS CSV)`, built with no warnings, and ran with exit 0, writing the expected `stock.csv`.
 
 ## External — rapidcsv fork (`3rdParty/rapidcsv`, submodule)
 
