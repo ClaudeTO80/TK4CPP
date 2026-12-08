@@ -7,6 +7,8 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-08
+
 ### Fixed
 
 - **DB:** after a schema change by another connection, `SELECT *` could miss a column that was added. The schema is now reloaded before the next statement is prepared.
@@ -21,6 +23,7 @@ in the root `CMakeLists.txt`.
 
 ### Added
 
+- **DB:** `Update::values(record)` sets one assignment per column of a record, like `Insert::values`.
 - **DB:** `Record`: named values of one row. `set()` takes integers, bool, floating point, text, `Blob`, `Value`,
   or an optional of these (empty = NULL). `get<T>(column)` returns `Result<T>` and reports a NULL, a type mismatch
   or an out-of-range integer as an Error, without converting silently.

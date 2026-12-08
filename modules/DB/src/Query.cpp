@@ -405,6 +405,14 @@ Update& Update::all() {
     return *this;
 }
 
+Update& Update::values(const Record& record) {
+    const auto& columns = record.columns();
+    for (std::size_t i = 0; i < record.size(); ++i) {
+        assignments_.emplace_back(columns[i], record.value(i));
+    }
+    return *this;
+}
+
 Result<Statement> Update::build() const {
     auto target = tableRef(table_);
     if (!target) {

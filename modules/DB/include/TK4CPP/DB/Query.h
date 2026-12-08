@@ -293,6 +293,13 @@ public:
     }
 
     /**
+     * @brief Sets one assignment per column of a Record, in the record's column order.
+     * @param record The new values; a column already set on this builder is an error at build time.
+     * @return This builder.
+     */
+    Update& values(const Record& record);
+
+    /**
      * @brief Adds a WHERE condition, combined with AND with the previous ones.
      * @param condition The rows to update.
      * @return This builder.

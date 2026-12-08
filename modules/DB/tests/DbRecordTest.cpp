@@ -211,3 +211,32 @@ TEST(DbRecord, EmptyRecordInsertIsAnError) {
     ASSERT_FALSE(r.has_value());
     EXPECT_EQ(r.error().code, ErrorCode::InvalidArgument);
 }
+
+TEST(DbRecord, UpdateValuesChangesOnlyTheMatchingRows) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    ASSERT_TRUE(conn->execute("CREATE TABLE u (id INTEGER, name TEXT, score REAL)").has_value());
+    ASSERT_TRUE(conn->execute("INSERT INTO u VALUES (1, 'a', 1.0), (2, 'b', 2.0)").has_value());
+
+    Record changes;
+    changes.set("name", std::string{"renamed"}).set("score", std::optional<double>{});
+    auto n = DB::execute(*conn, DB::Table{"u"}.update().values(changes)
+                                    .where(DB::Table{"u"}.column("id") == 2));
+    ASSERT_TRUE(n.has_value()) << n.error().message;
+    EXPECT_EQ(*n, 1);
+
+    auto rs = conn->query("SELECT name, score FROM u ORDER BY id");
+    ASSERT_TRUE(rs.has_value());
+    ASSERT_EQ(rs->rows.size(), 2u);
+    EXPECT_EQ(std::get<std::string>(rs->rows[0][0]), "a");          // row 1 untouched
+    EXPECT_EQ(std::get<std::string>(rs->rows[1][0]), "renamed");    // row 2 updated
+    EXPECT_TRUE(std::holds_alternative<std::monostate>(rs->rows[1][1]));  // empty optional is NULL
+}
+
+TEST(DbRecord, UpdateValuesWithoutWhereIsStillRejected) {
+    Record changes;
+    changes.set("name", std::string{"x"});
+    auto stmt = DB::Table{"u"}.update().values(changes).build();
+    ASSERT_FALSE(stmt.has_value());
+    EXPECT_EQ(stmt.error().code, ErrorCode::InvalidArgument);
+}
