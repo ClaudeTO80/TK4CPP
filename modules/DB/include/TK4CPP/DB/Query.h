@@ -43,6 +43,7 @@
 #include "TK4CPP/DB/Error.h"
 #include "TK4CPP/DB/Expr.h"
 #include "TK4CPP/DB/Export.h"
+#include "TK4CPP/DB/Record.h"
 #include "TK4CPP/DB/Value.h"
 
 namespace TK4CPP::DB {
@@ -248,6 +249,13 @@ public:
     }
 
     /**
+     * @brief Sets one value per column of a Record, in the record's column order.
+     * @param record The row to insert; a column already set on this builder is an error at build time.
+     * @return This builder.
+     */
+    Insert& values(const Record& record);
+
+    /**
      * @brief Produces the statement.
      * @return The Statement, or an Error (InvalidArgument) when no value was set.
      */
@@ -283,6 +291,13 @@ public:
         assignments_.emplace_back(std::move(column), detail::toValue(std::move(value)));
         return *this;
     }
+
+    /**
+     * @brief Sets one assignment per column of a Record, in the record's column order.
+     * @param record The new values; a column already set on this builder is an error at build time.
+     * @return This builder.
+     */
+    Update& values(const Record& record);
 
     /**
      * @brief Adds a WHERE condition, combined with AND with the previous ones.

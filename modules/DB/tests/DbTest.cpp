@@ -205,3 +205,73 @@ TEST(DbTransactions, CommitWithoutBeginIsTransactionFailed) {
     ASSERT_FALSE(r.has_value());
     EXPECT_EQ(r.error().code, ErrorCode::TransactionFailed);
 }
+
+TEST(DbQuery, DateColumnsAreReturnedAsDocumentedText) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    ASSERT_TRUE(conn->execute("CREATE TABLE d (at DATETIME)").has_value());
+    ASSERT_TRUE(conn->execute("INSERT INTO d VALUES ('2026-12-08 09:30:15')").has_value());
+    auto rs = conn->query("SELECT at FROM d");
+    ASSERT_TRUE(rs.has_value());
+    ASSERT_EQ(rs->rows.size(), 1u);
+    ASSERT_TRUE(std::holds_alternative<std::string>(rs->rows[0][0]));
+    EXPECT_EQ(std::get<std::string>(rs->rows[0][0]), "2026-12-08 09:30:15");
+}
+
+namespace {
+
+/** @brief Binary payload with NUL and high bytes, which text handling would corrupt. */
+DB::Blob payload(std::initializer_list<unsigned> bytes) {
+    DB::Blob b;
+    for (unsigned v : bytes) {
+        b.push_back(static_cast<std::byte>(v));
+    }
+    return b;
+}
+
+} // namespace
+
+TEST(DbBlob, RoundTripKeepsEveryByte) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    ASSERT_TRUE(conn->execute("CREATE TABLE b (id INTEGER, data BLOB)").has_value());
+    const DB::Blob data = payload({0x00, 0x01, 0x7f, 0x80, 0xff, 0x00});
+    ASSERT_TRUE(conn->execute("INSERT INTO b VALUES (:id, :data)",
+                              {{"id", std::int64_t{1}}, {"data", Value{data}}}).has_value());
+    auto rs = conn->query("SELECT data FROM b WHERE id = :id", {{"id", std::int64_t{1}}});
+    ASSERT_TRUE(rs.has_value());
+    ASSERT_EQ(rs->rows.size(), 1u);
+    ASSERT_TRUE(std::holds_alternative<DB::Blob>(rs->rows[0][0]));
+    EXPECT_EQ(std::get<DB::Blob>(rs->rows[0][0]), data);
+}
+
+TEST(DbBlob, EmptyBlobAndNullAreDistinct) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    ASSERT_TRUE(conn->execute("CREATE TABLE b (id INTEGER, data BLOB)").has_value());
+    ASSERT_TRUE(conn->execute("INSERT INTO b VALUES (1, :d)", {{"d", Value{DB::Blob{}}}}).has_value());
+    ASSERT_TRUE(conn->execute("INSERT INTO b VALUES (2, :d)", {{"d", Value{std::monostate{}}}}).has_value());
+    auto rs = conn->query("SELECT data FROM b ORDER BY id");
+    ASSERT_TRUE(rs.has_value());
+    ASSERT_EQ(rs->rows.size(), 2u);
+    EXPECT_TRUE(std::holds_alternative<DB::Blob>(rs->rows[0][0]));
+    EXPECT_TRUE(std::get<DB::Blob>(rs->rows[0][0]).empty());
+    EXPECT_TRUE(std::holds_alternative<std::monostate>(rs->rows[1][0]));
+}
+
+TEST(DbBlob, CachedInsertReusesStatementWithNewContent) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    ASSERT_TRUE(conn->execute("CREATE TABLE b (id INTEGER, data BLOB)").has_value());
+    const DB::Blob first = payload({0x01, 0x02});
+    const DB::Blob second = payload({0xaa, 0x00, 0xbb, 0x00, 0xcc});
+    ASSERT_TRUE(conn->execute("INSERT INTO b VALUES (:id, :d)",
+                              {{"id", std::int64_t{1}}, {"d", Value{first}}}).has_value());
+    ASSERT_TRUE(conn->execute("INSERT INTO b VALUES (:id, :d)",
+                              {{"id", std::int64_t{2}}, {"d", Value{second}}}).has_value());
+    auto rs = conn->query("SELECT data FROM b ORDER BY id");
+    ASSERT_TRUE(rs.has_value());
+    ASSERT_EQ(rs->rows.size(), 2u);
+    EXPECT_EQ(std::get<DB::Blob>(rs->rows[0][0]), first);
+    EXPECT_EQ(std::get<DB::Blob>(rs->rows[1][0]), second);
+}

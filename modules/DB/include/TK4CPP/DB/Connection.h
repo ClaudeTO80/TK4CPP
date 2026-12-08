@@ -64,6 +64,7 @@ public:
 
     /**
      * @brief Starts a transaction. Transactions do not nest.
+     * @details Prefer the Transaction guard, which rolls back automatically when it goes out of scope.
      * @return Success, or an Error (NotConnected, TransactionFailed).
      */
     [[nodiscard]] virtual Result<void> beginTransaction() = 0;

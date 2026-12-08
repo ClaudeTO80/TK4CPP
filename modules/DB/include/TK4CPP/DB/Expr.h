@@ -71,6 +71,15 @@ Value toValue(T v) {
     return std::string(std::string_view(v));
 }
 
+/** @brief Binary literal to Value (BLOB). */
+inline Value toValue(const Blob& v) { return v; }
+
+/** @brief Optional literal to Value: an empty optional is NULL. */
+template <class T>
+Value toValue(const std::optional<T>& o) {
+    return o ? toValue(*o) : Value{std::monostate{}};
+}
+
 /**
  * @brief Quotes an SQL identifier with double quotes, doubling any embedded quote.
  * @param identifier The raw identifier, such as a table or column name.

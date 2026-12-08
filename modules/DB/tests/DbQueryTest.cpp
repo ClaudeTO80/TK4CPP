@@ -342,6 +342,8 @@ std::string asText(const Value& v) {
                 return x;
             } else if constexpr (std::is_same_v<T, std::monostate>) {
                 return "NULL";
+            } else if constexpr (std::is_same_v<T, Blob>) {
+                return "BLOB";
             } else {
                 return std::to_string(x);
             }
