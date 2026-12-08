@@ -7,6 +7,11 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+### Added
+
+- **DB:** `Transaction` RAII guard (`Transaction::begin(conn)`). It rolls back on destruction unless committed, and it is move-only. `commit()` and `rollback()` return `Result<void>`.
+- **DB:** `transaction(conn, work)` helper: commits when `work` returns success, rolls back on error or exception.
+
 ## [1.3.0] - 2026-12-08
 
 ### Added

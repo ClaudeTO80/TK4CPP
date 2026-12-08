@@ -66,7 +66,7 @@ endif()
 tk4cpp_add_module(
     NAME                    DB
     DESCRIPTION             "Backend-independent database access (connections, named parameters, result sets) with a Soci backend"
-    SOURCES                 src/DB.cpp src/backend/SociBackend.cpp src/Expr.cpp src/Query.cpp
+    SOURCES                 src/DB.cpp src/backend/SociBackend.cpp src/Expr.cpp src/Query.cpp src/Transaction.cpp
     PRIVATE_LINK            ${_soci_sqlite_target} ${_soci_core_target} ${_sqlite_target}
     PRIVATE_PACKAGES        "SQLite3"
     PRIVATE_SYSTEM_INCLUDES "${_soci_dir}/include"
