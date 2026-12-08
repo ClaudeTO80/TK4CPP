@@ -17,11 +17,10 @@ namespace TK4CPP::DB {
 
 /**
  * @brief One SQL value: NULL, a 64-bit integer, a double or a text string.
- * @details `std::monostate` represents SQL NULL. The type of a cell follows the **declared** type of its
- *          column: `INTEGER`, `REAL` and `TEXT` columns come back as int64, double and string. An expression
- *          without a declared type (for example `COUNT(*)`) is reported by the backend as text, so use a
- *          table column or the rows' size when the type matters. Date and time columns are returned as text
- *          in the form `YYYY-MM-DD HH:MM:SS`. Binary (BLOB) columns are not supported yet.
+ * @details `std::monostate` represents SQL NULL. A cell comes back as the SQLite storage class of its value:
+ *          integers as int64, reals as double, text as string. This holds for columns with a declared type
+ *          and for expressions without one, so `COUNT(*)` is an int64. Date and time columns are returned as
+ *          text in the form `YYYY-MM-DD HH:MM:SS`. Binary (BLOB) columns are not supported yet.
  */
 using Value = std::variant<std::monostate, std::int64_t, double, std::string>;
 

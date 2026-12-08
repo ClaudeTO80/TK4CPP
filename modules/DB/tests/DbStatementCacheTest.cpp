@@ -6,8 +6,12 @@
  *          produces the same results as a fresh statement would.
  */
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <string>
 #include <variant>
+
+#include <unistd.h>
 
 #include <gtest/gtest.h>
 
@@ -198,4 +202,82 @@ TEST(DbStatementCache, UntypedColumnsAndExpressionsKeepTheirSqliteType) {
     EXPECT_EQ(std::get<std::string>(row[2]), "x");
     EXPECT_TRUE(std::holds_alternative<std::monostate>(row[3]));
     EXPECT_EQ(std::get<std::int64_t>(row[4]), 8);
+}
+
+TEST(DbStatementCache, SchemaChangeUnderCachedQueryReturnsTheNewType) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    ASSERT_TRUE(conn->execute("CREATE TABLE t (v INTEGER)").has_value());
+    ASSERT_TRUE(conn->execute("INSERT INTO t VALUES (1)").has_value());
+    ASSERT_TRUE(conn->query("SELECT v FROM t WHERE 1 = 1").has_value());  // now cached
+
+    // Same SQL text, but the column is now TEXT: the cached statement must not keep the old type.
+    ASSERT_TRUE(conn->execute("DROP TABLE t").has_value());
+    ASSERT_TRUE(conn->execute("CREATE TABLE t (v TEXT)").has_value());
+    ASSERT_TRUE(conn->execute("INSERT INTO t VALUES ('abc')").has_value());
+
+    auto rs = conn->query("SELECT v FROM t WHERE 1 = 1");
+    ASSERT_TRUE(rs.has_value());
+    ASSERT_EQ(rs->rows.size(), 1u);
+    ASSERT_TRUE(std::holds_alternative<std::string>(rs->rows[0][0]))
+        << "a TEXT value was returned as another type (stale cached column type)";
+    EXPECT_EQ(std::get<std::string>(rs->rows[0][0]), "abc");
+}
+
+TEST(DbStatementCache, MissingParameterIsQueryFailedAndNothingIsRun) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    ASSERT_TRUE(conn->execute("CREATE TABLE t (v INTEGER)").has_value());
+
+    auto ins = conn->execute("INSERT INTO t (v) VALUES (:v)");  // no value for :v
+    ASSERT_FALSE(ins.has_value());
+    EXPECT_EQ(ins.error().code, ErrorCode::QueryFailed);
+    EXPECT_NE(ins.error().message.find(":v"), std::string::npos) << ins.error().message;
+
+    auto rs = conn->query("SELECT :a AS a");  // no value for :a: must not silently become NULL
+    ASSERT_FALSE(rs.has_value());
+    EXPECT_EQ(rs.error().code, ErrorCode::QueryFailed);
+
+    auto count = conn->query("SELECT COUNT(*) AS n FROM t");
+    ASSERT_TRUE(count.has_value());
+    EXPECT_EQ(std::get<std::int64_t>(count->rows[0][0]), 0);
+}
+
+TEST(DbStatementCache, MissingParameterDoesNotPoisonTheCache) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    ASSERT_TRUE(conn->execute("CREATE TABLE t (v INTEGER)").has_value());
+    EXPECT_FALSE(conn->execute("INSERT INTO t (v) VALUES (:v)").has_value());
+    // The same SQL with the right parameter must work afterwards.
+    auto ok = conn->execute("INSERT INTO t (v) VALUES (:v)", {{"v", std::int64_t{5}}});
+    ASSERT_TRUE(ok.has_value());
+    EXPECT_EQ(*ok, 1);
+}
+
+TEST(DbStatementCache, SchemaChangeFromAnotherConnectionIsSeen) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("tk4cpp_db_schema_" + std::to_string(std::hash<std::string>{}(std::to_string(::getpid()))) + ".db");
+    std::filesystem::remove(path);
+    const std::string settings = "db=" + path.string();
+    auto a = DB::connect({"sqlite3", settings});
+    auto b = DB::connect({"sqlite3", settings});
+    ASSERT_TRUE(a.has_value() && b.has_value());
+
+    ASSERT_TRUE((*a)->execute("CREATE TABLE t (v INTEGER)").has_value());
+    ASSERT_TRUE((*a)->execute("INSERT INTO t VALUES (1)").has_value());
+    ASSERT_TRUE((*a)->query("SELECT v FROM t WHERE 1 = 1").has_value());  // cached on connection a
+
+    // Connection b changes the schema; connection a must not keep the old column type.
+    ASSERT_TRUE((*b)->execute("DROP TABLE t").has_value());
+    ASSERT_TRUE((*b)->execute("CREATE TABLE t (v TEXT)").has_value());
+    ASSERT_TRUE((*b)->execute("INSERT INTO t VALUES ('abc')").has_value());
+
+    auto rs = (*a)->query("SELECT v FROM t WHERE 1 = 1");
+    ASSERT_TRUE(rs.has_value());
+    ASSERT_EQ(rs->rows.size(), 1u);
+    EXPECT_EQ(std::get<std::string>(rs->rows[0][0]), "abc");
+
+    a->reset();
+    b->reset();
+    std::filesystem::remove(path);
 }

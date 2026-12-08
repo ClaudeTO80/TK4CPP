@@ -7,6 +7,11 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **DB:** a cached SELECT returned values with the column types of the schema it was prepared under. After a schema change (also made by another connection to the same file) a TEXT value could come back as `0`. The cache is now emptied when `PRAGMA schema_version` changes, and cell types follow the storage class SQLite reports.
+- **DB:** a placeholder with no value was silently bound as NULL. It is now a `QueryFailed` error that names the parameter, and nothing is run.
+
 ### Added
 
 - **DB:** `Transaction` RAII guard (`Transaction::begin(conn)`). It rolls back on destruction unless committed, and it is move-only. `commit()` and `rollback()` return `Result<void>`.

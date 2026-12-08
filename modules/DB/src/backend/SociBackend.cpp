@@ -15,6 +15,7 @@
 #include <exception>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -134,17 +135,63 @@ sqlite3_stmt* nativeStatement(soci::statement& st) {
 }
 
 /**
+ * @brief Checks that every placeholder of a freshly prepared statement has a value.
+ * @details Soci leaves an unbound placeholder NULL without reporting it, so a missing parameter would
+ *          silently change the meaning of the statement. Only `:name` placeholders are accepted.
+ * @param native The native SQLite statement, or nullptr when it is not available (then nothing is checked).
+ * @param params The named parameters the statement will be run with.
+ * @throws std::runtime_error naming the first placeholder without a value, or the unsupported kind.
+ */
+void checkParametersBound(sqlite3_stmt* native, const Params& params) {
+    if (!native) {
+        return;
+    }
+    const int count = sqlite3_bind_parameter_count(native);
+    for (int i = 1; i <= count; ++i) {
+        const char* name = sqlite3_bind_parameter_name(native, i);
+        if (!name || name[0] != ':') {
+            throw std::runtime_error("unsupported placeholder: only :name placeholders are accepted");
+        }
+        if (params.find(std::string_view(name + 1)) == params.end()) {
+            throw std::runtime_error(std::string("missing value for parameter ") + name);
+        }
+    }
+}
+
+/**
  * @brief Converts one cell of a Soci row into a Value.
+ * @details The storage class reported by SQLite decides the type of the value, not the type Soci
+ *          derived when the statement was prepared: after a schema change a statement can be prepared
+ *          against the old declared types (see SociConnection::dropStaleStatements()), and then Soci's
+ *          type would read a text value as 0. Date columns keep Soci's conversion, which formats them as
+ *          `YYYY-MM-DD HH:MM:SS`. Without a native handle Soci's own types are used.
  * @param row The row currently fetched.
  * @param index Zero-based column index.
  * @param native The native SQLite statement positioned on @p row, or nullptr.
  * @return The cell as a Value; NULL cells become std::monostate.
  */
 Value cellToValue(const soci::row& row, std::size_t index, sqlite3_stmt* native) {
+    const soci::data_type declared = row.get_properties(index).get_data_type();
+    if (native && declared != soci::dt_date) {
+        const int column = static_cast<int>(index);
+        switch (sqlite3_column_type(native, column)) {
+            case SQLITE_NULL:
+                return std::monostate{};
+            case SQLITE_INTEGER:
+                return static_cast<std::int64_t>(sqlite3_column_int64(native, column));
+            case SQLITE_FLOAT:
+                return sqlite3_column_double(native, column);
+            default: {  // SQLITE_TEXT and SQLITE_BLOB: the bytes as stored
+                const auto* bytes = static_cast<const char*>(sqlite3_column_blob(native, column));
+                const int size = sqlite3_column_bytes(native, column);
+                return bytes ? std::string(bytes, static_cast<std::size_t>(size)) : std::string{};
+            }
+        }
+    }
     if (row.get_indicator(index) == soci::i_null) {
         return std::monostate{};
     }
-    switch (row.get_properties(index).get_data_type()) {
+    switch (declared) {
         case soci::dt_integer:
         case soci::dt_long_long:
             return static_cast<std::int64_t>(row.get<long long>(index));
@@ -160,18 +207,6 @@ Value cellToValue(const soci::row& row, std::size_t index, sqlite3_stmt* native)
         }
         case soci::dt_string:
         default:
-            // Untyped columns and expressions: take the number from SQLite when it is one.
-            if (native) {
-                const int column = static_cast<int>(index);
-                switch (sqlite3_column_type(native, column)) {
-                    case SQLITE_INTEGER:
-                        return static_cast<std::int64_t>(sqlite3_column_int64(native, column));
-                    case SQLITE_FLOAT:
-                        return sqlite3_column_double(native, column);
-                    default:
-                        break;
-                }
-            }
             return row.get<std::string>(index);
     }
 }
@@ -194,6 +229,7 @@ struct CachedStatement {
     CachedStatement(soci::session& session, std::string_view sql, const Params& params, bool withRow)
         : st(session) {
         st.prepare(std::string(sql));
+        checkParametersBound(nativeStatement(st), params);
         for (const auto& [name, value] : params) {
             ParamHolder& h = holders.emplace_back();
             bindParam(st, name, value, h);
@@ -257,6 +293,7 @@ public:
             return std::unexpected(notConnected());
         }
         try {
+            dropStaleStatements();
             CachedStatement& cs = statementFor(true, sql, params);
 
             // execute(true) runs the statement and fetches the first row into 'row', which also defines
@@ -335,6 +372,49 @@ private:
         return ref;
     }
 
+    /**
+     * @brief Empties the cache when the database schema changed since the statements were prepared.
+     * @details A cached SELECT keeps the column types it was defined with, so after a DDL statement (on
+     *          this connection or another one to the same database) it would read values with the old
+     *          types. SQLite's schema_version changes with every schema change.
+     */
+    void dropStaleStatements() {
+        const int version = readSchemaVersion();
+        if (version != schemaVersion_) {
+            cache_.clear();
+            schemaVersion_ = version;
+        }
+    }
+
+    /**
+     * @brief Reads PRAGMA schema_version through the native handle.
+     * @details The statement is prepared on every call. A statement prepared once keeps returning the
+     *          schema cookie of the moment it was prepared, even after another connection changed the
+     *          schema; only a fresh prepare reloads it. The statement is finalized at once, so no read
+     *          lock is kept on the database file.
+     * @return The current schema version.
+     * @throws std::runtime_error if the statement cannot be prepared or read.
+     */
+    int readSchemaVersion() {
+        auto* backend = dynamic_cast<soci::sqlite3_session_backend*>(session_->get_backend());
+        if (!backend) {
+            throw std::runtime_error("schema check: the session is not an SQLite session");
+        }
+        sqlite3* db = reinterpret_cast<sqlite3*>(backend->conn_);
+        sqlite3_stmt* stmt = nullptr;
+        if (sqlite3_prepare_v2(db, "PRAGMA schema_version", -1, &stmt, nullptr) != SQLITE_OK) {
+            sqlite3_finalize(stmt);
+            throw std::runtime_error("schema check: cannot prepare PRAGMA schema_version");
+        }
+        const bool row = sqlite3_step(stmt) == SQLITE_ROW;
+        const int version = row ? sqlite3_column_int(stmt, 0) : -1;
+        sqlite3_finalize(stmt);
+        if (!row) {
+            throw std::runtime_error("schema check: PRAGMA schema_version returned no row");
+        }
+        return version;
+    }
+
     template <class Step>
     Result<void> transactionStep(Step step) {
         if (!isOpen()) {
@@ -353,6 +433,9 @@ private:
 
     /** @brief Prepared statements keyed by mode, SQL and parameter signature. */
     std::unordered_map<std::string, std::unique_ptr<CachedStatement>> cache_;
+
+    /** @brief schema_version the cached statements were prepared under; -1 before the first check. */
+    int schemaVersion_ = -1;
 };
 
 } // namespace

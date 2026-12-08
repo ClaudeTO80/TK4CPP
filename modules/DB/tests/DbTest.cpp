@@ -205,3 +205,15 @@ TEST(DbTransactions, CommitWithoutBeginIsTransactionFailed) {
     ASSERT_FALSE(r.has_value());
     EXPECT_EQ(r.error().code, ErrorCode::TransactionFailed);
 }
+
+TEST(DbQuery, DateColumnsAreReturnedAsDocumentedText) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    ASSERT_TRUE(conn->execute("CREATE TABLE d (at DATETIME)").has_value());
+    ASSERT_TRUE(conn->execute("INSERT INTO d VALUES ('2026-12-08 09:30:15')").has_value());
+    auto rs = conn->query("SELECT at FROM d");
+    ASSERT_TRUE(rs.has_value());
+    ASSERT_EQ(rs->rows.size(), 1u);
+    ASSERT_TRUE(std::holds_alternative<std::string>(rs->rows[0][0]));
+    EXPECT_EQ(std::get<std::string>(rs->rows[0][0]), "2026-12-08 09:30:15");
+}
