@@ -7,9 +7,20 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-08
+
 ### Added
 
 - **CSV:** new module `TK4CPP::CSV`. `Table` holds CSV records with an optional header; it parses and writes text or files (`parse`, `load`, `toString`, `save`), reads and changes cells by index or by column name, and appends or removes rows. Errors are returned as `std::expected<T, Error>`. Parsing and writing use rapidcsv (BSD-3-Clause, `3rdParty/rapidcsv`) as a private backend.
+- **CSV:** `ParseOptions::quote` sets a quote character other than `"`. Such input is read by the module's own reader, which follows the same quoting rules as rapidcsv; UTF-16 input is then a `ParseError`.
+
+### Changed
+
+- **CSV:** `load()` reads UTF-8 files from the file stream without copying them into a string first. On a generated 25 MB, 500,000-row file the peak memory fell from 305 MB to 232 MB. Windows-1252 input is still read into memory first.
+
+### Fixed
+
+- **CSV:** a bare carriage return after a quote in the middle of an unquoted cell was accepted silently. It is now a `ParseError`, like any other bare carriage return outside quotes.
 
 ## [1.4.0] - 2026-12-08
 
