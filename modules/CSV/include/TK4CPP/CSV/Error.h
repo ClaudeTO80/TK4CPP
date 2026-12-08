@@ -31,7 +31,11 @@ enum class ErrorCode {
     RowOutOfRange,     ///< The row index is not smaller than the number of data rows.
     ColumnOutOfRange,  ///< The column index is not smaller than the number of cells in the row.
     NoHeader,          ///< A column was addressed by name, but the table has no header.
-    ColumnNotFound     ///< No header column has the requested name.
+    ColumnNotFound,    ///< No header column has the requested name.
+    ConversionError,   ///< A cell text could not be converted to the requested type.
+    DuplicateColumn,   ///< A column name is already used by another header column.
+    InvalidHeader,     ///< A column name is empty, or the header otherwise breaks the naming rules.
+    ColumnCountMismatch ///< A column operation does not fit the widths of the existing rows or header.
 };
 
 /**

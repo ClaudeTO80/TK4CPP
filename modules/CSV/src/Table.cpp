@@ -1,32 +1,98 @@
 /**
  * @file Table.cpp
- * @brief Implementation of TK4CPP::CSV::Table and of the error names.
+ * @brief Implementation of TK4CPP::CSV::Table, of neutralizeFormula and of the error names.
  */
 #include "TK4CPP/CSV/Table.h"
 
 #include <cstddef>
 #include <fstream>
 #include <iterator>
+#include <set>
+#include <string>
 #include <utility>
 
 #include "Backend.h"
+#include "Encoding.h"
 
 namespace TK4CPP::CSV {
 
+namespace {
+
+/**
+ * @brief Builds the error for a row index that is out of range.
+ * @param row The requested index.
+ * @param rows The number of data rows.
+ * @return A RowOutOfRange error.
+ */
+Error rowError(std::size_t row, std::size_t rows) {
+    return Error{ErrorCode::RowOutOfRange,
+                 "row " + std::to_string(row) + " out of range (rows: " + std::to_string(rows) + ")"};
+}
+
+/**
+ * @brief Checks that a column name can be used in the header.
+ * @param name The candidate name.
+ * @return Success, or InvalidHeader for an empty name.
+ */
+Result<void> checkName(std::string_view name) {
+    if (name.empty()) {
+        return std::unexpected(Error{ErrorCode::InvalidHeader, "column names must not be empty"});
+    }
+    return {};
+}
+
+/**
+ * @brief Tells whether a name is already used by a header entry other than the one at `except`.
+ * @param header The header names.
+ * @param name The candidate name.
+ * @param except The index to ignore, or `header.size()` to ignore nothing.
+ * @return True when another entry has the same name.
+ */
+bool nameUsed(const std::vector<std::string>& header, std::string_view name, std::size_t except) {
+    for (std::size_t i = 0; i < header.size(); ++i) {
+        if (i != except && header[i] == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 std::string_view toString(ErrorCode code) noexcept {
     switch (code) {
-    case ErrorCode::IoError:          return "IoError";
-    case ErrorCode::ParseError:       return "ParseError";
-    case ErrorCode::WriteError:       return "WriteError";
-    case ErrorCode::RowOutOfRange:    return "RowOutOfRange";
-    case ErrorCode::ColumnOutOfRange: return "ColumnOutOfRange";
-    case ErrorCode::NoHeader:         return "NoHeader";
-    case ErrorCode::ColumnNotFound:   return "ColumnNotFound";
+    case ErrorCode::IoError:            return "IoError";
+    case ErrorCode::ParseError:         return "ParseError";
+    case ErrorCode::WriteError:         return "WriteError";
+    case ErrorCode::RowOutOfRange:      return "RowOutOfRange";
+    case ErrorCode::ColumnOutOfRange:   return "ColumnOutOfRange";
+    case ErrorCode::NoHeader:           return "NoHeader";
+    case ErrorCode::ColumnNotFound:     return "ColumnNotFound";
+    case ErrorCode::ConversionError:    return "ConversionError";
+    case ErrorCode::DuplicateColumn:    return "DuplicateColumn";
+    case ErrorCode::InvalidHeader:      return "InvalidHeader";
+    case ErrorCode::ColumnCountMismatch: return "ColumnCountMismatch";
     }
     return "Unknown";
 }
 
+std::string neutralizeFormula(std::string_view cell) {
+    if (!cell.empty()) {
+        const char first = cell.front();
+        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+            return "'" + std::string(cell);
+        }
+    }
+    return std::string(cell);
+}
+
 Result<Table> Table::parse(std::string_view text, ParseOptions options) {
+    std::string decoded;
+    if (options.encoding == TextEncoding::Windows1252) {
+        decoded = detail::decodeWindows1252(text);
+        text = decoded;
+    }
+
     auto parsed = detail::backendParse(text, options.separator, options.trimSpaces);
     if (!parsed) {
         return std::unexpected(parsed.error());
@@ -36,12 +102,40 @@ Result<Table> Table::parse(std::string_view text, ParseOptions options) {
     table.options_ = options;
     detail::Records& records = *parsed;
     std::size_t first = 0;
+    bool haveReference = false;
+    std::size_t reference = 0;
     if (options.hasHeader && !records.empty()) {
         table.header_ = std::move(records.front());
         first = 1;
+        haveReference = true;
+        reference = table.header_.size();
     }
     table.rows_.assign(std::make_move_iterator(records.begin() + static_cast<std::ptrdiff_t>(first)),
                        std::make_move_iterator(records.end()));
+
+    if (options.raggedRows == RaggedRows::Pad) {
+        std::size_t width = reference;
+        if (!haveReference) {
+            width = table.widestRow();
+        }
+        for (auto& row : table.rows_) {
+            if (row.size() < width) {
+                row.resize(width);
+            }
+        }
+    } else if (options.raggedRows == RaggedRows::Reject) {
+        if (!haveReference && !table.rows_.empty()) {
+            reference = table.rows_.front().size();
+        }
+        for (std::size_t i = 0; i < table.rows_.size(); ++i) {
+            if (table.rows_[i].size() != reference) {
+                return std::unexpected(Error{ErrorCode::ParseError,
+                                             "row " + std::to_string(i) + " has " +
+                                                 std::to_string(table.rows_[i].size()) + " cells, expected " +
+                                                 std::to_string(reference)});
+            }
+        }
+    }
     return table;
 }
 
@@ -60,13 +154,19 @@ Result<Table> Table::load(const std::filesystem::path& path, ParseOptions option
 }
 
 Result<std::string> Table::toString() const {
-    detail::Records records;
-    records.reserve(rows_.size() + 1);
-    if (options_.hasHeader && !header_.empty()) {
-        records.push_back(header_);
+    const std::vector<std::string>* header =
+        (options_.hasHeader && !header_.empty()) ? &header_ : nullptr;
+    auto text = detail::backendWrite(header, rows_, options_.separator, options_.lineEnding);
+    if (!text) {
+        return std::unexpected(text.error());
     }
-    records.insert(records.end(), rows_.begin(), rows_.end());
-    return detail::backendWrite(records, options_.separator);
+    if (options_.encoding == TextEncoding::Windows1252) {
+        return detail::encodeWindows1252(*text);
+    }
+    if (options_.writeBom) {
+        return std::string("\xEF\xBB\xBF") + *text;
+    }
+    return text;
 }
 
 Result<void> Table::save(const std::filesystem::path& path) const {
@@ -74,14 +174,29 @@ Result<void> Table::save(const std::filesystem::path& path) const {
     if (!text) {
         return std::unexpected(text.error());
     }
-    std::ofstream file(path, std::ios::binary | std::ios::trunc);
-    if (!file) {
-        return std::unexpected(Error{ErrorCode::IoError, "cannot open file for writing: " + path.string()});
+    std::filesystem::path temporary = path;
+    temporary += ".tmp";
+    {
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        if (!file) {
+            return std::unexpected(
+                Error{ErrorCode::IoError, "cannot open file for writing: " + temporary.string()});
+        }
+        file << *text;
+        file.close();
+        if (file.fail()) {
+            std::error_code ignored;
+            std::filesystem::remove(temporary, ignored);
+            return std::unexpected(Error{ErrorCode::IoError, "cannot write file: " + temporary.string()});
+        }
     }
-    file << *text;
-    file.close();
-    if (file.fail()) {
-        return std::unexpected(Error{ErrorCode::IoError, "cannot write file: " + path.string()});
+    std::error_code ec;
+    std::filesystem::rename(temporary, path, ec);
+    if (ec) {
+        std::error_code ignored;
+        std::filesystem::remove(temporary, ignored);
+        return std::unexpected(Error{ErrorCode::IoError,
+                                     "cannot replace file: " + path.string() + " (" + ec.message() + ")"});
     }
     return {};
 }
@@ -94,6 +209,22 @@ bool Table::hasHeader() const noexcept {
     return options_.hasHeader;
 }
 
+Result<void> Table::validateHeader() const {
+    if (!options_.hasHeader) {
+        return {};
+    }
+    std::set<std::string_view> seen;
+    for (const auto& name : header_) {
+        if (name.empty()) {
+            return std::unexpected(Error{ErrorCode::InvalidHeader, "the header contains an empty column name"});
+        }
+        if (!seen.insert(name).second) {
+            return std::unexpected(Error{ErrorCode::DuplicateColumn, "the header repeats the column '" + name + "'"});
+        }
+    }
+    return {};
+}
+
 std::size_t Table::rowCount() const noexcept {
     return rows_.size();
 }
@@ -102,13 +233,7 @@ std::size_t Table::columnCount() const noexcept {
     if (options_.hasHeader && !header_.empty()) {
         return header_.size();
     }
-    std::size_t widest = 0;
-    for (const auto& row : rows_) {
-        if (row.size() > widest) {
-            widest = row.size();
-        }
-    }
-    return widest;
+    return widestRow();
 }
 
 std::vector<std::string> Table::columnNames() const {
@@ -120,9 +245,7 @@ std::vector<std::string> Table::columnNames() const {
 
 Result<std::string> Table::cell(std::size_t row, std::size_t column) const {
     if (row >= rows_.size()) {
-        return std::unexpected(Error{ErrorCode::RowOutOfRange,
-                                     "row " + std::to_string(row) + " out of range (rows: " +
-                                         std::to_string(rows_.size()) + ")"});
+        return std::unexpected(rowError(row, rows_.size()));
     }
     if (column >= rows_[row].size()) {
         return std::unexpected(Error{ErrorCode::ColumnOutOfRange,
@@ -142,18 +265,42 @@ Result<std::string> Table::cell(std::size_t row, std::string_view column) const 
 
 Result<std::vector<std::string>> Table::row(std::size_t row) const {
     if (row >= rows_.size()) {
-        return std::unexpected(Error{ErrorCode::RowOutOfRange,
-                                     "row " + std::to_string(row) + " out of range (rows: " +
-                                         std::to_string(rows_.size()) + ")"});
+        return std::unexpected(rowError(row, rows_.size()));
     }
     return rows_[row];
 }
 
+Result<std::span<const std::string>> Table::rowView(std::size_t row) const {
+    if (row >= rows_.size()) {
+        return std::unexpected(rowError(row, rows_.size()));
+    }
+    return std::span<const std::string>(rows_[row]);
+}
+
+Result<std::vector<std::string>> Table::column(std::size_t column) const {
+    if (column >= columnCount() && column >= widestRow()) {
+        return std::unexpected(Error{ErrorCode::ColumnOutOfRange,
+                                     "column " + std::to_string(column) + " out of range"});
+    }
+    std::vector<std::string> values;
+    values.reserve(rows_.size());
+    for (const auto& row : rows_) {
+        values.push_back(column < row.size() ? row[column] : std::string{});
+    }
+    return values;
+}
+
+Result<std::vector<std::string>> Table::column(std::string_view name) const {
+    auto index = columnIndex(name);
+    if (!index) {
+        return std::unexpected(index.error());
+    }
+    return column(*index);
+}
+
 Result<void> Table::setCell(std::size_t row, std::size_t column, std::string value) {
     if (row >= rows_.size()) {
-        return std::unexpected(Error{ErrorCode::RowOutOfRange,
-                                     "row " + std::to_string(row) + " out of range (rows: " +
-                                         std::to_string(rows_.size()) + ")"});
+        return std::unexpected(rowError(row, rows_.size()));
     }
     if (column >= rows_[row].size()) {
         return std::unexpected(Error{ErrorCode::ColumnOutOfRange,
@@ -176,13 +323,106 @@ void Table::appendRow(std::vector<std::string> cells) {
     rows_.push_back(std::move(cells));
 }
 
+Result<void> Table::insertRow(std::size_t index, std::vector<std::string> cells) {
+    if (index > rows_.size()) {
+        return std::unexpected(rowError(index, rows_.size()));
+    }
+    rows_.insert(rows_.begin() + static_cast<std::ptrdiff_t>(index), std::move(cells));
+    return {};
+}
+
 Result<void> Table::removeRow(std::size_t row) {
     if (row >= rows_.size()) {
-        return std::unexpected(Error{ErrorCode::RowOutOfRange,
-                                     "row " + std::to_string(row) + " out of range (rows: " +
-                                         std::to_string(rows_.size()) + ")"});
+        return std::unexpected(rowError(row, rows_.size()));
     }
     rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(row));
+    return {};
+}
+
+Result<void> Table::addColumn(std::string name, std::string fill) {
+    if (!options_.hasHeader) {
+        return std::unexpected(Error{ErrorCode::NoHeader, "addColumn needs a table with a header"});
+    }
+    if (auto ok = checkName(name); !ok) {
+        return ok;
+    }
+    if (nameUsed(header_, name, header_.size())) {
+        return std::unexpected(Error{ErrorCode::DuplicateColumn, "the header already has a column '" + name + "'"});
+    }
+    const std::size_t width = header_.size();
+    for (std::size_t i = 0; i < rows_.size(); ++i) {
+        if (rows_[i].size() > width) {
+            return std::unexpected(Error{ErrorCode::ColumnCountMismatch,
+                                         "row " + std::to_string(i) + " has more cells than the header"});
+        }
+    }
+    for (auto& row : rows_) {
+        row.resize(width);
+        row.push_back(fill);
+    }
+    header_.push_back(std::move(name));
+    return {};
+}
+
+Result<void> Table::removeColumn(std::size_t column) {
+    if (column >= columnCount() && column >= widestRow()) {
+        return std::unexpected(Error{ErrorCode::ColumnOutOfRange,
+                                     "column " + std::to_string(column) + " out of range"});
+    }
+    for (auto& row : rows_) {
+        if (column < row.size()) {
+            row.erase(row.begin() + static_cast<std::ptrdiff_t>(column));
+        }
+    }
+    if (column < header_.size()) {
+        header_.erase(header_.begin() + static_cast<std::ptrdiff_t>(column));
+    }
+    return {};
+}
+
+Result<void> Table::removeColumn(std::string_view name) {
+    auto index = columnIndex(name);
+    if (!index) {
+        return std::unexpected(index.error());
+    }
+    return removeColumn(*index);
+}
+
+Result<void> Table::renameColumn(std::size_t column, std::string newName) {
+    if (!options_.hasHeader) {
+        return std::unexpected(Error{ErrorCode::NoHeader, "renameColumn needs a table with a header"});
+    }
+    if (column >= header_.size()) {
+        return std::unexpected(Error{ErrorCode::ColumnOutOfRange,
+                                     "column " + std::to_string(column) + " out of range in the header"});
+    }
+    if (auto ok = checkName(newName); !ok) {
+        return ok;
+    }
+    if (nameUsed(header_, newName, column)) {
+        return std::unexpected(Error{ErrorCode::DuplicateColumn, "the header already has a column '" + newName + "'"});
+    }
+    header_[column] = std::move(newName);
+    return {};
+}
+
+Result<void> Table::setColumnNames(std::vector<std::string> names) {
+    std::set<std::string_view> seen;
+    for (const auto& name : names) {
+        if (auto ok = checkName(name); !ok) {
+            return ok;
+        }
+        if (!seen.insert(name).second) {
+            return std::unexpected(Error{ErrorCode::DuplicateColumn, "the names repeat the column '" + name + "'"});
+        }
+    }
+    if (names.size() < widestRow()) {
+        return std::unexpected(Error{ErrorCode::ColumnCountMismatch,
+                                     "got " + std::to_string(names.size()) + " names for rows of " +
+                                         std::to_string(widestRow()) + " cells"});
+    }
+    header_ = std::move(names);
+    options_.hasHeader = true;
     return {};
 }
 
@@ -197,6 +437,16 @@ Result<std::size_t> Table::columnIndex(std::string_view name) const {
         }
     }
     return std::unexpected(Error{ErrorCode::ColumnNotFound, "no column named '" + std::string(name) + "'"});
+}
+
+std::size_t Table::widestRow() const noexcept {
+    std::size_t widest = 0;
+    for (const auto& row : rows_) {
+        if (row.size() > widest) {
+            widest = row.size();
+        }
+    }
+    return widest;
 }
 
 } // namespace TK4CPP::CSV

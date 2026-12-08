@@ -15,6 +15,8 @@
 
 #include "rapidcsv.h"
 
+#include "TK4CPP/CSV/Table.h"
+
 namespace TK4CPP::CSV::detail {
 
 namespace {
@@ -115,14 +117,19 @@ Result<Records> backendParse(std::string_view text, char separator, bool trimSpa
     }
 }
 
-Result<std::string> backendWrite(const Records& records, char separator) {
+Result<std::string> backendWrite(const std::vector<std::string>* header,
+                                 const std::vector<std::vector<std::string>>& rows,
+                                 char separator,
+                                 LineEnding lineEnding) {
     try {
+        const std::string_view terminator = lineEnding == LineEnding::CrLf ? "\r\n" : "\n";
         std::string out;
-        for (const auto& record : records) {
+        const auto writeRecord = [&](const std::vector<std::string>& record) {
             if (record.size() == 1 && record.front().empty()) {
                 // A bare empty line would be skipped on parse; `""` reads back as one empty cell.
-                out += "\"\"\n";
-                continue;
+                out += "\"\"";
+                out += terminator;
+                return;
             }
             for (std::size_t i = 0; i < record.size(); ++i) {
                 if (i != 0) {
@@ -130,7 +137,13 @@ Result<std::string> backendWrite(const Records& records, char separator) {
                 }
                 appendCell(out, record[i], separator);
             }
-            out += '\n';
+            out += terminator;
+        };
+        if (header != nullptr) {
+            writeRecord(*header);
+        }
+        for (const auto& row : rows) {
+            writeRecord(row);
         }
         return out;
     } catch (const std::exception& e) {

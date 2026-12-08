@@ -3,7 +3,7 @@
  * @brief Private interface between TK4CPP::CSV::Table and the parser/writer backend.
  * @details One implementation is compiled into the module (`backend/RapidCsvBackend.cpp`). Parsing uses
  *          rapidcsv; writing uses the module's own RFC 4180 writer. The interface works on plain records
- *          (rows of cells) and knows nothing about headers. This header is not installed.
+ *          (rows of cells) and knows nothing about the meaning of the first record. This header is not installed.
  */
 #pragma once
 
@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "TK4CPP/CSV/Error.h"
+#include "TK4CPP/CSV/Table.h"
 
 namespace TK4CPP::CSV::detail {
 
@@ -21,7 +22,7 @@ namespace TK4CPP::CSV::detail {
 using Records = std::vector<std::vector<std::string>>;
 
 /**
- * @brief Parses CSV text into records.
+ * @brief Parses UTF-8 CSV text into records.
  * @param text The complete UTF-8 input.
  * @param separator The field separator.
  * @param trimSpaces Whether to trim spaces around unquoted fields.
@@ -31,11 +32,16 @@ using Records = std::vector<std::vector<std::string>>;
 Result<Records> backendParse(std::string_view text, char separator, bool trimSpaces);
 
 /**
- * @brief Serializes records as CSV text.
- * @param records The records to write, in order.
+ * @brief Serializes a header and records as UTF-8 CSV text.
+ * @param header The header record, or nullptr when no header is written.
+ * @param rows The data rows, in order. They are read in place and not copied.
  * @param separator The field separator.
- * @return The UTF-8 text with LF line endings, or WriteError.
+ * @param lineEnding The terminator written after each record. Line breaks inside quoted fields are always LF.
+ * @return The UTF-8 text, or WriteError.
  */
-Result<std::string> backendWrite(const Records& records, char separator);
+Result<std::string> backendWrite(const std::vector<std::string>* header,
+                                 const std::vector<std::vector<std::string>>& rows,
+                                 char separator,
+                                 LineEnding lineEnding);
 
 } // namespace TK4CPP::CSV::detail

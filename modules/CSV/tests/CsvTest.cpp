@@ -4,8 +4,10 @@
  */
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -452,4 +454,426 @@ TEST(CsvTable, SavingToAMissingDirectoryFailsWithIoError) {
     auto saved = table->save(std::filesystem::temp_directory_path() / "tk4cpp_no_such_dir" / "out.csv");
     ASSERT_FALSE(saved.has_value());
     EXPECT_EQ(saved.error().code, csv::ErrorCode::IoError);
+}
+
+// ---------------------------------------------------------------------------
+// Typed access
+// ---------------------------------------------------------------------------
+
+TEST(CsvTable, AsConvertsIntegersAndFloatingPointCells) {
+    auto table = csv::Table::parse("n,x\n42,2.5\n-7,1e3\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->as<int>(0, "n").value(), 42);
+    EXPECT_DOUBLE_EQ(table->as<double>(0, 1).value(), 2.5);
+    EXPECT_EQ(table->as<long long>(1, "n").value(), -7);
+    EXPECT_DOUBLE_EQ(table->as<double>(1, "x").value(), 1000.0);
+}
+
+TEST(CsvTable, AsRejectsTextThatIsNotExactlyOneNumber) {
+    auto table = csv::Table::parse("v\n7abc\n 7\n+7\n\"\"\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->as<int>(0, "v").error().code, csv::ErrorCode::ConversionError);
+    EXPECT_EQ(table->as<int>(1, "v").error().code, csv::ErrorCode::ConversionError);
+    EXPECT_EQ(table->as<int>(2, "v").error().code, csv::ErrorCode::ConversionError);
+    EXPECT_EQ(table->as<int>(3, "v").error().code, csv::ErrorCode::ConversionError);
+}
+
+TEST(CsvTable, AsReportsRangeAndNameErrorsBeforeConverting) {
+    auto table = csv::Table::parse("v\n1\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->as<int>(5, "v").error().code, csv::ErrorCode::RowOutOfRange);
+    EXPECT_EQ(table->as<int>(0, "missing").error().code, csv::ErrorCode::ColumnNotFound);
+    EXPECT_EQ(table->as<int>(0, 3u).error().code, csv::ErrorCode::ColumnOutOfRange);
+}
+
+// ---------------------------------------------------------------------------
+// Column operations
+// ---------------------------------------------------------------------------
+
+TEST(CsvTable, ColumnReturnsOneEntryPerRowAndPadsShortRowsWithEmpty) {
+    auto table = csv::Table::parse("a,b\n1,2\n3\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    auto byIndex = table->column(1u);
+    ASSERT_TRUE(byIndex.has_value()) << byIndex.error().message;
+    EXPECT_EQ(*byIndex, (std::vector<std::string>{"2", ""}));
+    EXPECT_EQ(table->column("a").value(), (std::vector<std::string>{"1", "3"}));
+    EXPECT_EQ(table->column(9u).error().code, csv::ErrorCode::ColumnOutOfRange);
+}
+
+TEST(CsvTable, AddColumnAppendsFillAndPadsShortRows) {
+    auto table = csv::Table::parse("a,b\n1\n2,3\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    ASSERT_TRUE(table->addColumn("c", "x").has_value());
+    EXPECT_EQ(table->columnNames(), (std::vector<std::string>{"a", "b", "c"}));
+    EXPECT_EQ(table->row(0).value(), (std::vector<std::string>{"1", "", "x"}));
+    EXPECT_EQ(table->row(1).value(), (std::vector<std::string>{"2", "3", "x"}));
+}
+
+TEST(CsvTable, AddColumnReportsDuplicateEmptyAndHeaderlessAndWideRows) {
+    auto table = csv::Table::parse("a,b\n1,2\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->addColumn("a").error().code, csv::ErrorCode::DuplicateColumn);
+    EXPECT_EQ(table->addColumn("").error().code, csv::ErrorCode::InvalidHeader);
+
+    auto wide = csv::Table::parse("a\n1,2\n");
+    ASSERT_TRUE(wide.has_value()) << wide.error().message;
+    EXPECT_EQ(wide->addColumn("b").error().code, csv::ErrorCode::ColumnCountMismatch);
+
+    auto headerless = csv::Table::parse("1,2\n", csv::ParseOptions{.hasHeader = false});
+    ASSERT_TRUE(headerless.has_value()) << headerless.error().message;
+    EXPECT_EQ(headerless->addColumn("c").error().code, csv::ErrorCode::NoHeader);
+}
+
+TEST(CsvTable, RemoveColumnByIndexAndNameUpdatesHeaderAndRows) {
+    auto table = csv::Table::parse("a,b,c\n1,2,3\n4,5,6\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    ASSERT_TRUE(table->removeColumn("b").has_value());
+    EXPECT_EQ(table->columnNames(), (std::vector<std::string>{"a", "c"}));
+    EXPECT_EQ(table->row(1).value(), (std::vector<std::string>{"4", "6"}));
+    ASSERT_TRUE(table->removeColumn(0u).has_value());
+    EXPECT_EQ(table->row(0).value(), (std::vector<std::string>{"3"}));
+    EXPECT_EQ(table->removeColumn(4u).error().code, csv::ErrorCode::ColumnOutOfRange);
+    EXPECT_EQ(table->removeColumn("zz").error().code, csv::ErrorCode::ColumnNotFound);
+}
+
+TEST(CsvTable, RemoveColumnWorksOnHeaderlessTables) {
+    auto table = csv::Table::parse("1,2\n3,4\n", csv::ParseOptions{.hasHeader = false});
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    ASSERT_TRUE(table->removeColumn(0u).has_value());
+    EXPECT_EQ(table->row(0).value(), (std::vector<std::string>{"2"}));
+    EXPECT_EQ(table->row(1).value(), (std::vector<std::string>{"4"}));
+}
+
+TEST(CsvTable, RenameColumnRejectsDuplicatesAndHeaderlessTables) {
+    auto table = csv::Table::parse("a,b\n1,2\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    ASSERT_TRUE(table->renameColumn(0u, "z").has_value());
+    EXPECT_EQ(table->cell(0, "z").value(), "1");
+    EXPECT_EQ(table->renameColumn(1u, "z").error().code, csv::ErrorCode::DuplicateColumn);
+    EXPECT_EQ(table->renameColumn(1u, "").error().code, csv::ErrorCode::InvalidHeader);
+    EXPECT_EQ(table->renameColumn(7u, "q").error().code, csv::ErrorCode::ColumnOutOfRange);
+
+    auto headerless = csv::Table::parse("1,2\n", csv::ParseOptions{.hasHeader = false});
+    ASSERT_TRUE(headerless.has_value()) << headerless.error().message;
+    EXPECT_EQ(headerless->renameColumn(0u, "x").error().code, csv::ErrorCode::NoHeader);
+}
+
+TEST(CsvTable, SetColumnNamesTurnsOnTheHeaderOfAHeaderlessTable) {
+    auto table = csv::Table::parse("1,2\n3,4\n", csv::ParseOptions{.hasHeader = false});
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    ASSERT_TRUE(table->setColumnNames({"x", "y"}).has_value());
+    EXPECT_TRUE(table->hasHeader());
+    EXPECT_EQ(table->rowCount(), 2u);
+    EXPECT_EQ(table->cell(0, "x").value(), "1");
+    EXPECT_EQ(table->cell(1, "y").value(), "4");
+}
+
+TEST(CsvTable, SetColumnNamesRejectsDuplicatesEmptyNamesAndTooFewNames) {
+    auto table = csv::Table::parse("a,b,c\n1,2,3\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->setColumnNames({"x", "x", "y"}).error().code, csv::ErrorCode::DuplicateColumn);
+    EXPECT_EQ(table->setColumnNames({"x", "", "y"}).error().code, csv::ErrorCode::InvalidHeader);
+    EXPECT_EQ(table->setColumnNames({"x", "y"}).error().code, csv::ErrorCode::ColumnCountMismatch);
+    EXPECT_EQ(table->columnNames(), (std::vector<std::string>{"a", "b", "c"})) << "failed calls must not change the header";
+}
+
+TEST(CsvTable, InsertRowPlacesTheRowAndAcceptsTheEndPosition) {
+    auto table = csv::Table::parse("a\n1\n2\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    ASSERT_TRUE(table->insertRow(0, {"0"}).has_value());
+    ASSERT_TRUE(table->insertRow(table->rowCount(), {"9"}).has_value());
+    EXPECT_EQ(table->rowCount(), 4u);
+    EXPECT_EQ(table->cell(0, 0).value(), "0");
+    EXPECT_EQ(table->cell(3, 0).value(), "9");
+    EXPECT_EQ(table->insertRow(10, {"x"}).error().code, csv::ErrorCode::RowOutOfRange);
+}
+
+TEST(CsvTable, ValidateHeaderReportsDuplicateAndEmptyNamesButLookupsUseTheFirstMatch) {
+    auto repeated = csv::Table::parse("a,a\n1,2\n");
+    ASSERT_TRUE(repeated.has_value()) << repeated.error().message;
+    EXPECT_EQ(repeated->validateHeader().error().code, csv::ErrorCode::DuplicateColumn);
+    EXPECT_EQ(repeated->cell(0, "a").value(), "1");
+
+    auto empty = csv::Table::parse("a,\n1,2\n");
+    ASSERT_TRUE(empty.has_value()) << empty.error().message;
+    EXPECT_EQ(empty->validateHeader().error().code, csv::ErrorCode::InvalidHeader);
+
+    auto clean = csv::Table::parse("a,b\n1,2\n");
+    ASSERT_TRUE(clean.has_value()) << clean.error().message;
+    EXPECT_TRUE(clean->validateHeader().has_value());
+}
+
+// ---------------------------------------------------------------------------
+// Row views and iteration
+// ---------------------------------------------------------------------------
+
+TEST(CsvTable, RowViewAndForEachRowReadWithoutCopying) {
+    auto table = csv::Table::parse("a,b\n1,2\n3,4\n5,6\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    auto view = table->rowView(1);
+    ASSERT_TRUE(view.has_value()) << view.error().message;
+    EXPECT_EQ(view->size(), 2u);
+    EXPECT_EQ((*view)[1], "4");
+    EXPECT_EQ(table->rowView(3).error().code, csv::ErrorCode::RowOutOfRange);
+
+    int sum = 0;
+    std::size_t visited = 0;
+    table->forEachRow([&](std::size_t index, std::span<const std::string> cells) {
+        EXPECT_EQ(index, visited);
+        sum += std::stoi(cells[0]);
+        ++visited;
+    });
+    EXPECT_EQ(visited, 3u);
+    EXPECT_EQ(sum, 9);
+}
+
+// ---------------------------------------------------------------------------
+// Ragged rows
+// ---------------------------------------------------------------------------
+
+TEST(CsvTable, PadPolicyWidensShortRowsToTheHeaderAndKeepsLongerRows) {
+    auto table = csv::Table::parse("a,b,c\n1\n1,2,3,4\n",
+                                   csv::ParseOptions{.raggedRows = csv::RaggedRows::Pad});
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->row(0).value(), (std::vector<std::string>{"1", "", ""}));
+    EXPECT_EQ(table->row(1).value(), (std::vector<std::string>{"1", "2", "3", "4"}));
+}
+
+TEST(CsvTable, PadPolicyWithoutHeaderUsesTheWidestRow) {
+    auto table = csv::Table::parse("1\n1,2\n",
+                                   csv::ParseOptions{.hasHeader = false, .raggedRows = csv::RaggedRows::Pad});
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->row(0).value(), (std::vector<std::string>{"1", ""}));
+    EXPECT_EQ(table->row(1).value(), (std::vector<std::string>{"1", "2"}));
+}
+
+TEST(CsvTable, RejectPolicyFailsOnTheFirstRowOfAnotherWidth) {
+    auto table = csv::Table::parse("a,b\n1\n",
+                                   csv::ParseOptions{.raggedRows = csv::RaggedRows::Reject});
+    ASSERT_FALSE(table.has_value());
+    EXPECT_EQ(table.error().code, csv::ErrorCode::ParseError);
+}
+
+TEST(CsvTable, RejectPolicyWithoutHeaderUsesTheFirstDataRowAsReference) {
+    auto bad = csv::Table::parse("1,2\n3\n", csv::ParseOptions{.hasHeader = false,
+                                                              .raggedRows = csv::RaggedRows::Reject});
+    EXPECT_EQ(bad.error().code, csv::ErrorCode::ParseError);
+    auto good = csv::Table::parse("1,2\n3,4\n", csv::ParseOptions{.hasHeader = false,
+                                                                 .raggedRows = csv::RaggedRows::Reject});
+    EXPECT_TRUE(good.has_value());
+}
+
+// ---------------------------------------------------------------------------
+// Line endings, byte order mark and encodings
+// ---------------------------------------------------------------------------
+
+TEST(CsvTable, CrLfLineEndingsAreWrittenButQuotedLineBreaksStayLf) {
+    auto table = csv::Table::parse("a,b\n\"x\ny\",2\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    csv::ParseOptions options = table->options();
+    options.lineEnding = csv::LineEnding::CrLf;
+    auto crlf = csv::Table::parse("a,b\n\"x\ny\",2\n", options);
+    ASSERT_TRUE(crlf.has_value()) << crlf.error().message;
+    auto text = crlf->toString();
+    ASSERT_TRUE(text.has_value()) << text.error().message;
+    EXPECT_EQ(*text, "a,b\r\n\"x\ny\",2\r\n");
+    auto back = csv::Table::parse(*text);
+    ASSERT_TRUE(back.has_value()) << back.error().message;
+    EXPECT_EQ(back->cell(0, 0).value(), "x\ny");
+}
+
+TEST(CsvTable, WriteBomPrefixesUtf8OutputAndParsingRemovesIt) {
+    auto table = csv::Table::parse("a\nx\n", csv::ParseOptions{.writeBom = true});
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    auto text = table->toString();
+    ASSERT_TRUE(text.has_value()) << text.error().message;
+    EXPECT_EQ(text->substr(0, 3), "\xEF\xBB\xBF");
+    auto back = csv::Table::parse(*text);
+    ASSERT_TRUE(back.has_value()) << back.error().message;
+    EXPECT_EQ(back->columnNames(), (std::vector<std::string>{"a"}));
+}
+
+TEST(CsvTable, Windows1252InputIsConvertedToUtf8AndWrittenBackUnchanged) {
+    const std::string input = std::string("caf\xE9,\x80 euro\n");
+    csv::ParseOptions options;
+    options.encoding = csv::TextEncoding::Windows1252;
+    auto table = csv::Table::parse(input, options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->columnNames(), (std::vector<std::string>{"caf\xC3\xA9", "\xE2\x82\xAC euro"}));
+    auto text = table->toString();
+    ASSERT_TRUE(text.has_value()) << text.error().message;
+    EXPECT_EQ(*text, input);
+}
+
+TEST(CsvTable, Windows1252UndefinedByteBecomesAC1ControlCharacter) {
+    csv::ParseOptions options;
+    options.encoding = csv::TextEncoding::Windows1252;
+    auto table = csv::Table::parse(std::string("a\n\x81\n", 5), options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->cell(0, 0).value(), "\xC2\x81");
+}
+
+TEST(CsvTable, Windows1252WriteFailsForCharactersWithoutACode) {
+    csv::ParseOptions options;
+    options.encoding = csv::TextEncoding::Windows1252;
+    auto table = csv::Table::parse("a\nx\n", options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    table->setCell(0, 0, "\xE4\xB8\xAD");  // U+4E2D, not in Windows-1252
+    auto text = table->toString();
+    ASSERT_FALSE(text.has_value());
+    EXPECT_EQ(text.error().code, csv::ErrorCode::WriteError);
+}
+
+TEST(CsvTable, InvalidUtf8IsAWriteErrorUnderWindows1252) {
+    csv::ParseOptions options;
+    options.encoding = csv::TextEncoding::Windows1252;
+    auto table = csv::Table::parse("a\nx\n", options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    table->setCell(0, 0, "\xC3");  // truncated UTF-8 sequence
+    EXPECT_EQ(table->toString().error().code, csv::ErrorCode::WriteError);
+}
+
+// ---------------------------------------------------------------------------
+// Atomic save
+// ---------------------------------------------------------------------------
+
+TEST(CsvTable, SaveLeavesNoTemporaryFileBehindOnSuccess) {
+    ScratchFile file("no_temp");
+    auto table = csv::Table::parse("a\n1\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    ASSERT_TRUE(table->save(file.path()).has_value());
+    auto temporary = file.path();
+    temporary += ".tmp";
+    EXPECT_FALSE(std::filesystem::exists(temporary));
+}
+
+TEST(CsvTable, FailedSaveLeavesThePreviousFileIntact) {
+    ScratchFile file("intact");
+    {
+        std::ofstream out(file.path());
+        out << "old\n";
+    }
+    auto temporary = file.path();
+    temporary += ".tmp";
+    // A directory where the temporary file should go makes the write fail before the target is touched.
+    std::filesystem::create_directory(temporary);
+
+    auto table = csv::Table::parse("new\n1\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    auto saved = table->save(file.path());
+    std::filesystem::remove_all(temporary);
+
+    ASSERT_FALSE(saved.has_value());
+    EXPECT_EQ(saved.error().code, csv::ErrorCode::IoError);
+    std::ifstream in(file.path());
+    std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    EXPECT_EQ(content, "old\n");
+}
+
+// ---------------------------------------------------------------------------
+// Formula neutralization
+// ---------------------------------------------------------------------------
+
+TEST(CsvTable, NeutralizeFormulaPrefixesRiskyCellsOnly) {
+    EXPECT_EQ(csv::neutralizeFormula("=1+1"), "'=1+1");
+    EXPECT_EQ(csv::neutralizeFormula("+x"), "'+x");
+    EXPECT_EQ(csv::neutralizeFormula("-x"), "'-x");
+    EXPECT_EQ(csv::neutralizeFormula("@SUM(A1)"), "'@SUM(A1)");
+    EXPECT_EQ(csv::neutralizeFormula("\tx"), "'\tx");
+    EXPECT_EQ(csv::neutralizeFormula("\rx"), "'\rx");
+    EXPECT_EQ(csv::neutralizeFormula("abc"), "abc");
+    EXPECT_EQ(csv::neutralizeFormula("a=b"), "a=b");
+    EXPECT_EQ(csv::neutralizeFormula(""), "");
+}
+
+// ---------------------------------------------------------------------------
+// Property and corpus tests
+// ---------------------------------------------------------------------------
+
+TEST(CsvTableProperty, RandomTablesSurviveWriteThenParse) {
+    // Fixed seed: a failure is reproducible. Cells mix separators, quotes, line breaks, spaces and UTF-8.
+    const std::vector<std::string> alphabet = {"a", "Z", "0", " ", ",", "\"", "\n", "\r", ";", "\xC3\xA9", "x y"};
+    std::mt19937 rng(12345);
+    std::uniform_int_distribution<int> cellLength(0, 6);
+    std::uniform_int_distribution<std::size_t> pick(0, alphabet.size() - 1);
+    std::uniform_int_distribution<int> width(1, 5);
+    std::uniform_int_distribution<int> height(0, 20);
+
+    for (int iteration = 0; iteration < 300; ++iteration) {
+        const int columns = width(rng);
+        const int rows = height(rng);
+        const auto randomCell = [&] {
+            std::string cell;
+            const int length = cellLength(rng);
+            for (int i = 0; i < length; ++i) {
+                cell += alphabet[pick(rng)];
+            }
+            return cell;
+        };
+        std::vector<std::string> header;
+        for (int c = 0; c < columns; ++c) {
+            header.push_back("h" + std::to_string(c));
+        }
+        csv::Table table;
+        ASSERT_TRUE(table.setColumnNames(header).has_value());
+        std::vector<std::vector<std::string>> expected;
+        for (int r = 0; r < rows; ++r) {
+            std::vector<std::string> cells;
+            for (int c = 0; c < columns; ++c) {
+                cells.push_back(randomCell());
+            }
+            expected.push_back(cells);
+            table.appendRow(cells);
+        }
+
+        auto text = table.toString();
+        ASSERT_TRUE(text.has_value()) << "iteration " << iteration << ": " << text.error().message;
+        auto back = csv::Table::parse(*text);
+        ASSERT_TRUE(back.has_value()) << "iteration " << iteration << ": " << back.error().message;
+        ASSERT_EQ(back->rowCount(), expected.size()) << "iteration " << iteration;
+        for (std::size_t r = 0; r < expected.size(); ++r) {
+            ASSERT_EQ(back->row(r).value(), expected[r]) << "iteration " << iteration << ", row " << r;
+        }
+    }
+}
+
+TEST(CsvTableProperty, MalformedInputNeverThrowsAndFailsOnlyWithParseError) {
+    const std::vector<std::string> corpus = {
+        "a,\"b", "a\rb", "\"a\"b,c\n", "a,b\r\nc\n", "a\"b,c\n", "\"\"\"\n", ",,\n", "\n\n",
+        "a,\"b\"\"\n", std::string("\xFF\xFE", 2), "a;b\n", "\"", "\"\"", "a\r\r\nb", std::string(1, '\0') + "x",
+    };
+    for (const bool header : {true, false}) {
+        for (const auto& input : corpus) {
+            csv::ParseOptions options;
+            options.hasHeader = header;
+            const auto table = csv::Table::parse(input, options);
+            if (!table.has_value()) {
+                EXPECT_EQ(table.error().code, csv::ErrorCode::ParseError) << "input size " << input.size();
+            }
+        }
+    }
+}
+
+TEST(CsvTableProperty, MixedLineEndingsAreAcceptedRecordByRecord) {
+    auto table = csv::Table::parse("a,b\r\nc,d\ne,f\n");
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->rowCount(), 2u);
+    EXPECT_EQ(table->cell(1, 1).value(), "f");
+}
+
+TEST(CsvTableProperty, LargeTableParsesWithinAGenerousTimeBound) {
+    // Smoke guard against accidental quadratic behaviour, not a benchmark: the bound is far above the
+    // expected time, so it only trips on a real regression.
+    constexpr int kRows = 50000;
+    std::string text = "a,b,c,d,e\n";
+    for (int r = 0; r < kRows; ++r) {
+        text += std::to_string(r) + ",value,\"quoted, field\",3.5,x\n";
+    }
+    const auto start = std::chrono::steady_clock::now();
+    auto table = csv::Table::parse(text);
+    const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->rowCount(), static_cast<std::size_t>(kRows));
+    RecordProperty("parse_seconds", std::to_string(elapsed));
+    EXPECT_LT(elapsed, 10.0);
 }

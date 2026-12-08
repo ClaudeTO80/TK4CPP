@@ -11,6 +11,6 @@ endif()
 tk4cpp_add_module(
     NAME                    CSV
     DESCRIPTION             "Table of CSV records with parsing, writing and cell access (rapidcsv backend)"
-    SOURCES                 src/Table.cpp src/backend/RapidCsvBackend.cpp
+    SOURCES                 src/Table.cpp src/Encoding.cpp src/backend/RapidCsvBackend.cpp
     PRIVATE_SYSTEM_INCLUDES "${_rapidcsv_dir}/src"
 )
