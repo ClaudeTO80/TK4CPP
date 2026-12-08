@@ -1,9 +1,9 @@
 /**
  * @file Backend.h
  * @brief Private interface between TK4CPP::CSV::Table and the parser/writer backend.
- * @details Exactly one backend implementation is compiled into the module
- *          (`backend/RapidCsvBackend.cpp`). It works on plain records (rows of cells) and knows
- *          nothing about headers. This header is not installed.
+ * @details One implementation is compiled into the module (`backend/RapidCsvBackend.cpp`). Parsing uses
+ *          rapidcsv; writing uses the module's own RFC 4180 writer. The interface works on plain records
+ *          (rows of cells) and knows nothing about headers. This header is not installed.
  */
 #pragma once
 
@@ -25,7 +25,8 @@ using Records = std::vector<std::vector<std::string>>;
  * @param text The complete UTF-8 input.
  * @param separator The field separator.
  * @param trimSpaces Whether to trim spaces around unquoted fields.
- * @return The records (the header, if any, is the first one), or ParseError.
+ * @return The records (the header, if any, is the first one), or ParseError. A carriage return outside
+ *         quotes that is not followed by a line feed is a ParseError, unless the input is UTF-16.
  */
 Result<Records> backendParse(std::string_view text, char separator, bool trimSpaces);
 

@@ -3,13 +3,16 @@
  * @brief In-memory table of CSV records with optional header, parsing and writing.
  *
  * A Table holds every field as a UTF-8 `std::string`; conversion to numbers or other types is
- * left to the caller. Parsing and writing are delegated to the backend selected at build time
- * (rapidcsv), which follows RFC 4180 for quoting: fields containing the separator, a quote or a
- * line break are quoted, and quotes inside quoted fields are doubled.
+ * left to the caller. Parsing is done by rapidcsv. Writing is done by the module and follows RFC 4180:
+ * a field is quoted when it contains the separator, a quote, a line break, or leading or trailing
+ * spaces, and quotes inside quoted fields are doubled.
  *
  * Behaviour shared by all operations:
- * - A UTF-8 byte order mark at the start of the input is removed.
+ * - A UTF-8 byte order mark at the start of the input is removed. Input with a UTF-16 byte order
+ *   mark is decoded to UTF-8 by rapidcsv.
  * - Empty lines are skipped; they do not become records.
+ * - A carriage return outside quotes must be followed by a line feed; otherwise parsing fails with
+ *   ParseError. Carriage returns inside quoted fields are kept.
  * - Lines end with LF when writing. Quoted fields may contain line breaks.
  * - Rows may have different numbers of cells. Nothing is padded.
  * - A table is never grown implicitly: setCell() and cell() fail outside the existing cells.
@@ -31,7 +34,10 @@ namespace TK4CPP::CSV {
  * @brief Options that control how text is parsed into a Table and how it is written back.
  */
 struct TK4CPP_CSV_EXPORT ParseOptions {
-    /** @brief Field separator character. Default: `,`. */
+    /**
+     * @brief Field separator character. Default: `,`.
+     * @details Must not be a double quote, a line feed or a carriage return.
+     */
     char separator = ',';
 
     /**
@@ -64,7 +70,7 @@ public:
      * @param text The complete input, UTF-8 encoded.
      * @param options Separator, header and trimming options.
      * @return The parsed Table, or ParseError when the backend fails.
-     * @note The backend is lenient: malformed quoting is not reported, it is read as far as possible.
+     * @note An unterminated quoted field is a ParseError. Other malformed quoting is read as far as possible.
      */
     static Result<Table> parse(std::string_view text, ParseOptions options = {});
 
@@ -166,8 +172,8 @@ public:
     /**
      * @brief Appends a data row after the last one.
      * @param cells The cells of the new row; may have any width.
-     * @note A row with no cells, or with a single empty cell, is written as an empty line, which
-     *       parse() skips. Such rows do not survive a round trip through text.
+     * @note A row with a single empty cell is written as `""` and reads back the same way. A row with
+     *       no cells is written as an empty line, which parse() skips, so it does not survive a round trip.
      */
     void appendRow(std::vector<std::string> cells);
 

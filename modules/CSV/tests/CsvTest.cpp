@@ -290,9 +290,7 @@ TEST(CsvTable, ParseWriteParseRoundTripKeepsEveryCell) {
     }
 }
 
-TEST(CsvTable, EmptyRowDoesNotSurviveARoundTrip) {
-    // Documented limitation: a row with a single empty cell is written as an empty line,
-    // and parse() skips empty lines.
+TEST(CsvTable, SingleEmptyCellRowSurvivesARoundTrip) {
     csv::ParseOptions options;
     options.hasHeader = false;
     auto table = csv::Table::parse("", options);
@@ -301,9 +299,83 @@ TEST(CsvTable, EmptyRowDoesNotSurviveARoundTrip) {
     table->appendRow({"x"});
     auto text = table->toString();
     ASSERT_TRUE(text.has_value()) << text.error().message;
+    EXPECT_EQ(*text, "\"\"\nx\n");
+    auto reparsed = csv::Table::parse(*text, options);
+    ASSERT_TRUE(reparsed.has_value()) << reparsed.error().message;
+    ASSERT_EQ(reparsed->rowCount(), 2u);
+    EXPECT_EQ(reparsed->cell(0, 0).value(), "");
+    EXPECT_EQ(reparsed->cell(1, 0).value(), "x");
+}
+
+TEST(CsvTable, RowWithNoCellsIsSkippedOnReparse) {
+    // Documented limitation: a row with no cells is written as an empty line, and parse() skips it.
+    csv::ParseOptions options;
+    options.hasHeader = false;
+    auto table = csv::Table::parse("", options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    table->appendRow({});
+    table->appendRow({"x"});
+    auto text = table->toString();
+    ASSERT_TRUE(text.has_value()) << text.error().message;
+    EXPECT_EQ(*text, "\nx\n");
     auto reparsed = csv::Table::parse(*text, options);
     ASSERT_TRUE(reparsed.has_value()) << reparsed.error().message;
     EXPECT_EQ(reparsed->rowCount(), 1u);
+}
+
+TEST(CsvTable, UnterminatedQuotedFieldIsParseError) {
+    csv::ParseOptions options;
+    options.hasHeader = false;
+    auto table = csv::Table::parse("\"abc,def\n1,2\n", options);
+    ASSERT_FALSE(table.has_value());
+    EXPECT_EQ(table.error().code, csv::ErrorCode::ParseError);
+}
+
+TEST(CsvTable, BareCarriageReturnOutsideQuotesIsParseError) {
+    csv::ParseOptions options;
+    options.hasHeader = false;
+    auto table = csv::Table::parse("a\rb,c\n", options);
+    ASSERT_FALSE(table.has_value());
+    EXPECT_EQ(table.error().code, csv::ErrorCode::ParseError);
+}
+
+TEST(CsvTable, CarriageReturnInsideQuotesIsKept) {
+    csv::ParseOptions options;
+    options.hasHeader = false;
+    auto table = csv::Table::parse("\"a\rb\",c\n", options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    EXPECT_EQ(table->cell(0, 0).value(), "a\rb");
+    EXPECT_EQ(table->cell(0, 1).value(), "c");
+}
+
+TEST(CsvTable, FieldWithCarriageReturnIsWrittenQuotedAndSurvives) {
+    csv::ParseOptions options;
+    options.hasHeader = false;
+    auto table = csv::Table::parse("", options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    table->appendRow({"a\rb"});
+    auto text = table->toString();
+    ASSERT_TRUE(text.has_value()) << text.error().message;
+    EXPECT_EQ(*text, "\"a\rb\"\n");
+    auto reparsed = csv::Table::parse(*text, options);
+    ASSERT_TRUE(reparsed.has_value()) << reparsed.error().message;
+    EXPECT_EQ(reparsed->cell(0, 0).value(), "a\rb");
+}
+
+TEST(CsvTable, LeadingAndTrailingSpacesSurviveAReadWithTrimSpaces) {
+    csv::ParseOptions options;
+    options.hasHeader = false;
+    auto table = csv::Table::parse("", options);
+    ASSERT_TRUE(table.has_value()) << table.error().message;
+    table->appendRow({"  padded  ", "x"});
+    auto text = table->toString();
+    ASSERT_TRUE(text.has_value()) << text.error().message;
+    csv::ParseOptions trimmed = options;
+    trimmed.trimSpaces = true;
+    auto reparsed = csv::Table::parse(*text, trimmed);
+    ASSERT_TRUE(reparsed.has_value()) << reparsed.error().message;
+    EXPECT_EQ(reparsed->cell(0, 0).value(), "  padded  ");
+    EXPECT_EQ(reparsed->cell(0, 1).value(), "x");
 }
 
 // ---------------------------------------------------------------------------
@@ -335,6 +407,28 @@ TEST(CsvTable, SaveReplacesExistingContents) {
     auto loaded = csv::Table::load(file.path());
     ASSERT_TRUE(loaded.has_value()) << loaded.error().message;
     EXPECT_EQ(loaded->columnNames(), (std::vector<std::string>{"a"}));
+}
+
+TEST(CsvTable, Utf16WithByteOrderMarkIsLoadedAsUtf8) {
+    ScratchFile file("utf16");
+    // UTF-16 little endian with BOM and CRLF line endings, as written by spreadsheet "Unicode text" export.
+    const char16_t text[] = u"name;city\r\nÀnna;Roma\r\n";
+    {
+        std::ofstream out(file.path(), std::ios::binary);
+        out.put('\xFF');
+        out.put('\xFE');
+        for (const char16_t* p = text; *p != u'\0'; ++p) {
+            out.put(static_cast<char>(*p & 0xFF));
+            out.put(static_cast<char>(*p >> 8));
+        }
+    }
+    csv::ParseOptions options;
+    options.separator = ';';
+    auto loaded = csv::Table::load(file.path(), options);
+    ASSERT_TRUE(loaded.has_value()) << loaded.error().message;
+    ASSERT_EQ(loaded->rowCount(), 1u);
+    EXPECT_EQ(loaded->cell(0, "name").value(), "\xC3\x80nna"); // U+00C0 in UTF-8
+    EXPECT_EQ(loaded->cell(0, "city").value(), "Roma");
 }
 
 TEST(CsvTable, LoadingAnEmptyFileGivesAnEmptyTable) {
