@@ -43,6 +43,7 @@
 #include "TK4CPP/DB/Error.h"
 #include "TK4CPP/DB/Expr.h"
 #include "TK4CPP/DB/Export.h"
+#include "TK4CPP/DB/Record.h"
 #include "TK4CPP/DB/Value.h"
 
 namespace TK4CPP::DB {
@@ -246,6 +247,13 @@ public:
         values_.emplace_back(std::move(column), detail::toValue(std::move(value)));
         return *this;
     }
+
+    /**
+     * @brief Sets one value per column of a Record, in the record's column order.
+     * @param record The row to insert; a column already set on this builder is an error at build time.
+     * @return This builder.
+     */
+    Insert& values(const Record& record);
 
     /**
      * @brief Produces the statement.

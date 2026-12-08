@@ -354,6 +354,14 @@ Result<Statement> Select::build() const {
 
 Insert::Insert(const Table& into) : table_(into.name()) {}
 
+Insert& Insert::values(const Record& record) {
+    const auto& columns = record.columns();
+    for (std::size_t i = 0; i < record.size(); ++i) {
+        values_.emplace_back(columns[i], record.value(i));
+    }
+    return *this;
+}
+
 Result<Statement> Insert::build() const {
     auto into = tableRef(table_);
     if (!into) {

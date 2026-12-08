@@ -1,4 +1,4 @@
 tk4cpp_add_tests(
     MODULE  DB
-    SOURCES DbTest.cpp DbQueryTest.cpp DbStatementCacheTest.cpp DbTransactionTest.cpp
+    SOURCES DbTest.cpp DbQueryTest.cpp DbStatementCacheTest.cpp DbTransactionTest.cpp DbRecordTest.cpp
 )

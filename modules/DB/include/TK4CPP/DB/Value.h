@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -15,14 +16,17 @@
 
 namespace TK4CPP::DB {
 
+/** @brief Binary data of a BLOB column or parameter. */
+using Blob = std::vector<std::byte>;
+
 /**
- * @brief One SQL value: NULL, a 64-bit integer, a double or a text string.
+ * @brief One SQL value: NULL, a 64-bit integer, a double, a text string or binary data.
  * @details `std::monostate` represents SQL NULL. A cell comes back as the SQLite storage class of its value:
  *          integers as int64, reals as double, text as string. This holds for columns with a declared type
  *          and for expressions without one, so `COUNT(*)` is an int64. Date and time columns are returned as
- *          text in the form `YYYY-MM-DD HH:MM:SS`. Binary (BLOB) columns are not supported yet.
+ *          text in the form `YYYY-MM-DD HH:MM:SS`. A BLOB column, or a Blob value, comes back as a Blob.
  */
-using Value = std::variant<std::monostate, std::int64_t, double, std::string>;
+using Value = std::variant<std::monostate, std::int64_t, double, std::string, Blob>;
 
 /**
  * @brief Named parameters of a statement.

@@ -16,6 +16,7 @@
 #include "TK4CPP/DB/Export.h"
 #include "TK4CPP/DB/Expr.h"
 #include "TK4CPP/DB/Query.h"
+#include "TK4CPP/DB/Record.h"
 #include "TK4CPP/DB/Transaction.h"
 #include "TK4CPP/DB/Value.h"
 

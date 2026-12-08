@@ -62,6 +62,7 @@ struct ParamHolder {
     double real = 0.0;
     std::string text;
     soci::indicator indicator = soci::i_ok;
+    std::unique_ptr<soci::blob> blob;  ///< Storage of a Blob parameter; created on first use.
 };
 
 /**
@@ -73,12 +74,17 @@ struct ParamHolder {
  * @param value The value whose alternative selects the bound type.
  * @param h Storage that must outlive the execution of @p st.
  */
-void bindParam(soci::statement& st, const std::string& name, const Value& value, ParamHolder& h) {
+void bindParam(soci::statement& st, soci::session& session, const std::string& name, const Value& value,
+               ParamHolder& h) {
     std::visit(Overloaded{
                    [&](std::monostate) { st.exchange(soci::use(h.integer, h.indicator, name)); },
                    [&](std::int64_t) { st.exchange(soci::use(h.integer, h.indicator, name)); },
                    [&](double) { st.exchange(soci::use(h.real, h.indicator, name)); },
                    [&](const std::string&) { st.exchange(soci::use(h.text, h.indicator, name)); },
+                   [&](const Blob&) {
+                       h.blob = std::make_unique<soci::blob>(session);
+                       st.exchange(soci::use(*h.blob, h.indicator, name));
+                   },
                },
                value);
 }
@@ -101,6 +107,13 @@ void storeValue(ParamHolder& h, const Value& value) {
                    },
                    [&](const std::string& v) {
                        h.text = v;
+                       h.indicator = soci::i_ok;
+                   },
+                   [&](const Blob& v) {
+                       h.blob->trim(0);
+                       if (!v.empty()) {
+                           h.blob->append(v.data(), v.size());
+                       }
                        h.indicator = soci::i_ok;
                    },
                },
@@ -181,7 +194,12 @@ Value cellToValue(const soci::row& row, std::size_t index, sqlite3_stmt* native)
                 return static_cast<std::int64_t>(sqlite3_column_int64(native, column));
             case SQLITE_FLOAT:
                 return sqlite3_column_double(native, column);
-            default: {  // SQLITE_TEXT and SQLITE_BLOB: the bytes as stored
+            case SQLITE_BLOB: {
+                const auto* bytes = static_cast<const std::byte*>(sqlite3_column_blob(native, column));
+                const int size = sqlite3_column_bytes(native, column);
+                return bytes ? Blob(bytes, bytes + size) : Blob{};
+            }
+            default: {  // SQLITE_TEXT: the bytes as stored
                 const auto* bytes = static_cast<const char*>(sqlite3_column_blob(native, column));
                 const int size = sqlite3_column_bytes(native, column);
                 return bytes ? std::string(bytes, static_cast<std::size_t>(size)) : std::string{};
@@ -232,7 +250,7 @@ struct CachedStatement {
         checkParametersBound(nativeStatement(st), params);
         for (const auto& [name, value] : params) {
             ParamHolder& h = holders.emplace_back();
-            bindParam(st, name, value, h);
+            bindParam(st, session, name, value, h);
             storeValue(h, value);
         }
         if (withRow) {
@@ -382,8 +400,40 @@ private:
         const int version = readSchemaVersion();
         if (version != schemaVersion_) {
             cache_.clear();
+            reloadSchema();
             schemaVersion_ = version;
         }
+    }
+
+    /**
+     * @brief Makes SQLite reload the schema now, before the next statement is prepared.
+     * @details SQLite reloads a changed schema lazily, when a statement that depends on it is stepped and
+     *          fails with SQLITE_SCHEMA. A statement prepared before that step reads the column names and
+     *          types of the old schema, so a `SELECT *` would miss a column added by another connection.
+     *          Stepping a query on sqlite_master triggers the reload.
+     */
+    void reloadSchema() {
+        sqlite3* db = nativeDb();
+        sqlite3_stmt* stmt = nullptr;
+        if (sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM sqlite_master", -1, &stmt, nullptr) != SQLITE_OK) {
+            sqlite3_finalize(stmt);
+            throw std::runtime_error("schema reload: cannot prepare a query on sqlite_master");
+        }
+        while (sqlite3_step(stmt) == SQLITE_ROW) {
+        }
+        sqlite3_finalize(stmt);
+    }
+
+    /**
+     * @brief The native SQLite connection behind the Soci session.
+     * @throws std::runtime_error if the session is not an SQLite session.
+     */
+    sqlite3* nativeDb() {
+        auto* backend = dynamic_cast<soci::sqlite3_session_backend*>(session_->get_backend());
+        if (!backend) {
+            throw std::runtime_error("the session is not an SQLite session");
+        }
+        return reinterpret_cast<sqlite3*>(backend->conn_);
     }
 
     /**
@@ -396,11 +446,7 @@ private:
      * @throws std::runtime_error if the statement cannot be prepared or read.
      */
     int readSchemaVersion() {
-        auto* backend = dynamic_cast<soci::sqlite3_session_backend*>(session_->get_backend());
-        if (!backend) {
-            throw std::runtime_error("schema check: the session is not an SQLite session");
-        }
-        sqlite3* db = reinterpret_cast<sqlite3*>(backend->conn_);
+        sqlite3* db = nativeDb();
         sqlite3_stmt* stmt = nullptr;
         if (sqlite3_prepare_v2(db, "PRAGMA schema_version", -1, &stmt, nullptr) != SQLITE_OK) {
             sqlite3_finalize(stmt);

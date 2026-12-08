@@ -9,11 +9,24 @@ in the root `CMakeLists.txt`.
 
 ### Fixed
 
+- **DB:** after a schema change by another connection, `SELECT *` could miss a column that was added. The schema is now reloaded before the next statement is prepared.
 - **DB:** a cached SELECT returned values with the column types of the schema it was prepared under. After a schema change (also made by another connection to the same file) a TEXT value could come back as `0`. The cache is now emptied when `PRAGMA schema_version` changes, and cell types follow the storage class SQLite reports.
 - **DB:** a placeholder with no value was silently bound as NULL. It is now a `QueryFailed` error that names the parameter, and nothing is run.
 
+### Changed
+
+- **DB:** `Value` has a new alternative, `Blob` (`std::vector<std::byte>`), for BLOB columns and parameters. Code
+  that calls `std::visit` on a `Value` must handle it; code that uses `std::get_if` or `holds_alternative` is not
+  affected.
+
 ### Added
 
+- **DB:** `Record`: named values of one row. `set()` takes integers, bool, floating point, text, `Blob`, `Value`,
+  or an optional of these (empty = NULL). `get<T>(column)` returns `Result<T>` and reports a NULL, a type mismatch
+  or an out-of-range integer as an Error, without converting silently.
+- **DB:** `toRecords(const ResultSet&)` splits a result into records that share one column list. `Insert::values(record)`
+  inserts a record.
+- **DB:** BLOB support: BLOB columns and `Blob` parameters are read and written as bytes.
 - **DB:** `Transaction` RAII guard (`Transaction::begin(conn)`). It rolls back on destruction unless committed, and it is move-only. `commit()` and `rollback()` return `Result<void>`.
 - **DB:** `transaction(conn, work)` helper: commits when `work` returns success, rolls back on error or exception.
 

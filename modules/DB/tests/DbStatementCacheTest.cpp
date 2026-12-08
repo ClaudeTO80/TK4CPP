@@ -281,3 +281,31 @@ TEST(DbStatementCache, SchemaChangeFromAnotherConnectionIsSeen) {
     b->reset();
     std::filesystem::remove(path);
 }
+
+TEST(DbStatementCache, ColumnAddedByAnotherConnectionIsReturnedByCachedSelectStar) {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("tk4cpp_db_addcol_" + std::to_string(::getpid()) + ".db");
+    std::filesystem::remove(path);
+    const std::string settings = "db=" + path.string();
+    auto a = DB::connect({"sqlite3", settings});
+    auto b = DB::connect({"sqlite3", settings});
+    ASSERT_TRUE(a.has_value() && b.has_value());
+
+    ASSERT_TRUE((*a)->execute("CREATE TABLE t (v INTEGER)").has_value());
+    ASSERT_TRUE((*a)->execute("INSERT INTO t VALUES (1)").has_value());
+    ASSERT_TRUE((*a)->query("SELECT * FROM t").has_value());  // cached on connection a
+
+    ASSERT_TRUE((*b)->execute("ALTER TABLE t ADD COLUMN w TEXT").has_value());
+    ASSERT_TRUE((*b)->execute("INSERT INTO t (v, w) VALUES (2, 'two')").has_value());
+
+    auto rs = (*a)->query("SELECT * FROM t ORDER BY v");
+    ASSERT_TRUE(rs.has_value());
+    ASSERT_EQ(rs->columns.size(), 2u) << "the column added by another connection is missing";
+    ASSERT_EQ(rs->rows.size(), 2u);
+    ASSERT_EQ(rs->rows[1].size(), 2u);
+    EXPECT_EQ(std::get<std::string>(rs->rows[1][1]), "two");
+
+    a->reset();
+    b->reset();
+    std::filesystem::remove(path);
+}
