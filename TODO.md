@@ -1,6 +1,6 @@
 # TODO
 
-Open items for TK4CPP **1.2.1**. Derived from the *Known problems* section of `CLAUDE.md`
+Open items for TK4CPP **1.3.0**. Derived from the *Known problems* section of `CLAUDE.md`
 and from `docs/project/ROADMAP.md`. Each item states its closing criterion. Re-check an item
 before working on it: some entries were verified on earlier commits.
 
@@ -12,8 +12,10 @@ before working on it: some entries were verified on earlier commits.
    "module Utility requires module Thread" (checked 2026-12-06).
 2. ~~**Injectable JWT signing key.**~~ Closed: `JWTHandler::setSecretKey()` injects the key (min. 32 bytes,
    `std::expected` error on rejection); `create()` throws `std::logic_error` and `validate()` rejects tokens when no
-   key is set. No key literal remains in the module. The JWT test suite passes 12 of 12 in Debug with `-Werror`
-   and under ASan + UBSan (GCC 13.3, Linux).
+   key is set. No key literal remains in the module. Since 1.3.0 each key is locked in RAM and excluded from
+   core dumps under `KeyMemoryPolicy` (Linux). The JWT suite passes 46 of 46 as root and 48 of 48 unprivileged
+   in Debug with `-Werror`, shared and static, plus 2 of 2 timing tests with `TK4CPP_JWT_TIMING=1`, and
+   45 of 45 under ASan + UBSan (GCC 13.3, Linux).
 3. ~~**Scheduler in the root build.**~~ Closed: `Scheduler` is listed in `TK4CPP_KNOWN_MODULES` with
    `TK4CPP_MODULE_DEPENDS_SCHEDULER Thread`. Its 47 GoogleTest cases (SQLite persistence and crash
    recovery included) pass in `ctest` from the root build, repeated five times with no failure, and it
@@ -60,3 +62,10 @@ before working on it: some entries were verified on earlier commits.
 15. **TINYXML2 output encoding.** The backend writes UTF-8 only and `setEncoding()` changes only the
     declaration. *Closing criterion:* either transcode the output as libxml2 does, or reject encoding
     names other than UTF-8 and US-ASCII.
+
+16. **JWT key memory outside Linux.** `KeyMemoryPolicy::Require` fails on macOS, which has `mlock` but no
+    `MADV_DONTDUMP`, and no Windows protection (`VirtualLock`, dump exclusion) is implemented. *Closing criterion:*
+    a platform protection for each OS, or documented `BestEffort`-only behaviour there, verified on that OS.
+17. **JWT wipe not covered by a test.** Removing `OPENSSL_cleanse` from the key destructor is not caught
+    (mutation M4), because `munmap` also removes the bytes. *Closing criterion:* a test-only hook that
+    observes the key buffer before release, with a mutation test that fails when the wipe is removed.

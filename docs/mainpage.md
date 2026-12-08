@@ -10,7 +10,7 @@ libraries so that you do not have to learn each library's quirks.
   library, or both.
 * **CMake first** — configurable with CMake options, consumable with `find_package()`.
 
-Current version: **1.2.1**.
+Current version: **1.3.0**.
 
 ## Modules
 

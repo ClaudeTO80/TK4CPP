@@ -7,6 +7,8 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
 ### Added
 
 - **JWT:** key rotation with key ids. `addSigningKey(kid, key)` makes a new signing key current, and the
