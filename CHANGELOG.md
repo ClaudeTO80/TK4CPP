@@ -21,6 +21,13 @@ in the root `CMakeLists.txt`.
   regular file owned by the effective user, with no group or other permissions, and no symbolic link. Maximum
   size 4096 bytes. The read buffer is wiped after use. On other platforms they return `KeyError::Unsupported`.
 - **JWT:** `KeyError` values `FileError`, `InsecureFile` and `Unsupported`.
+- **JWT:** each signing key lives in its own anonymous page mapping on POSIX systems. The mapping is locked in
+  RAM with `mlock` and excluded from core dumps with `MADV_DONTDUMP` (Linux), when the policy allows it.
+- **JWT:** `KeyMemoryPolicy` (`BestEffort`, the default, or `Require`), set with `setKeyMemoryPolicy()` and read with
+  `keyMemoryPolicy()`. Under `Require` a key whose lock or dump exclusion fails is rejected. `isSigningKeyLocked()`
+  reports the state of the current key. `KeyError::MemoryLockFailed` is the rejection reason.
+- **JWT:** a dudect-style timing test of the signature comparison (Welch t-test, positive control with a naive
+  comparison). It runs only when `TK4CPP_JWT_TIMING=1` is set, because timing is sensitive to machine load.
 
 ### Changed
 
@@ -28,6 +35,12 @@ in the root `CMakeLists.txt`.
   jwt-cpp comparison loop. Tokens are accepted by jwt-cpp's HS256 verifier and vice versa (tested in both directions).
 - **JWT:** key bytes are wiped with `OPENSSL_cleanse` when a key is replaced or removed, once no copy remains.
 - **JWT:** requires OpenSSL 3.0 or newer (`find_package(OpenSSL 3.0)`).
+- **JWT:** the signature comparison is in `src/ConstantTime.h` (`detail::constantTimeEqual`), a private header, so the
+  timing test measures the code that `verify()` runs.
+- **JWT:** the `std::string` overloads of `setSecretKey()` and `addSigningKey()` wipe the key text on every return path,
+  including the rejection paths. Before, a key rejected for its length was not wiped.
+- **JWT:** the residue test scans /proc/self/maps again on every check, because the key page is mapped after the scanner
+  is built.
 - **JWT:** `validate()` now rethrows `std::bad_alloc` instead of returning `false`.
 
 ## [1.2.1] - 2026-12-07

@@ -195,11 +195,20 @@ by building and running as described under *Working rules*.
    with `std::expected<void, KeyError>` otherwise). No key literal remains in the module. Without a key,
    `create()` throws `std::logic_error` and `validate()` rejects every token. Key ids (`kid`) allow rotation
    (`addSigningKey` / `removeSigningKey`); keys are wiped with `OPENSSL_cleanse`; signatures are compared with
-   `CRYPTO_memcmp`; `generateSecretKey` and `deriveSecretKey` (HKDF) use OpenSSL; keys can come from a `std::span`
-   or an owner-private POSIX file. A test scans the writable memory of the process (Linux) and checks that the key
-   tail is gone after `clearSecretKey()`; a mutation without the wipe makes it fail. Verified: 42 of 42 JWT tests pass
-   (GCC 13.3, Linux, Debug with `-Werror`, and ASan + UBSan with leak detection; the HKDF output matches RFC 5869
-   test case 1; tokens are accepted by jwt-cpp's HS256 verifier and vice versa). Consumers need C++23 and OpenSSL 3.0+.
+   `CRYPTO_memcmp` through `src/ConstantTime.h`; `generateSecretKey` and `deriveSecretKey` (HKDF) use OpenSSL; keys
+   can come from a `std::span` or an owner-private POSIX file. Each key sits in its own page mapping, locked with
+   `mlock` and excluded from core dumps with `MADV_DONTDUMP` (Linux); `KeyMemoryPolicy::Require` rejects a key when
+   either fails. A residue test scans the writable memory of the process (Linux) and checks that the key tail is gone
+   after `clearSecretKey()`. Its sensitivity to the wipe is no longer proven: `munmap` removes the bytes too, so removing
+   the wipe alone is not caught (mutation M4). A timing test (`TK4CPP_JWT_TIMING=1`) compares first-byte and last-byte
+   mismatches with a Welch t-test: the constant-time comparison gives |t| 0.2 to 1.3, the naive positive control about
+   2000, threshold 4.5. Verified (GCC 13.3, Linux): Debug `-Werror`, 46 of 46 run as root, with 4 skipped (2 timing,
+   2 that need no `CAP_IPC_LOCK`); 48 of 48 as an unprivileged user (2 timing skipped), which exercises the
+   `Require` failure path; timing on, 2 of 2; static-only build, 46 of 46; ASan + UBSan + LeakSanitizer, 45 of 45 with
+   5 skipped. Under ASan the `VmLck` test is skipped: libasan intercepts `mlock()` and returns 0 without locking.
+   Mutations: a naive comparison fails the timing test; no `mlock` and no `MADV_DONTDUMP` each fail their test.
+   The HKDF output matches RFC 5869 test case 1, and tokens are accepted by jwt-cpp's HS256 verifier and vice versa.
+   Consumers need C++23 and OpenSSL 3.0+. Not verified: Windows, macOS, Clang, C++20.
 7. **Fixed 2026-12-06 (`chore/open-points-zip-scheduler-deps`):** `TK4CPP_MODULE_DEPENDS_UTILITY Thread` and `TK4CPP_MODULE_DEPENDS_SCHEDULER Thread` are declared, and Thread precedes Utility in `TK4CPP_KNOWN_MODULES`. Original description: `Utility → Thread` is missing from
    `TK4CPP_MODULE_DEPENDS_*` in the root `CMakeLists.txt`, which only declares `TK4CPP_MODULE_DEPENDS_XML`.
 8. **Metadata placeholders (still open, re-verified 2026-11-19).** The root `project()` has
@@ -231,6 +240,7 @@ by building and running as described under *Working rules*.
 | DB query builder, aliases / aggregates / GROUP BY / HAVING / subqueries (branch `feature/db-module`, 2026-12-07): shared, static with `-Werror`, static with ASan + UBSan, GCC 13.3, Ninja | build OK, 0 warnings; ctest 60 of 60 pass in each variant (47 + 13 new) |
 | DB, static, ASan + UBSan + LeakSanitizer (RelWithDebInfo) | build OK; 16 of 16 pass, no sanitizer report, no leak |
 | DB, static install + external consumer (`find_package(TK4CPP COMPONENTS DB)`) | configures, links and runs against the installed package; SQLite3 is resolved through the export |
+| JWT, shared Debug `-Werror`, static Debug `-Werror`, ASan+UBSan (2026-12-08, `main`) | 46/46 (root), 48/48 (unprivileged), 2/2 timing with `TK4CPP_JWT_TIMING=1`, 45/45 ASan; 0 sanitizer reports |
 | Installed package + consumer project | `TK4CPP::Encode` via `find_package(TK4CPP COMPONENTS Utility Encode Thread)` builds and runs; Logging/Process/Zip need the `*_DIR` workaround (2026-10-23, not re-run) |
 
 ## Tips for common tasks

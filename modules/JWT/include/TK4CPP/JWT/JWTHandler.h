@@ -40,6 +40,20 @@ namespace TK4CPP
 	namespace JWT
 	{
 		/**
+		 * @enum KeyMemoryPolicy
+		 * @brief How strictly the memory of a signing key must be protected.
+		 * @details
+		 * The protections are `mlock` (the key pages stay in RAM and are not swapped to disk) and
+		 * `MADV_DONTDUMP` (the key pages are left out of core dumps). Both are Linux and POSIX facilities.
+		 * The policy applies to the keys created after `JWTHandler::setKeyMemoryPolicy()` is called.
+		 */
+		enum class KeyMemoryPolicy
+		{
+			BestEffort,	///< Try both protections. A key whose lock fails is kept unlocked. See `JWTHandler::isSigningKeyLocked()`.
+			Require		///< Both protections must succeed. Otherwise the key is rejected with `KeyError::MemoryLockFailed`.
+		};
+
+		/**
 		 * @enum KeyError
 		 * @brief Reasons why a signing key is rejected by `JWTHandler::setSecretKey()`.
 		 */
@@ -53,7 +67,8 @@ namespace TK4CPP
 			KdfFailure,		///< OpenSSL could not derive the key (HKDF).
 			FileError,		///< The key file could not be opened, read, or is not a regular file, or is a symbolic link.
 			InsecureFile,	///< The key file is not owned by the effective user, or is readable by the group or others.
-			Unsupported		///< The key file loader is not available on this platform (it is POSIX-only).
+			Unsupported,		///< The key file loader is not available on this platform (it is POSIX-only).
+			MemoryLockFailed	///< The key memory could not be locked or excluded from core dumps, and the policy is `KeyMemoryPolicy::Require`.
 		};
 
 		/**
@@ -178,7 +193,9 @@ namespace TK4CPP
 			 * @post If the call succeeds, `hasSecretKey()` returns true.
 			 * @note The function does not check the entropy of the key. A key that is long but predictable
 			 * is accepted. Generate the key with a cryptographically secure random source.
-			 * @note The key is stored in ordinary memory and is not wiped when it is replaced or cleared.
+			 * @note The key is stored in its own page mapping, which is locked in RAM and excluded from core dumps
+			 * when the policy allows it, and it is wiped and unmapped when it is replaced or cleared. Set the policy with
+			 * `setKeyMemoryPolicy()` before the call.
 			 * @sa clearSecretKey(), hasSecretKey(), minSecretKeyBytes
 			 */
 			static std::expected<void, KeyError> setSecretKey(std::string key);
@@ -223,6 +240,33 @@ namespace TK4CPP
 			 * @post `hasSecretKey()` returns false.
 			 */
 			static void clearSecretKey() noexcept;
+
+				/**
+				 * @brief Sets the memory policy for the keys created from now on.
+				 * @details
+				 * `BestEffort` (the default) tries to lock the key pages and to exclude them from core dumps, and keeps the
+				 * key when either step fails. `Require` makes such a failure reject the key with `KeyError::MemoryLockFailed`.
+				 * Keys that already exist keep the protection they were created with.
+				 * @param policy The policy for later keys.
+				 * @note The lock is limited by `RLIMIT_MEMLOCK` for processes without `CAP_IPC_LOCK`. A `Require` key then
+				 * fails on such a system. `MADV_DONTDUMP` is available on Linux only, so `Require` fails on other platforms.
+				 * @sa keyMemoryPolicy(), isSigningKeyLocked()
+				 */
+				static void setKeyMemoryPolicy(KeyMemoryPolicy policy) noexcept;
+
+				/**
+				 * @brief Returns the memory policy for the keys created from now on.
+				 * @return The current policy. The default is `KeyMemoryPolicy::BestEffort`.
+				 */
+				static KeyMemoryPolicy keyMemoryPolicy() noexcept;
+
+				/**
+				 * @brief Tells whether the memory of the current signing key is locked in RAM.
+				 * @return True if a signing key is set and its pages were locked with `mlock` when it was created.
+				 * False when no key is set, or when the lock was not possible under the policy in force at creation.
+				 * @sa setKeyMemoryPolicy()
+				 */
+				static bool isSigningKeyLocked();
 
 			/**
 			 * @brief Adds a signing key with an id and makes it the key that signs new tokens.

@@ -297,10 +297,22 @@ auto sub = JWTHandler::deriveSecretKey(master, salt, "tk4cpp-jwt-v1", 32);   // 
 
 // Key from a file readable only by its owner (POSIX; mode 0600, not a symbolic link, at most 4096 bytes).
 JWTHandler::setSecretKeyFromFile("/etc/myapp/jwt.key");
+
+// Memory of the key: locked in RAM and excluded from core dumps (Linux). Require rejects a key that cannot be protected.
+JWTHandler::setKeyMemoryPolicy(TK4CPP::JWT::KeyMemoryPolicy::Require);
+auto r = JWTHandler::setSecretKey(secretFromYourStore);
+if (!r && r.error() == TK4CPP::JWT::KeyError::MemoryLockFailed)
+{
+    // Raise RLIMIT_MEMLOCK or grant CAP_IPC_LOCK, then retry.
+}
+bool locked = JWTHandler::isSigningKeyLocked();
 ```
 
 > **Security notes:** the module never embeds a key. The keys are wiped from memory when they are
-> replaced or removed, once no copy remains. Signatures are compared in constant time (`CRYPTO_memcmp`).
+> replaced or removed, once no copy remains. On POSIX systems each key sits in its own page, locked in RAM
+> with `mlock` and excluded from core dumps with `MADV_DONTDUMP` (Linux) under the default `BestEffort`
+> policy; `KeyMemoryPolicy::Require` makes either failure a rejection. Locking is limited by `RLIMIT_MEMLOCK`
+> for processes without `CAP_IPC_LOCK`. Signatures are compared in constant time (`CRYPTO_memcmp`).
 > Changing the key invalidates every token signed with the previous one. `create()` throws
 > `std::logic_error` when no key is set, and `validate()` rejects every token in that state. The
 > legacy key from `setSecretKey()` has the empty id: tokens it signs have no `kid` header, and it stays

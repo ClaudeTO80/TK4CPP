@@ -7,7 +7,8 @@
  *
  * Three OpenSSL facilities are used here, all in this file and none in the public header:
  * - `EVP_MAC` (HMAC-SHA256) computes the signature, through the custom algorithm `Hs256ConstantTime`.
- * - `CRYPTO_memcmp` compares the signature in constant time. The jwt-cpp comparison is a plain loop.
+ * - `CRYPTO_memcmp`, reached through `detail::constantTimeEqual()` in `ConstantTime.h`, compares the signature
+ *   in constant time. The jwt-cpp comparison is a plain loop.
  * - `OPENSSL_cleanse` wipes key bytes when a key is replaced or cleared. `RAND_bytes` generates keys and
  *   `EVP_KDF` (HKDF) derives sub-keys.
  *
@@ -15,6 +16,10 @@
  * `setSecretKey()`: tokens made with it carry no `kid` header. Each key is a `SecretKey` owned through a
  * `std::shared_ptr`, so the copies that jwt-cpp makes of the algorithm object share one buffer, and that
  * buffer is wiped once when the last copy is destroyed.
+ *
+ * On POSIX systems each key lives in its own anonymous page mapping. The mapping is excluded from core dumps
+ * with `MADV_DONTDUMP` when the platform has it, and it is locked in RAM with `mlock`. Whether these protections
+ * are required or only attempted is set by `KeyMemoryPolicy` (see `JWTHandler::setKeyMemoryPolicy()`).
  *
  * Key bytes enter the module through `std::span`, so the caller does not need a `std::string` copy. A key
  * file is read straight into a buffer that is wiped after the key is installed. On POSIX systems the file
@@ -26,9 +31,11 @@
 #include "TK4CPP/JWT/JWTHandler.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -44,6 +51,7 @@
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <fcntl.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -58,6 +66,8 @@
 
 #include "jwt-cpp/jwt.h"
 
+#include "ConstantTime.h"
+
 using namespace TK4CPP;
 using namespace TK4CPP::JWT;
 
@@ -66,59 +76,173 @@ namespace
 	/// Largest key file accepted by the file loaders, in bytes.
 	constexpr std::uintmax_t kMaxKeyFileBytes = 4096;
 
+	/// Memory policy applied to keys created from now on. Read once per key creation.
+	std::atomic<KeyMemoryPolicy> g_keyMemoryPolicy{ KeyMemoryPolicy::BestEffort };
+
 	/**
 	 * @class SecretKey
-	 * @brief Owns the bytes of one HMAC key and wipes them when it is destroyed.
+	 * @brief Owns the bytes of one HMAC key, wipes them when it is destroyed, and applies the memory policy.
 	 * @details
-	 * The bytes are copied from the source, and a source string is wiped at once, so the key exists in one
-	 * buffer only. The class is not copyable. Copies of the key are made by sharing `SecretKeyPtr`.
+	 * On POSIX systems the bytes live in an anonymous page mapping, which is what allows `mlock` and
+	 * `MADV_DONTDUMP` to act on them. On other systems they live in a heap vector and no lock is taken.
+	 * The mapping is wiped and then released in the destructor. The class is not copyable. Copies of the key
+	 * are made by sharing `SecretKeyPtr`.
 	 */
 	class SecretKey final
 	{
 	public:
 		/**
-		 * @brief Copies the bytes of @p source and wipes @p source.
-		 * @param source The key text. It is empty after this call.
+		 * @brief Allocates a key buffer, applies the memory policy, and copies @p source into the buffer.
+		 * @details The key bytes are copied only after the policy has been applied. A key rejected by the policy
+		 * therefore never holds the bytes, and the buffer is wiped when the failed object is destroyed.
+		 * @param source The key bytes. They are copied and the source is not changed.
+		 * @param policy `BestEffort` keeps the key when the lock or the dump exclusion fails. `Require` rejects it.
+		 * @return The key, or `KeyError::MemoryLockFailed` when `policy` is `Require` and the protection is not in place.
+		 * @throws std::bad_alloc If the mapping cannot be created.
 		 */
-		explicit SecretKey(std::string& source)
-			: m_bytes(source.begin(), source.end())
+		static std::expected<std::shared_ptr<const SecretKey>, KeyError> create(std::span<const std::byte> source,
+			KeyMemoryPolicy policy)
 		{
-			OPENSSL_cleanse(source.data(), source.size());
-			source.clear();
-		}
+			auto key = std::shared_ptr<SecretKey>(new SecretKey(source.size()));
+			if (auto memory = key->allocate(policy); !memory)
+				return std::unexpected(memory.error());
 
-		/**
-		 * @brief Copies the bytes of @p source. The source is owned by the caller and is not changed.
-		 * @param source The key bytes.
-		 */
-		explicit SecretKey(std::span<const std::byte> source)
-			: m_bytes(reinterpret_cast<const unsigned char*>(source.data()),
-				reinterpret_cast<const unsigned char*>(source.data()) + source.size())
-		{
+			std::memcpy(key->m_data, source.data(), source.size());
+			return key;
 		}
 
 		SecretKey(const SecretKey&) = delete;
 		SecretKey& operator=(const SecretKey&) = delete;
 
-		/// @brief Wipes the key bytes with `OPENSSL_cleanse`, which the compiler may not remove.
+		/**
+		 * @brief Wipes the key bytes with `OPENSSL_cleanse`, unlocks and unmaps the buffer.
+		 * @details The wipe comes first, while the buffer is still mapped and locked. `OPENSSL_cleanse` is not
+		 * removed by the compiler.
+		 */
 		~SecretKey()
 		{
-			OPENSSL_cleanse(m_bytes.data(), m_bytes.size());
+			if (m_data != nullptr)
+				OPENSSL_cleanse(m_data, m_size);
+
+#if defined(__unix__) || defined(__APPLE__)
+			if (m_mapBytes != 0)
+			{
+				if (m_locked)
+					::munlock(m_data, m_mapBytes);
+				::munmap(m_data, m_mapBytes);
+			}
+#endif
 		}
 
 		/// @return Pointer to the first key byte.
-		const unsigned char* data() const noexcept { return m_bytes.data(); }
+		const unsigned char* data() const noexcept { return m_data; }
 
 		/// @return Number of key bytes.
-		std::size_t size() const noexcept { return m_bytes.size(); }
+		std::size_t size() const noexcept { return m_size; }
+
+		/// @return True if the buffer is locked in RAM with `mlock`.
+		bool locked() const noexcept { return m_locked; }
 
 	private:
-		/// Key bytes. Wiped in the destructor.
-		std::vector<unsigned char> m_bytes;
+		/**
+		 * @brief Sets the size. The buffer is allocated by `allocate()`.
+		 * @param size The number of key bytes.
+		 */
+		explicit SecretKey(std::size_t size)
+			: m_size(size)
+		{
+		}
+
+		/**
+		 * @brief Allocates the buffer and applies the policy.
+		 * @param policy The memory policy. See `create()`.
+		 * @return An empty value, or `KeyError::MemoryLockFailed` under `Require` when a protection is missing.
+		 * @throws std::bad_alloc If `mmap` fails.
+		 */
+		std::expected<void, KeyError> allocate(KeyMemoryPolicy policy)
+		{
+#if defined(__unix__) || defined(__APPLE__)
+			const auto page = static_cast<std::size_t>(::sysconf(_SC_PAGESIZE));
+			m_mapBytes = (m_size + page - 1) / page * page;
+
+			void* mapping = ::mmap(nullptr, m_mapBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+			if (mapping == MAP_FAILED)
+			{
+				m_mapBytes = 0;
+				throw std::bad_alloc();
+			}
+			m_data = static_cast<unsigned char*>(mapping);
+
+			const bool dumpExcluded = excludeFromDumps(m_data, m_mapBytes);
+			m_locked = ::mlock(m_data, m_mapBytes) == 0;
+			if (policy == KeyMemoryPolicy::Require && (!m_locked || !dumpExcluded))
+				return std::unexpected(KeyError::MemoryLockFailed);
+#else
+			m_heap.assign(m_size, 0);
+			m_data = m_heap.data();
+			if (policy == KeyMemoryPolicy::Require)
+				return std::unexpected(KeyError::MemoryLockFailed);
+#endif
+			return {};
+		}
+
+#if defined(__unix__) || defined(__APPLE__)
+		/**
+		 * @brief Asks the kernel to leave the mapping out of core dumps.
+		 * @param p First byte of the mapping.
+		 * @param n Length of the mapping in bytes, a whole number of pages.
+		 * @return True if `MADV_DONTDUMP` was applied. False when the platform does not define it, or the call fails.
+		 */
+		static bool excludeFromDumps(void* p, std::size_t n) noexcept
+		{
+#if defined(MADV_DONTDUMP)
+			return ::madvise(p, n, MADV_DONTDUMP) == 0;
+#else
+			(void)p;
+			(void)n;
+			return false;
+#endif
+		}
+#endif
+
+		/// Number of key bytes.
+		std::size_t m_size = 0;
+		/// Bytes mapped on POSIX systems, a whole number of pages. Zero when no mapping exists.
+		std::size_t m_mapBytes = 0;
+		/// First key byte: inside the mapping on POSIX systems, inside `m_heap` otherwise.
+		unsigned char* m_data = nullptr;
+		/// True when `mlock` succeeded.
+		bool m_locked = false;
+		/// Storage on systems without `mmap`. Unused on POSIX systems.
+		std::vector<unsigned char> m_heap;
 	};
 
 	/// Shared, immutable ownership of one key. Copies of an algorithm object share it.
 	using SecretKeyPtr = std::shared_ptr<const SecretKey>;
+
+	/**
+	 * @class StringWiper
+	 * @brief Wipes a string with `OPENSSL_cleanse` when it goes out of scope.
+	 * @details Used for key text passed by value to the `std::string` overloads, so that the text is wiped on
+	 * every return path, including the rejection paths.
+	 */
+	class StringWiper final
+	{
+	public:
+		/// @param text The string to wipe when this object is destroyed.
+		explicit StringWiper(std::string& text) noexcept : m_text(text) {}
+		StringWiper(const StringWiper&) = delete;
+		StringWiper& operator=(const StringWiper&) = delete;
+		/// Wipes the characters and then empties the string.
+		~StringWiper()
+		{
+			OPENSSL_cleanse(m_text.data(), m_text.size());
+			m_text.clear();
+		}
+	private:
+		/// The string being wiped.
+		std::string& m_text;
+	};
 
 	/**
 	 * @class Hs256ConstantTime
@@ -189,8 +313,8 @@ namespace
 		 * @param signature The signature from the token, raw bytes.
 		 * @param ec Set to `invalid_signature` when the signature does not match, or to a generation error.
 		 * @note The lengths are compared first. A length difference is not secret, since the MAC length is
-		 * fixed for HS256. The bytes are then compared with `CRYPTO_memcmp`, which does not stop at the
-		 * first difference.
+		 * fixed for HS256. The bytes are then compared by `detail::constantTimeEqual()`, which does not stop at
+		 * the first difference.
 		 */
 		void verify(const std::string& data, const std::string& signature, std::error_code& ec) const
 		{
@@ -199,7 +323,7 @@ namespace
 				return;
 
 			if (expected.size() != signature.size()
-				|| CRYPTO_memcmp(expected.data(), signature.data(), expected.size()) != 0)
+				|| !TK4CPP::JWT::detail::constantTimeEqual(expected.data(), signature.data(), expected.size()))
 			{
 				ec = jwt::error::signature_verification_error::invalid_signature;
 			}
@@ -268,6 +392,26 @@ namespace
 		if (size < JWTHandler::minSecretKeyBytes)
 			return std::unexpected(KeyError::TooShort);
 		return {};
+	}
+
+	/**
+	 * @brief Creates a key with the policy in force.
+	 * @param bytes The key bytes, already checked by the caller.
+	 * @return The key, or `KeyError::MemoryLockFailed` under `KeyMemoryPolicy::Require`.
+	 */
+	std::expected<SecretKeyPtr, KeyError> makeKey(std::span<const std::byte> bytes)
+	{
+		return SecretKey::create(bytes, g_keyMemoryPolicy.load());
+	}
+
+	/**
+	 * @brief Views a string as a span of bytes.
+	 * @param text The string to view. It must outlive the span.
+	 * @return A span over the characters of @p text.
+	 */
+	std::span<const std::byte> stringBytes(const std::string& text) noexcept
+	{
+		return { reinterpret_cast<const std::byte*>(text.data()), text.size() };
 	}
 
 	/**
@@ -378,26 +522,61 @@ namespace
 std::chrono::duration<int> JWTHandler::m_tokenDuration{ std::chrono::hours(24) };
 
  // Implementation:
- // Checks the length, then copies the key into a `SecretKey`, which wipes the source string. The keyring is
- // replaced with the legacy key. A rejected key leaves the keyring unchanged.
+ // Sets the memory policy used by keys created from now on. An atomic store, so it may be called at any time.
+void JWTHandler::setKeyMemoryPolicy(KeyMemoryPolicy policy) noexcept
+{
+	g_keyMemoryPolicy.store(policy);
+}
+
+ // Implementation:
+ // Atomic load of the policy. The value applies to the next key that is created.
+KeyMemoryPolicy JWTHandler::keyMemoryPolicy() noexcept
+{
+	return g_keyMemoryPolicy.load();
+}
+
+ // Implementation:
+ // Reads the current signing key under `g_keyMutex` and asks it whether its buffer is locked. False when no
+ // signing key is set.
+bool JWTHandler::isSigningKeyLocked()
+{
+	std::lock_guard<std::mutex> lock(g_keyMutex);
+	if (!g_keyring.currentKid)
+		return false;
+
+	return g_keyring.keys.at(*g_keyring.currentKid)->locked();
+}
+
+ // Implementation:
+ // Checks the length, then creates the key from the string bytes. The string is wiped on every path by
+ // `StringWiper`, including the rejection path. The keyring is replaced with the legacy key.
 std::expected<void, KeyError> JWTHandler::setSecretKey(std::string key)
 {
+	StringWiper wipe(key);
 	if (auto check = checkKeyBytes(key.size()); !check)
 		return check;
 
-	installLegacyKey(std::make_shared<SecretKey>(key));
+	auto made = makeKey(stringBytes(key));
+	if (!made)
+		return std::unexpected(made.error());
+
+	installLegacyKey(std::move(*made));
 	return {};
 }
 
  // Implementation:
- // Checks the length, then copies the bytes into a `SecretKey`. The caller's span is not changed or wiped.
+ // Checks the length, then creates the key from the bytes. The caller's span is not changed or wiped.
  // The keyring is replaced with the legacy key.
 std::expected<void, KeyError> JWTHandler::setSecretKey(std::span<const std::byte> key)
 {
 	if (auto check = checkKeyBytes(key.size()); !check)
 		return check;
 
-	installLegacyKey(std::make_shared<SecretKey>(key));
+	auto made = makeKey(key);
+	if (!made)
+		return std::unexpected(made.error());
+
+	installLegacyKey(std::move(*made));
 	return {};
 }
 
@@ -416,16 +595,22 @@ std::expected<void, KeyError> JWTHandler::setSecretKeyFromFile(const std::filesy
 }
 
  // Implementation:
- // Checks the id and the key, then stores the key under the id and makes it the signing key. Keys with other
- // ids stay in the keyring, so tokens they signed still verify until `removeSigningKey()`.
+ // Wipes the id-and-key text on every path, checks the id and the key, then creates the key and stores it under
+ // the id as the signing key. Keys with other ids stay in the keyring, so tokens they signed still verify until
+ // `removeSigningKey()`.
 std::expected<void, KeyError> JWTHandler::addSigningKey(std::string kid, std::string key)
 {
+	StringWiper wipe(key);
 	if (kid.empty() || kid.size() > 256)
 		return std::unexpected(KeyError::InvalidKeyId);
 	if (auto check = checkKeyBytes(key.size()); !check)
 		return check;
 
-	installSigningKey(std::move(kid), std::make_shared<SecretKey>(key));
+	auto made = makeKey(stringBytes(key));
+	if (!made)
+		return std::unexpected(made.error());
+
+	installSigningKey(std::move(kid), std::move(*made));
 	return {};
 }
 
@@ -438,7 +623,11 @@ std::expected<void, KeyError> JWTHandler::addSigningKey(std::string kid, std::sp
 	if (auto check = checkKeyBytes(key.size()); !check)
 		return check;
 
-	installSigningKey(std::move(kid), std::make_shared<SecretKey>(key));
+	auto made = makeKey(key);
+	if (!made)
+		return std::unexpected(made.error());
+
+	installSigningKey(std::move(kid), std::move(*made));
 	return {};
 }
 
@@ -475,8 +664,8 @@ bool JWTHandler::removeSigningKey(const std::string& kid)
 }
 
  // Implementation:
- // Empties the keyring and the signing key id under `g_keyMutex`. The key objects are wiped when their
- // last owner releases them, which may be later if a copy of an algorithm object still exists.
+ // Empties the keyring and the signing key id under `g_keyMutex`. The key objects are wiped and unmapped when
+ // their last owner releases them, which may be later if a copy of an algorithm object still exists.
 void JWTHandler::clearSecretKey() noexcept
 {
 	std::lock_guard<std::mutex> lock(g_keyMutex);

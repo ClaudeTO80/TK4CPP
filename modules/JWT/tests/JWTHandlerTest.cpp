@@ -19,8 +19,13 @@
 #include "jwt-cpp/jwt.h"
 #include "TK4CPP/JWT/JWTHandler.h"
 
+#if defined(__linux__)
+#include <sys/resource.h>
+#endif
+
 using TK4CPP::JWT::JWTHandler;
 using TK4CPP::JWT::KeyError;
+using TK4CPP::JWT::KeyMemoryPolicy;
 
 namespace
 {
@@ -58,13 +63,14 @@ namespace
 
 /**
  * @brief Fixture that sets a known key before each test and clears the keyring afterwards.
- * @details The keyring is process-wide state, so each test starts from a known state.
+ * @details The keyring and the memory policy are process-wide state, so each test starts from a known state.
  */
 class JWTHandlerKey : public ::testing::Test
 {
 protected:
 	void SetUp() override
 	{
+		JWTHandler::setKeyMemoryPolicy(KeyMemoryPolicy::BestEffort);
 		JWTHandler::clearSecretKey();
 		ASSERT_TRUE(JWTHandler::setSecretKey(kKey).has_value());
 	}
@@ -72,6 +78,7 @@ protected:
 	void TearDown() override
 	{
 		JWTHandler::clearSecretKey();
+		JWTHandler::setKeyMemoryPolicy(KeyMemoryPolicy::BestEffort);
 	}
 };
 
@@ -534,6 +541,194 @@ TEST(JWTHandlerFile, AddSigningKeyFromFileWritesKid)
 #endif
 
 // ----------------------------------------------------------------------------
+//  Memory protection of the key (Linux): mlock, MADV_DONTDUMP, policy
+// ----------------------------------------------------------------------------
+
+#if defined(__linux__)
+
+namespace
+{
+	/// Bit of CAP_IPC_LOCK in the effective capability set (linux/capability.h).
+	constexpr std::uint64_t kCapIpcLock = std::uint64_t{1} << 14;
+
+	/// Reads one `Name: value kB` field of /proc/self/status, in kilobytes. Returns 0 when the field is absent.
+	std::uint64_t statusKilobytes(const std::string& field)
+	{
+		std::ifstream in("/proc/self/status");
+		std::string line;
+		while (std::getline(in, line))
+		{
+			if (line.rfind(field + ":", 0) == 0)
+				return std::stoull(line.substr(field.size() + 1));
+		}
+		return 0;
+	}
+
+	/// True when the effective capabilities of this process include CAP_IPC_LOCK, which lets mlock exceed RLIMIT_MEMLOCK.
+	bool hasIpcLockCapability()
+	{
+		std::ifstream in("/proc/self/status");
+		std::string line;
+		while (std::getline(in, line))
+		{
+			if (line.rfind("CapEff:", 0) == 0)
+				return (std::stoull(line.substr(7), nullptr, 16) & kCapIpcLock) != 0;
+		}
+		return false;
+	}
+
+	/// True when this process can lock at least one page: through CAP_IPC_LOCK, or a soft RLIMIT_MEMLOCK of one page or more.
+	bool mayLockMemory()
+	{
+		if (hasIpcLockCapability())
+			return true;
+		rlimit limit{};
+		return ::getrlimit(RLIMIT_MEMLOCK, &limit) == 0 && limit.rlim_cur >= 4096;
+	}
+
+	/// Counts the mappings whose VmFlags include `dd` (VM_DONTDUMP) in /proc/self/smaps.
+	std::size_t dontDumpMappings()
+	{
+		std::ifstream in("/proc/self/smaps");
+		std::string line;
+		std::size_t count = 0;
+		while (std::getline(in, line))
+		{
+			if (line.rfind("VmFlags:", 0) != 0)
+				continue;
+			std::istringstream flags(line.substr(8));
+			std::string flag;
+			while (flags >> flag)
+			{
+				if (flag == "dd")
+				{
+					++count;
+					break;
+				}
+			}
+		}
+		return count;
+	}
+
+	/**
+	 * @class MemlockLimitGuard
+	 * @brief Sets the soft RLIMIT_MEMLOCK for the lifetime of the object and restores it afterwards.
+	 */
+	class MemlockLimitGuard final
+	{
+	public:
+		/// @param soft The new soft limit, in bytes.
+		explicit MemlockLimitGuard(rlim_t soft)
+		{
+			::getrlimit(RLIMIT_MEMLOCK, &m_saved);
+			rlimit lowered = m_saved;
+			lowered.rlim_cur = soft;
+			::setrlimit(RLIMIT_MEMLOCK, &lowered);
+		}
+		MemlockLimitGuard(const MemlockLimitGuard&) = delete;
+		MemlockLimitGuard& operator=(const MemlockLimitGuard&) = delete;
+		/// Restores the saved limit.
+		~MemlockLimitGuard() { ::setrlimit(RLIMIT_MEMLOCK, &m_saved); }
+	private:
+		/// The limit in force before the guard lowered it.
+		rlimit m_saved{};
+	};
+}
+
+TEST(JWTHandlerMemory, DefaultKeyMemoryPolicyIsBestEffortAndSettable)
+{
+	EXPECT_EQ(JWTHandler::keyMemoryPolicy(), KeyMemoryPolicy::BestEffort);
+	JWTHandler::setKeyMemoryPolicy(KeyMemoryPolicy::Require);
+	EXPECT_EQ(JWTHandler::keyMemoryPolicy(), KeyMemoryPolicy::Require);
+	JWTHandler::setKeyMemoryPolicy(KeyMemoryPolicy::BestEffort);
+}
+
+// Detects AddressSanitizer for GCC (__SANITIZE_ADDRESS__) and Clang (__has_feature). The nested #if keeps
+// GCC from parsing __has_feature(...) when it is not a macro.
+#if defined(__SANITIZE_ADDRESS__)
+#define TK4CPP_TEST_ASAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define TK4CPP_TEST_ASAN 1
+#endif
+#endif
+
+TEST_F(JWTHandlerKey, LockedSigningKeyIsCountedInVmLck)
+{
+#if defined(TK4CPP_TEST_ASAN)
+	GTEST_SKIP() << "AddressSanitizer intercepts libc mlock(): it returns 0 without locking, so VmLck cannot show the lock. "
+		"The plain build checks this test.";
+#endif
+	JWTHandler::clearSecretKey();
+	if (!mayLockMemory())
+		GTEST_SKIP() << "this process may not lock memory (no CAP_IPC_LOCK and RLIMIT_MEMLOCK below one page)";
+
+	const auto before = statusKilobytes("VmLck");
+	ASSERT_TRUE(JWTHandler::setSecretKey(residueKeySpan()).has_value());
+	EXPECT_TRUE(JWTHandler::isSigningKeyLocked());
+	EXPECT_GE(statusKilobytes("VmLck"), before + 4) << "the key page is not counted as locked memory";
+
+	JWTHandler::clearSecretKey();
+	EXPECT_FALSE(JWTHandler::isSigningKeyLocked());
+	EXPECT_EQ(statusKilobytes("VmLck"), before) << "munlock did not run when the key was released";
+}
+
+TEST_F(JWTHandlerKey, KeyMappingIsExcludedFromCoreDumps)
+{
+	JWTHandler::clearSecretKey();
+	const auto before = dontDumpMappings();
+	ASSERT_TRUE(JWTHandler::setSecretKey(residueKeySpan()).has_value());
+	EXPECT_EQ(dontDumpMappings(), before + 1) << "MADV_DONTDUMP is not applied to the key mapping";
+
+	JWTHandler::clearSecretKey();
+	EXPECT_EQ(dontDumpMappings(), before) << "the key mapping was not released";
+}
+
+TEST_F(JWTHandlerKey, RequireSucceedsWhenMemoryCanBeLocked)
+{
+	JWTHandler::clearSecretKey();
+	if (!mayLockMemory())
+		GTEST_SKIP() << "this process may not lock memory (no CAP_IPC_LOCK and RLIMIT_MEMLOCK below one page)";
+
+	JWTHandler::setKeyMemoryPolicy(KeyMemoryPolicy::Require);
+	ASSERT_TRUE(JWTHandler::setSecretKey(residueKeySpan()).has_value());
+	EXPECT_TRUE(JWTHandler::isSigningKeyLocked());
+}
+
+TEST_F(JWTHandlerKey, RequireFailsWhenMemoryCannotBeLocked)
+{
+	if (hasIpcLockCapability())
+		GTEST_SKIP() << "CAP_IPC_LOCK lets mlock ignore RLIMIT_MEMLOCK; this case needs a process without it";
+
+	JWTHandler::clearSecretKey();
+	MemlockLimitGuard limit(0);
+	JWTHandler::setKeyMemoryPolicy(KeyMemoryPolicy::Require);
+
+	const auto before = statusKilobytes("VmLck");
+	const auto result = JWTHandler::setSecretKey(residueKeySpan());
+	ASSERT_FALSE(result.has_value());
+	EXPECT_EQ(result.error(), KeyError::MemoryLockFailed);
+	EXPECT_FALSE(JWTHandler::hasSecretKey()) << "a rejected key must not be installed";
+	EXPECT_EQ(statusKilobytes("VmLck"), before);
+}
+
+TEST_F(JWTHandlerKey, BestEffortKeepsTheKeyWhenLockingFails)
+{
+	if (hasIpcLockCapability())
+		GTEST_SKIP() << "CAP_IPC_LOCK lets mlock ignore RLIMIT_MEMLOCK; this case needs a process without it";
+
+	JWTHandler::clearSecretKey();
+	MemlockLimitGuard limit(0);
+	JWTHandler::setKeyMemoryPolicy(KeyMemoryPolicy::BestEffort);
+
+	ASSERT_TRUE(JWTHandler::setSecretKey(residueKeySpan()).has_value());
+	EXPECT_FALSE(JWTHandler::isSigningKeyLocked());
+	EXPECT_TRUE(JWTHandler::validate(JWTHandler::create("alice", {})));
+}
+
+#endif
+
+// ----------------------------------------------------------------------------
 //  Residue of key bytes after clearSecretKey() (Linux: scans /proc/self/mem)
 // ----------------------------------------------------------------------------
 
@@ -545,10 +740,10 @@ namespace
 	 * @class WritableMemoryScanner
 	 * @brief Searches the writable memory of this process for a byte pattern.
 	 * @details
-	 * The scanner reads the writable mappings listed in /proc/self/maps through /proc/self/mem. Everything it
-	 * needs is allocated in the constructor, before any key is set, so scanning does not allocate on the heap.
-	 * An allocation during the scan could reuse a freed key chunk and hide a leak, and it would also make
-	 * the scan itself a source of copies.
+	 * The scanner reads the writable mappings listed in /proc/self/maps through /proc/self/mem. The mappings are
+	 * read again on every call to `count()`, because the key lives in a page mapping created after the scanner
+	 * is constructed. The key is not on the heap, so this scan may allocate without hiding a key copy. The read
+	 * buffer is allocated once, in the constructor.
 	 */
 	class WritableMemoryScanner final
 	{
@@ -563,44 +758,21 @@ namespace
 			: m_mem("/proc/self/mem", std::ios::binary)
 			, m_buffer(kChunk)
 		{
-			std::ifstream maps("/proc/self/maps");
-			m_readable = maps.good() && m_mem.good();
-			if (!m_readable)
-				return;
-
-			m_ranges.reserve(512);
-			std::string line;
-			while (std::getline(maps, line))
-			{
-				std::istringstream in(line);
-				std::string range;
-				std::string perms;
-				in >> range >> perms;
-				if (perms.size() < 2 || perms[0] != 'r' || perms[1] != 'w')
-					continue;
-				const auto dash = range.find('-');
-				if (dash == std::string::npos)
-					continue;
-				const auto start = std::stoull(range.substr(0, dash), nullptr, 16);
-				const auto end = std::stoull(range.substr(dash + 1), nullptr, 16);
-				if (end - start > kMaxMappingBytes)
-					continue;
-				m_ranges.emplace_back(start, end);
-			}
+			m_readable = m_mem.good() && std::ifstream("/proc/self/maps").good();
 		}
 
 		/// @return False if /proc/self/maps or /proc/self/mem could not be opened.
 		bool readable() const noexcept { return m_readable; }
 
 		/**
-		 * @brief Counts occurrences of a pattern in the writable mappings.
-		 * @param pattern The bytes to search for. Passed as a pointer, so it is not copied to the heap.
+		 * @brief Counts occurrences of a pattern in the writable mappings, as they are now.
+		 * @param pattern The bytes to search for.
 		 * @param size The pattern length.
 		 * @return The number of matches. Unreadable parts of a mapping are skipped.
-		 * @note This function does not allocate memory.
 		 */
 		std::size_t count(const unsigned char* pattern, std::size_t size)
 		{
+			loadWritableRanges();
 			std::size_t total = 0;
 			for (const auto& [start, end] : m_ranges)
 			{
@@ -622,7 +794,32 @@ namespace
 		}
 
 	private:
-		/// Counts matches of @p pattern in a buffer. Does not allocate.
+		/// Reads the writable mappings of /proc/self/maps into `m_ranges`.
+		void loadWritableRanges()
+		{
+			m_ranges.clear();
+			std::ifstream maps("/proc/self/maps");
+			std::string line;
+			while (std::getline(maps, line))
+			{
+				std::istringstream in(line);
+				std::string range;
+				std::string perms;
+				in >> range >> perms;
+				if (perms.size() < 2 || perms[0] != 'r' || perms[1] != 'w')
+					continue;
+				const auto dash = range.find('-');
+				if (dash == std::string::npos)
+					continue;
+				const auto start = std::stoull(range.substr(0, dash), nullptr, 16);
+				const auto end = std::stoull(range.substr(dash + 1), nullptr, 16);
+				if (end - start > kMaxMappingBytes)
+					continue;
+				m_ranges.emplace_back(start, end);
+			}
+		}
+
+		/// Counts matches of @p pattern in a buffer.
 		static std::size_t countOccurrences(const char* data, std::size_t length, const unsigned char* pattern, std::size_t size)
 		{
 			if (size == 0 || length < size)
@@ -643,7 +840,7 @@ namespace
 		std::ifstream m_mem;
 		/// Read buffer, allocated once in the constructor.
 		std::vector<char> m_buffer;
-		/// Writable mappings as [start, end) address pairs.
+		/// Writable mappings as [start, end) address pairs, refreshed by each `count()`.
 		std::vector<std::pair<std::uintptr_t, std::uintptr_t>> m_ranges;
 		/// Whether the scanner can read this process's memory.
 		bool m_readable = false;
