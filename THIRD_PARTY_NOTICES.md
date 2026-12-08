@@ -53,6 +53,12 @@ TK4CPP itself is MIT licensed (see `LICENSE`). It bundles or uses the following 
 - Used by: SOCI, header-only: its code is compiled into the SOCI objects that `DB` links, and no fmt header
   is part of the public API
 
+## rapidcsv 9.09 (vendored in `3rdParty/rapidcsv`, fork `ClaudeTO80/rapidcsv` of `d99kris/rapidcsv`)
+
+- Project: https://github.com/d99kris/rapidcsv
+- License: BSD-3-Clause, Copyright (c) 2017 Kristofer Berggren (full text in `3rdParty/rapidcsv/LICENSE`)
+- Used by: `CSV` module (`src/backend/RapidCsvBackend.cpp`, implementation detail, no rapidcsv header is part of the public API)
+
 ## GoogleTest 1.15.2 (tests only, downloaded at configure time, not distributed)
 
 - Project: https://github.com/google/googletest

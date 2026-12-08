@@ -135,6 +135,7 @@ and say so.
 | Thread | `TK4CPP::TP` | `TK4CPP/ThreadPool/*.h` | Threads | CMake target is `TK4CPP::Thread`; macro is `TK4CPP_TP_API` |
 | Zip | `Zip` | `ZipWrapper/{Zip,HighLevel,Export}.h` | libzip ≥ 1.11 |
 | JSON | `TK4CPP::JSON` | `TK4CPP/JSON/{Json,Value,Error}.h` | none (jsoncpp, picojson or nlohmann/json, chosen by `TK4CPP_JSON_BACKEND`, private) | framework-native |
+| CSV | `TK4CPP::CSV` | `TK4CPP/CSV/{Table,Error}.h` | none (rapidcsv, vendored in `3rdParty/rapidcsv`, private) | framework-native; header-only dependency compiled as a private backend |
 | Scheduler | `TK4CPP::Scheduler` | `TK4CPP/Scheduler/*.h` | Thread; SQLite3 (system package) | framework-native; in the root build since 2026-12-06 | Core RAII layer plus high-level API; `docs/snippets` are built as tests |
 | DB | `TK4CPP::DB` | `TK4CPP/DB/{DB,Connection,Value,Error}.h` | none at the API level; Soci (vendored in `3rdParty/soci`, static, private) and SQLite3 (system) | framework-native; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`) |
 

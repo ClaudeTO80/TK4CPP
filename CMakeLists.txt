@@ -67,6 +67,7 @@ set(TK4CPP_KNOWN_MODULES
     DataLayer
     Encode
     JSON
+    CSV
     DB
     Chart
     ArgsParse

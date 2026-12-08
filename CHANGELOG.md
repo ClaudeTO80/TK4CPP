@@ -7,6 +7,10 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+### Added
+
+- **CSV:** new module `TK4CPP::CSV`. `Table` holds CSV records with an optional header; it parses and writes text or files (`parse`, `load`, `toString`, `save`), reads and changes cells by index or by column name, and appends or removes rows. Errors are returned as `std::expected<T, Error>`. Parsing and writing use rapidcsv (BSD-3-Clause, `3rdParty/rapidcsv`) as a private backend.
+
 ## [1.4.0] - 2026-12-08
 
 ### Fixed

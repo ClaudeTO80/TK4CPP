@@ -25,3 +25,6 @@
 [submodule "3rdParty/soci"]
 	path = 3rdParty/soci
 	url = https://github.com/SOCI/soci
+[submodule "3rdParty/rapidcsv"]
+	path = 3rdParty/rapidcsv
+	url = https://github.com/ClaudeTO80/rapidcsv
