@@ -1,10 +1,10 @@
 /**
  * @file RecordDocument.h
  * @brief Base class of the record documents (CSV, JSON, XML): a format-neutral list of records that can be
- *        read from and written to files, and copied to and from other documents of any format.
+ *        read from and written to text and files, and copied to and from other documents of any format.
  * @details A document owns its records. The format is only in the text conversion, which derived classes
- *          provide through the protected hooks parse() and serialize(); file access, error context and the
- *          copy between documents are implemented once here (non-virtual interface).
+ *          provide through the protected hooks parse() and serialize(). Text access, file access, error
+ *          context and the copy between documents are implemented once here (non-virtual interface).
  *
  *          Transfer between documents copies the records. Because the state is the record list and not the
  *          format's tree, a document reads from any other document, so the number of conversions grows with
@@ -45,17 +45,30 @@ public:
     [[nodiscard]] virtual std::string_view formatName() const noexcept = 0;
 
     /**
+     * @brief Replaces the records with the records parsed from text.
+     * @param text The complete text, in the format of the document.
+     * @return Success, or the error of parse(). On failure the records are unchanged.
+     */
+    [[nodiscard]] Result<void> readFromText(std::string_view text);
+
+    /**
+     * @brief The records written as text in the format of the document.
+     * @return The text, or the error of serialize().
+     */
+    [[nodiscard]] Result<std::string> writeToText() const;
+
+    /**
      * @brief Replaces the records with the content of a file.
      * @param path The file to read.
-     * @return Success, or IoError if the file cannot be read, or the error of parse() with the file name
-     *         in front of its message. On failure the records are unchanged.
+     * @return Success, or IoError if the file cannot be read, or the error of readFromText() with the file
+     *         name in front of its message. On failure the records are unchanged.
      */
     [[nodiscard]] Result<void> readFromFile(const std::filesystem::path& path);
 
     /**
      * @brief Writes the records to a file, replacing its contents.
      * @param path The file to write.
-     * @return Success, or the error of serialize(), or IoError. The text goes to `<path>.tmp` first, so a
+     * @return Success, or the error of writeToText(), or IoError. The text goes to `<path>.tmp` first, so a
      *         failure keeps the previous file.
      */
     [[nodiscard]] Result<void> writeToFile(const std::filesystem::path& path) const;
@@ -102,18 +115,18 @@ public:
 
 protected:
     /**
-     * @brief Converts the text of a file into records.
-     * @param text The whole file content.
+     * @brief Converts the text of the document into records.
+     * @param text The complete text.
      * @return The records, or FormatError (or another error) describing the problem.
-     * @note Called by readFromFile(). Must not change the document.
+     * @note Called by readFromText(). Must not change the document.
      */
     [[nodiscard]] virtual Result<std::vector<Record>> parse(std::string_view text) const = 0;
 
     /**
-     * @brief Converts records into the text of a file.
+     * @brief Converts records into the text of the document.
      * @param records The records to write.
      * @return The text, or ConversionError for values the format cannot represent.
-     * @note Called by writeToFile().
+     * @note Called by writeToText().
      */
     [[nodiscard]] virtual Result<std::string> serialize(const std::vector<Record>& records) const = 0;
 

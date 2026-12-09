@@ -25,21 +25,33 @@ Error nullDocument(const char* role) {
 
 } // namespace
 
-Result<void> RecordDocument::readFromFile(const std::filesystem::path& path) {
-    auto text = detail::readWholeFile(path);
-    if (!text) {
-        return std::unexpected(text.error());
-    }
-    auto parsed = parse(*text);
+Result<void> RecordDocument::readFromText(std::string_view text) {
+    auto parsed = parse(text);
     if (!parsed) {
-        return std::unexpected(withPath(parsed.error(), path));
+        return std::unexpected(parsed.error());
     }
     records_ = std::move(*parsed);  // only reached on success: the records are unchanged on failure
     return {};
 }
 
+Result<std::string> RecordDocument::writeToText() const {
+    return serialize(records_);
+}
+
+Result<void> RecordDocument::readFromFile(const std::filesystem::path& path) {
+    auto text = detail::readWholeFile(path);
+    if (!text) {
+        return std::unexpected(text.error());
+    }
+    auto read = readFromText(*text);
+    if (!read) {
+        return std::unexpected(withPath(read.error(), path));
+    }
+    return {};
+}
+
 Result<void> RecordDocument::writeToFile(const std::filesystem::path& path) const {
-    auto text = serialize(records_);
+    auto text = writeToText();
     if (!text) {
         return std::unexpected(withPath(text.error(), path));
     }

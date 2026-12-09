@@ -1,10 +1,11 @@
 /**
  * @file DbRecordIOTest.cpp
- * @brief GoogleTest suite for RecordIO: CSV, JSON and XML conversions, file helpers and database transfer.
- * @details Database tests use a private in-memory SQLite database; file tests use a fresh directory under
- *          the system temporary folder, removed at the end of each test.
+ * @brief GoogleTest suite for RecordIO: JSON and XML conversions, file helpers and database transfer.
+ * @details CSV is tested in DbCsvDocumentTest.cpp. Database tests use a private in-memory SQLite database;
+ *          file tests use a fresh directory under the system temporary folder, removed at the end.
  */
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -15,8 +16,8 @@
 
 #include <gtest/gtest.h>
 
-#include "TK4CPP/CSV/Table.h"
 #include "TK4CPP/DB/DB.h"
+#include "TK4CPP/DB/Formats/CsvDocument.h"
 #include "TK4CPP/DB/RecordIO.h"
 #include "TK4CPP/JSON/Json.h"
 #include "TK4CPP/XML/XmlLibxml2.h"
@@ -87,85 +88,6 @@ std::filesystem::path freshDirectory() {
 }
 
 } // namespace
-
-// ---------------------------------------------------------------- CSV
-
-TEST(DbRecordIOCsv, RoundTripKeepsValuesQuotesAndNulls) {
-    auto table = DB::recordsToCsv(sample());
-    ASSERT_TRUE(table.has_value()) << table.error().message;
-    auto text = table->toString();
-    ASSERT_TRUE(text.has_value()) << text.error().message;
-
-    auto parsed = CSV::Table::parse(*text);
-    ASSERT_TRUE(parsed.has_value()) << parsed.error().message;
-    auto back = DB::recordsFromCsv(*parsed, sampleHints());
-    ASSERT_TRUE(back.has_value()) << back.error().message;
-    EXPECT_EQ(asMaps(*back), asMaps(sample()));
-}
-
-TEST(DbRecordIOCsv, TypedCellThatDoesNotFitIsConversionErrorWithPosition) {
-    auto parsed = CSV::Table::parse("id,name\n1,a\nx,b\n");
-    ASSERT_TRUE(parsed.has_value());
-    DB::ImportOptions options;
-    options.types = {{"id", DB::ColumnType::Integer}};
-    auto result = DB::recordsFromCsv(*parsed, options);
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::ConversionError);
-    EXPECT_NE(result.error().message.find("row 2"), std::string::npos) << result.error().message;
-    EXPECT_NE(result.error().message.find("column 'id'"), std::string::npos) << result.error().message;
-}
-
-TEST(DbRecordIOCsv, HintForAColumnNotInTheInputIsInvalidArgument) {
-    auto parsed = CSV::Table::parse("id\n1\n");
-    ASSERT_TRUE(parsed.has_value());
-    DB::ImportOptions options;
-    options.types = {{"idd", DB::ColumnType::Integer}};  // misspelt on purpose
-    auto result = DB::recordsFromCsv(*parsed, options);
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::InvalidArgument);
-}
-
-TEST(DbRecordIOCsv, WithoutHeaderIsFormatError) {
-    CSV::ParseOptions options;
-    options.hasHeader = false;
-    auto parsed = CSV::Table::parse("a,b\n1,2\n", options);
-    ASSERT_TRUE(parsed.has_value());
-    auto result = DB::recordsFromCsv(*parsed);
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::FormatError);
-}
-
-TEST(DbRecordIOCsv, RowWiderThanHeaderIsFormatError) {
-    auto parsed = CSV::Table::parse("a,b\n1,2,3\n");
-    ASSERT_TRUE(parsed.has_value());
-    auto result = DB::recordsFromCsv(*parsed);
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::FormatError);
-}
-
-TEST(DbRecordIOCsv, ShorterRowGetsNullForMissingCells) {
-    auto parsed = CSV::Table::parse("a,b\n1\n");
-    ASSERT_TRUE(parsed.has_value());
-    auto result = DB::recordsFromCsv(*parsed);
-    ASSERT_TRUE(result.has_value()) << result.error().message;
-    ASSERT_EQ(result->size(), 1u);
-    auto b = (*result)[0].get<std::optional<std::string>>("b");
-    ASSERT_TRUE(b.has_value());
-    EXPECT_FALSE(b->has_value());
-}
-
-TEST(DbRecordIOCsv, BooleanHintAndEmptyTextKeptWhenEmptyAsNullIsOff) {
-    auto parsed = CSV::Table::parse("flag,t\ntrue,\nFALSE,x\n");
-    ASSERT_TRUE(parsed.has_value());
-    DB::ImportOptions options;
-    options.types = {{"flag", DB::ColumnType::Boolean}};
-    options.emptyAsNull = false;
-    auto result = DB::recordsFromCsv(*parsed, options);
-    ASSERT_TRUE(result.has_value()) << result.error().message;
-    EXPECT_EQ((*result)[0].get<std::int64_t>("flag").value(), 1);
-    EXPECT_EQ((*result)[1].get<std::int64_t>("flag").value(), 0);
-    EXPECT_EQ((*result)[0].get<std::string>("t").value(), "");
-}
 
 // ---------------------------------------------------------------- JSON
 
@@ -276,19 +198,13 @@ TEST(DbRecordIOXml, EmptyElementIsNullUnlessEmptyAsNullIsOff) {
 
 // ---------------------------------------------------------------- files
 
-TEST(DbRecordIOFiles, CsvJsonAndXmlFilesRoundTrip) {
+TEST(DbRecordIOFiles, JsonAndXmlFilesRoundTrip) {
     const auto dir = freshDirectory();
-    const auto csvPath = dir / "people.csv";
     const auto jsonPath = dir / "people.json";
     const auto xmlPath = dir / "people.xml";
 
-    ASSERT_TRUE(DB::saveCsvFile(sample(), csvPath).has_value());
     ASSERT_TRUE(DB::saveJsonFile(sample(), jsonPath).has_value());
     ASSERT_TRUE(DB::saveXmlFile(sample(), xmlPath, "people", "person").has_value());
-
-    auto fromCsv = DB::loadCsvFile(csvPath, sampleHints());
-    ASSERT_TRUE(fromCsv.has_value()) << fromCsv.error().message;
-    EXPECT_EQ(asMaps(*fromCsv), asMaps(sample()));
 
     auto fromJson = DB::loadJsonFile(jsonPath);
     ASSERT_TRUE(fromJson.has_value()) << fromJson.error().message;
@@ -303,7 +219,6 @@ TEST(DbRecordIOFiles, CsvJsonAndXmlFilesRoundTrip) {
 
 TEST(DbRecordIOFiles, MissingFilesAreIoErrors) {
     const auto missing = std::filesystem::path("/nonexistent-tk4cpp-recordio/none.ext");
-    EXPECT_EQ(DB::loadCsvFile(missing).error().code, DB::ErrorCode::IoError);
     EXPECT_EQ(DB::loadJsonFile(missing).error().code, DB::ErrorCode::IoError);
     EXPECT_EQ(DB::loadXmlFile(missing).error().code, DB::ErrorCode::IoError);
 }
@@ -363,12 +278,17 @@ TEST(DbRecordIODatabase, TableToCsvFileAndBackToAnotherTable) {
     ASSERT_TRUE(DB::insertRecords(*conn, DB::Table("source"), sample()).has_value());
     auto exported = DB::selectRecords(*conn, DB::Table("source").select());
     ASSERT_TRUE(exported.has_value()) << exported.error().message;
-    const auto path = dir / "source.csv";
-    ASSERT_TRUE(DB::saveCsvFile(*exported, path).has_value());
 
-    auto loaded = DB::loadCsvFile(path, sampleHints());
+    // The rows go to a CSV document, which writes them to a file.
+    DB::CsvDocument out;
+    out.setRecords(*exported);
+    const auto path = dir / "source.csv";
+    ASSERT_TRUE(out.writeToFile(path).has_value());
+
+    DB::CsvDocument in(sampleHints());
+    auto loaded = in.readFromFile(path);
     ASSERT_TRUE(loaded.has_value()) << loaded.error().message;
-    ASSERT_TRUE(DB::insertRecords(*conn, DB::Table("target"), *loaded).has_value());
+    ASSERT_TRUE(DB::insertRecords(*conn, DB::Table("target"), in.records()).has_value());
 
     auto copied = DB::selectRecords(*conn, DB::Table("target").select().orderBy(DB::Table("target").column("id")));
     ASSERT_TRUE(copied.has_value()) << copied.error().message;
