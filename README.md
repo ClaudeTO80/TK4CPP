@@ -5,7 +5,7 @@
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C?logo=c%2B%2B&logoColor=white)](https://en.cppreference.com/w/cpp/23)
 [![CMake ≥ 3.23](https://img.shields.io/badge/CMake-%E2%89%A5%203.23-064F8C?logo=cmake&logoColor=white)](https://cmake.org)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey)](#build)
-[![Version](https://img.shields.io/badge/version-1.5.0-blue)](CMakeLists.txt)
+[![Version](https://img.shields.io/badge/version-1.5.1-blue)](CMakeLists.txt)
 [![Status](https://img.shields.io/badge/status-early%20development-orange)](#build-status)
 [![Last commit](https://img.shields.io/github/last-commit/ClaudeTO80/TK4CPP)](https://github.com/ClaudeTO80/TK4CPP/commits/main)
 
@@ -16,7 +16,7 @@ modern-C++ wrappers around well-known third-party libraries (spdlog, libxml2, li
 Every module is a separate CMake component with its own namespace, can be enabled or disabled
 independently, and is built as a shared library, a static library, or both.
 
-> **Status: early development (1.5.0).** APIs may still change. See [Build status](#build-status)
+> **Status: early development (1.5.1).** APIs may still change. See [Build status](#build-status)
 > for what has actually been verified.
 
 - Language: C++23 (`std::expected`, `std::move_only_function`, `std::jthread`, ...)

@@ -7,6 +7,8 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-09
+
 ### Added
 
 - **DB:** the CSV, JSON and XML formats are optional. A format is built when its module is built (`TK4CPP_BUILD_CSV`, `_JSON`, `_XML`; XML also needs the libxml2 backend). `TK4CPP/DB/Features.h` defines `TK4CPP_DB_HAS_CSV`, `_JSON` and `_XML` (1 or 0). DB alone, without any format, is a valid build.

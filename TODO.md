@@ -1,6 +1,6 @@
 # TODO
 
-Open items for TK4CPP **1.5.0**. Derived from the *Known problems* section of `CLAUDE.md`
+Open items for TK4CPP **1.5.1**. Derived from the *Known problems* section of `CLAUDE.md`
 and from `docs/project/ROADMAP.md`. Each item states its closing criterion. Re-check an item
 before working on it: some entries were verified on earlier commits.
 
