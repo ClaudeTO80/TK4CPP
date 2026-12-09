@@ -17,7 +17,10 @@
 #include <gtest/gtest.h>
 
 #include "TK4CPP/DB/DB.h"
+#include "TK4CPP/DB/Features.h"
+#if TK4CPP_DB_HAS_CSV
 #include "TK4CPP/DB/Formats/CsvDocument.h"
+#endif
 #include "TK4CPP/DB/RecordIO.h"
 
 using namespace TK4CPP;
@@ -59,12 +62,15 @@ std::vector<DB::Record> sample() {
     return {first, second};
 }
 
+#if TK4CPP_DB_HAS_CSV
 /** @brief Hints that make the sample read back with its own types. */
 DB::ImportOptions sampleHints() {
     DB::ImportOptions options;
     options.types = {{"id", DB::ColumnType::Integer}, {"score", DB::ColumnType::Real}};
     return options;
 }
+
+#endif
 
 DB::ConnectionSettings memorySettings() {
     return {"sqlite3", "db=:memory:"};
@@ -77,6 +83,7 @@ std::unique_ptr<DB::IConnection> openMemory() {
     return conn.has_value() ? std::move(*conn) : nullptr;
 }
 
+#if TK4CPP_DB_HAS_CSV
 /** @brief A unique empty directory for a test's files. */
 std::filesystem::path freshDirectory() {
     const auto path = std::filesystem::temp_directory_path() /
@@ -84,6 +91,8 @@ std::filesystem::path freshDirectory() {
     std::filesystem::create_directories(path);
     return path;
 }
+
+#endif
 
 } // namespace
 
@@ -131,6 +140,7 @@ TEST(DbRecordIODatabase, EmptyListInsertsNothing) {
     EXPECT_EQ(*inserted, 0u);
 }
 
+#if TK4CPP_DB_HAS_CSV
 TEST(DbRecordIODatabase, TableToCsvFileAndBackToAnotherTable) {
     const auto dir = freshDirectory();
     auto conn = openMemory();
@@ -160,6 +170,8 @@ TEST(DbRecordIODatabase, TableToCsvFileAndBackToAnotherTable) {
 
     std::filesystem::remove_all(dir);
 }
+
+#endif
 
 TEST(DbRecordIODatabase, HostileColumnNamesFromAFileAreQuotedNotExecuted) {
     auto conn = openMemory();

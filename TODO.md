@@ -88,10 +88,13 @@ Still open:
     Found on the way: an invalid root name made libxml2 throw instead of returning an error; `XmlDocument` now reports
     FormatError.
 
-20. **Optional formats (step 5).** Replace the hard `MODULE_DEPENDS CSV JSON XML` of DB with conditional
-    sources and links. A generated `Features.h` (`TK4CPP_DB_HAS_CSV`, `_JSON`, `_XML`) tells consumers which
-    formats were built. *Closing criterion:* configurations DB alone, DB + CSV, DB + all formats, and DB with
-    TinyXML2 configure, build and pass their tests; the installed package reflects the formats built.
+20. ~~**Optional formats (step 5).**~~ Closed: the CSV, JSON and XML formats of DB follow `TK4CPP_BUILD_CSV`, `_JSON` and
+    `_XML` (XML also needs the libxml2 backend). The hard `MODULE_DEPENDS` of DB is gone from the root `CMakeLists.txt`.
+    `TK4CPP_DB_HAS_CSV`, `_JSON` and `_XML` are generated in `TK4CPP/DB/Features.h` and installed with the package.
+    Checked 2026-12-09 with four configurations, Debug, `-Werror`, GCC 13.3: all formats 364 of 364 ctest entries; TINYXML2
+    344 of 344; CSV only 213 of 213; DB alone 118 of 118. The installed packages match their builds, and an external
+    consumer of the DB-alone install builds, links and runs with `find_package(TK4CPP COMPONENTS DB)`.
+
 21. **Shared install without RUNPATH between modules.** The installed `libTK4CPP_DB.so` needs
     `libTK4CPP_CSV.so`, `JSON` and `XML` but has no RUNPATH, so a consumer runs only with
     `LD_LIBRARY_PATH` pointing at the prefix. The gap is in `cmake/TK4CPPModule.cmake`, which sets no install

@@ -84,7 +84,8 @@ set(TK4CPP_MODULES_DEFAULT_OFF Lua)
 set(TK4CPP_MODULE_DEPENDS_UTILITY   Thread)
 set(TK4CPP_MODULE_DEPENDS_XML       Utility)
 set(TK4CPP_MODULE_DEPENDS_SCHEDULER Thread)
-set(TK4CPP_MODULE_DEPENDS_DB        CSV JSON XML)
+# TK4CPP::DB has no hard module dependency: its record formats (CSV, JSON, XML) are optional and follow
+# TK4CPP_BUILD_CSV / _JSON / _XML inside modules/DB/CMakeLists.txt.
 
 foreach(_m IN LISTS TK4CPP_KNOWN_MODULES)
     string(TOUPPER "${_m}" _M)
