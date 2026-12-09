@@ -95,10 +95,12 @@ Still open:
     344 of 344; CSV only 213 of 213; DB alone 118 of 118. The installed packages match their builds, and an external
     consumer of the DB-alone install builds, links and runs with `find_package(TK4CPP COMPONENTS DB)`.
 
-21. **Shared install without RUNPATH between modules.** The installed `libTK4CPP_DB.so` needs
-    `libTK4CPP_CSV.so`, `JSON` and `XML` but has no RUNPATH, so a consumer runs only with
-    `LD_LIBRARY_PATH` pointing at the prefix. The gap is in `cmake/TK4CPPModule.cmake`, which sets no install
-    RPATH for shared targets. *Closing criterion:* a consumer of the shared install runs without `LD_LIBRARY_PATH`
-    (checked on Linux), with the fix applied to every module, not only DB.
+21. ~~**Shared install without RUNPATH between modules.**~~ Closed: shared targets get `INSTALL_RPATH` `$ORIGIN` (`@loader_path` on
+    macOS), in the helper `cmake/TK4CPPModule.cmake` for every framework-native module, and in the standalone-style
+    Logging, Process and Zip. Before, a consumer of the shared install failed with error 127 unless `LD_LIBRARY_PATH` was set.
+    Checked 2026-12-09 on Linux: a consumer of the shared install of all modules builds and runs with `LD_LIBRARY_PATH` unset.
+    Each shared library has RUNPATH `[$ORIGIN]`. Retested: all formats 364 of 364, TINYXML2 344 of 344, CSV 213 of 213,
+    DB alone 118 of 118; Logging + Process shared 32 of 32; Zip shared builds. macOS not verified.
+
 22. **RecordIO and documents outside GCC/Linux.** Clang with libc++, MSVC, Windows and macOS have not
     run the DB record tests. *Closing criterion:* the DB suite passes on at least one non-GCC configuration.

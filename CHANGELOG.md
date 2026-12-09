@@ -22,6 +22,7 @@ in the root `CMakeLists.txt`.
 
 ### Fixed
 
+- **Build:** shared libraries of the installed package find their sibling modules without `LD_LIBRARY_PATH`. Shared targets now carry the install RUNPATH `$ORIGIN` (`@loader_path` on macOS). Before, a consumer of the shared install failed to start with "cannot open shared object file" (for example `libTK4CPP_CSV.so.1` for DB).
 - **DB:** `XmlDocument` writing with an invalid root name returns FormatError. The libxml2 document class throws for it, and the error check that followed was never reached.
 
 ## [1.5.0] - 2026-12-08

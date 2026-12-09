@@ -124,9 +124,17 @@ function(tk4cpp_add_module)
             POSITION_INDEPENDENT_CODE   ON
             FOLDER                      "TK4CPP/${_name}")
         if(_type STREQUAL "SHARED")
+            # Installed modules find their sibling modules in the same library directory: a RUNPATH relative to
+            # the library makes a consumer run without LD_LIBRARY_PATH. Without it, DB failed to load CSV, JSON or XML.
+            if(APPLE)
+                set(_install_rpath "@loader_path")
+            else()
+                set(_install_rpath "$ORIGIN")
+            endif()
             set_target_properties(${_t} PROPERTIES
-                VERSION   "${PROJECT_VERSION}"
-                SOVERSION "${PROJECT_VERSION_MAJOR}")
+                VERSION      "${PROJECT_VERSION}"
+                SOVERSION    "${PROJECT_VERSION_MAJOR}"
+                INSTALL_RPATH "${_install_rpath}")
         else()
             # Tells <Module>/Export.h that symbols need no import/export decoration.
             target_compile_definitions(${_t} PUBLIC ${_base}_STATIC_DEFINE)

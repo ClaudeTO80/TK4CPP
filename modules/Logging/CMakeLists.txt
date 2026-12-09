@@ -122,6 +122,12 @@ endfunction()
 set(_logging_main "")
 if(TK4CPP_BUILD_SHARED)
     add_library(Logging SHARED ${_logging_sources} ${_logging_headers})
+    if(APPLE)
+        set(_tk4cpp_install_rpath "@loader_path")
+    else()
+        set(_tk4cpp_install_rpath "$ORIGIN")
+    endif()
+    set_target_properties(Logging PROPERTIES INSTALL_RPATH "${_tk4cpp_install_rpath}")  # siblings share the lib dir
     _logging_configure(Logging)
     set_target_properties(Logging PROPERTIES
         OUTPUT_NAME TK4CPP_Logging

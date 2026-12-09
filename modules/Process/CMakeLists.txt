@@ -134,6 +134,12 @@ set(_process_main "")
 set(_process_targets "")
 if(TK4CPP_BUILD_SHARED)
     add_library(TK4CPP_Process SHARED ${_process_sources})
+    if(APPLE)
+        set(_tk4cpp_install_rpath "@loader_path")
+    else()
+        set(_tk4cpp_install_rpath "$ORIGIN")
+    endif()
+    set_target_properties(TK4CPP_Process PROPERTIES INSTALL_RPATH "${_tk4cpp_install_rpath}")  # siblings share the lib dir
     _tk4cpp_process_configure(TK4CPP_Process ON)
     set_target_properties(TK4CPP_Process PROPERTIES
         OUTPUT_NAME TK4CPP_Process

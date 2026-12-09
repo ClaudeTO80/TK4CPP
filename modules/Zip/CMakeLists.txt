@@ -279,6 +279,12 @@ endif()
 
 if(TK4CPP_ZIP_BUILD_SHARED)
     add_library(TK4CPP_Zip_shared SHARED)
+    if(APPLE)
+        set(_tk4cpp_install_rpath "@loader_path")
+    else()
+        set(_tk4cpp_install_rpath "$ORIGIN")
+    endif()
+    set_target_properties(TK4CPP_Zip_shared PROPERTIES INSTALL_RPATH "${_tk4cpp_install_rpath}")  # siblings share the lib dir
     add_library(TK4CPP::Zip_shared ALIAS TK4CPP_Zip_shared)
     _tk4cpp_zip_configure_library(TK4CPP_Zip_shared)
     set_target_properties(TK4CPP_Zip_shared PROPERTIES
