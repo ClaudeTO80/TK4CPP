@@ -72,7 +72,7 @@ endif()
 tk4cpp_add_module(
     NAME                    DB
     DESCRIPTION             "Backend-independent database access (connections, named parameters, result sets) with a Soci backend, and record exchange with CSV, JSON and XML"
-    SOURCES                 src/DB.cpp src/backend/SociBackend.cpp src/Expr.cpp src/Query.cpp src/Transaction.cpp src/Record.cpp src/RecordIO.cpp
+    SOURCES                 src/DB.cpp src/backend/SociBackend.cpp src/Expr.cpp src/Query.cpp src/Transaction.cpp src/Record.cpp src/FileIO.cpp src/RecordDocument.cpp src/RecordIO.cpp
     MODULE_DEPENDS          CSV JSON XML
     PRIVATE_LINK            ${_soci_sqlite_target} ${_soci_core_target} ${_sqlite_target}
     PRIVATE_PACKAGES        "SQLite3"

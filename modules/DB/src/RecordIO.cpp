@@ -20,6 +20,7 @@
 #include <utility>
 #include <variant>
 
+#include "FileIO.h"
 #include "TK4CPP/DB/Transaction.h"
 #include "TK4CPP/XML/XmlLibxml2.h"
 
@@ -47,48 +48,6 @@ Error fromJson(const JSON::Error& error, const std::string& where) {
 /** @brief Builds a FormatError for an XML problem; the message says what is wrong. */
 Error fromXmlProblem(const std::string& message) {
     return Error{ErrorCode::FormatError, message};
-}
-
-/** @brief Reads a whole file as bytes. */
-Result<std::string> readFile(const std::filesystem::path& path) {
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(path, ec)) {
-        return std::unexpected(Error{ErrorCode::IoError, "not a readable file: " + path.string()});
-    }
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
-        return std::unexpected(Error{ErrorCode::IoError, "cannot open " + path.string()});
-    }
-    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-}
-
-/**
- * @brief Writes text to `<path>.tmp` and renames it over `path`, so a failure keeps the previous file.
- */
-Result<void> writeAtomic(const std::filesystem::path& path, const std::string& text) {
-    std::filesystem::path temp = path;
-    temp += ".tmp";
-    {
-        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-        if (!out) {
-            return std::unexpected(Error{ErrorCode::IoError, "cannot open " + temp.string()});
-        }
-        out.write(text.data(), static_cast<std::streamsize>(text.size()));
-        out.close();
-        if (!out) {
-            std::error_code ignored;
-            std::filesystem::remove(temp, ignored);
-            return std::unexpected(Error{ErrorCode::IoError, "cannot write " + temp.string()});
-        }
-    }
-    std::error_code ec;
-    std::filesystem::rename(temp, path, ec);
-    if (ec) {
-        std::error_code ignored;
-        std::filesystem::remove(temp, ignored);
-        return std::unexpected(Error{ErrorCode::IoError, "cannot replace " + path.string() + ": " + ec.message()});
-    }
-    return {};
 }
 
 /** @brief Column names of all records, in order of first appearance. */
@@ -476,7 +435,7 @@ Result<JSON::Value> recordsToJson(const std::vector<Record>& records) {
 }
 
 Result<std::vector<Record>> loadJsonFile(const std::filesystem::path& path) {
-    auto text = readFile(path);
+    auto text = detail::readWholeFile(path);
     if (!text) {
         return std::unexpected(text.error());
     }
@@ -493,7 +452,7 @@ Result<void> saveJsonFile(const std::vector<Record>& records, const std::filesys
     if (!document) {
         return std::unexpected(document.error());
     }
-    return writeAtomic(path, JSON::serialize(*document, options));
+    return detail::writeFileAtomic(path, JSON::serialize(*document, options));
 }
 
 // ---------------------------------------------------------------- XML
@@ -586,7 +545,7 @@ Result<void> saveXmlFile(const std::vector<Record>& records, const std::filesyst
     if (!document) {
         return std::unexpected(document.error());
     }
-    return writeAtomic(path, (*document)->saveToString());
+    return detail::writeFileAtomic(path, (*document)->saveToString());
 }
 
 // ---------------------------------------------------------------- database
