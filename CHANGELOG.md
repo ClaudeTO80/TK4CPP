@@ -7,6 +7,10 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+### Added
+
+- **DB:** record exchange with CSV, JSON and XML (`TK4CPP/DB/RecordIO.h`). `recordsFromCsv`, `recordsFromJson` and `recordsFromXml` read records; `recordsToCsv`, `recordsToJson` and `recordsToXml` write them; `loadCsvFile`, `loadJsonFile`, `loadXmlFile` and the matching `save*File` functions do the same with files. Per-column type hints (`ColumnType`) apply to CSV and XML text. `insertRecords` inserts a record list in one transaction (rolled back on failure) and `selectRecords` runs a SELECT and returns records. The module now depends on `CSV`, `JSON` and `XML`, and RecordIO needs the libxml2 backend of XML. New error codes: `IoError`, `FormatError`, `ConversionError`.
+
 ## [1.5.0] - 2026-12-08
 
 ### Added

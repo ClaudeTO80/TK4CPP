@@ -29,7 +29,10 @@ enum class ErrorCode {
     ConnectionFailed,  ///< The driver is unknown or the database could not be opened.
     NotConnected,      ///< The operation was called on a connection that is closed.
     QueryFailed,       ///< The SQL statement could not be prepared, bound or executed.
-    TransactionFailed  ///< begin, commit or rollback failed.
+    TransactionFailed, ///< begin, commit or rollback failed.
+    IoError,           ///< A file read or write of the RecordIO functions failed.
+    FormatError,       ///< A CSV, JSON or XML input has a syntax problem or does not have the expected shape.
+    ConversionError    ///< A value does not fit its column type, or has no text form (BLOB, non-finite real).
 };
 
 /**

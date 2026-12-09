@@ -63,10 +63,17 @@ if(TK4CPP_INSTALL AND TK4CPP_BUILD_STATIC)
             COMPONENT TK4CPP_DB_Development)
 endif()
 
+# RecordIO (CSV, JSON and XML conversions) uses the XML module's libxml2 document class for text and file input
+# and output, so it needs the libxml2 backend of the XML module.
+if(NOT TK4CPP_XML_BACKEND STREQUAL "LIBXML2")
+    message(FATAL_ERROR "TK4CPP DB: RecordIO needs TK4CPP_XML_BACKEND=LIBXML2 (got '${TK4CPP_XML_BACKEND}')")
+endif()
+
 tk4cpp_add_module(
     NAME                    DB
-    DESCRIPTION             "Backend-independent database access (connections, named parameters, result sets) with a Soci backend"
-    SOURCES                 src/DB.cpp src/backend/SociBackend.cpp src/Expr.cpp src/Query.cpp src/Transaction.cpp src/Record.cpp
+    DESCRIPTION             "Backend-independent database access (connections, named parameters, result sets) with a Soci backend, and record exchange with CSV, JSON and XML"
+    SOURCES                 src/DB.cpp src/backend/SociBackend.cpp src/Expr.cpp src/Query.cpp src/Transaction.cpp src/Record.cpp src/RecordIO.cpp
+    MODULE_DEPENDS          CSV JSON XML
     PRIVATE_LINK            ${_soci_sqlite_target} ${_soci_core_target} ${_sqlite_target}
     PRIVATE_PACKAGES        "SQLite3"
     PRIVATE_SYSTEM_INCLUDES "${_soci_dir}/include"

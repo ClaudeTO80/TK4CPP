@@ -15,6 +15,9 @@ std::string_view toString(ErrorCode code) noexcept {
         case ErrorCode::NotConnected:      return "NotConnected";
         case ErrorCode::QueryFailed:       return "QueryFailed";
         case ErrorCode::TransactionFailed: return "TransactionFailed";
+        case ErrorCode::IoError:           return "IoError";
+        case ErrorCode::FormatError:       return "FormatError";
+        case ErrorCode::ConversionError:   return "ConversionError";
     }
     return "Unknown";
 }
