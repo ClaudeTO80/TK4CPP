@@ -55,6 +55,8 @@ int main(int argc, char** argv) {
     _setmode(_fileno(stdout), _O_BINARY);
     _setmode(_fileno(stderr), _O_BINARY);
     _setmode(_fileno(stdin), _O_BINARY);
+    (void)argc;                                     // arguments come from GetCommandLineW on Windows
+    (void)argv;
     auto args = get_args();
 #else
     std::vector<std::string> args(argv, argv + argc);
@@ -188,6 +190,23 @@ int main(int argc, char** argv) {
     }
     if (mode == "pgid") { put(std::to_string(getpgrp()) + " " + std::to_string(getpid()) + "\n"); return 0; }
 #endif
+    if (mode == "alloc-touch") {                    // touches MB megabytes so they become resident; used for resource tests
+        const std::size_t mb = static_cast<std::size_t>(std::atol(args.at(2).c_str()));
+        const std::size_t bytes = mb * 1024 * 1024;
+        volatile char* p = static_cast<volatile char*>(std::malloc(bytes));
+        if (!p) return 3;
+        for (std::size_t i = 0; i < bytes; i += 4096) p[i] = 1;   // one write per page
+        put("touched\n");
+        sleep_ms(300);                                  // keep the pages until the parent has sampled them
+        std::free(const_cast<char*>(p));
+        return 0;
+    }
+    if (mode == "busy-ms") {                        // spins on one thread for MS milliseconds; used for CPU tests
+        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(std::atol(args.at(2).c_str()));
+        volatile unsigned long long x = 0;
+        while (std::chrono::steady_clock::now() < end) x = x + 1;
+        return 0;
+    }
     put("unknown mode\n", stderr);
     return 64;
 }

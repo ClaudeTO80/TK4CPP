@@ -7,6 +7,27 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-09
+
+### Added
+
+- **Process 0.2.0:** `ExitStatus::killed_by_request` tells a kill requested by `kill()` or by `terminate()` escalation apart from the child's own end.
+- **Process:** `identity()` (pid and start time) and `probe_identity()` in `TK4CPP/ProcessAttach.hpp`. The probe is read-only and reports Alive, Gone, Reused or Unknown, so a recycled pid is not mistaken for the child.
+- **Process:** `resource_usage()` and `Result::resources`: CPU time and peak memory of the direct child.
+- **Process:** `Options::limits` caps memory and CPU of the whole process tree. Each cap reports whether it is enforced, or why not. Linux uses cgroup v2; Windows uses Job Object limits.
+- **Process:** `child_exited()`, true once the direct child is reaped, before its output is drained.
+
+### Changed
+
+- **Process 0.2.0 (ABI changed):** `ExitStatus`, `Result` and `Options` gained members. Relink dependent code. The module version is independent of the repository version.
+- **Process:** `Options` rejects a memory cap of 0 and a CPU cap of 0 or less with `InvalidArgument`.
+
+### Fixed
+
+- **Process:** the destructor's documentation no longer refers to `shutdown()`, which does not exist.
+- **Process:** the tree sweep after the child exits no longer overwrites the record of how the child was terminated.
+- **Process:** the test helper compiles without warnings on Windows.
+
 ## [1.5.1] - 2026-12-09
 
 ### Added

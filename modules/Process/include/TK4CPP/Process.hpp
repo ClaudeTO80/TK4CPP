@@ -151,6 +151,12 @@ enum class StdinMode {
  * With @ref BestEffort or @ref Required the group is always created, so
  * @ref ErrorCode::ProcessTreeFailed is never produced on POSIX.
  *
+ * @par Tree boundary decision (P2.2)
+ * The tree boundary is the process group. A descendant that calls setsid() leaves the group and is not
+ * reached by kill() or by the group sweep. This is a documented limitation. When ResourceLimits are
+ * enforced on Linux, the child's cgroup is the boundary for cleanup: its members are killed with
+ * cgroup.kill when kill_tree_on_exit is set, so such descendants are also removed.
+ *
  * @par Windows
  * A Job Object is created and the child is assigned to it before it is resumed. If the job
  * cannot be created or assigned, @ref BestEffort continues with direct-child control only,
@@ -187,6 +193,21 @@ struct ExitStatus {
     Kind kind = Kind::Unknown;
     int code = -1;   ///< Exit code when kind == Exited.
     int signal = 0;  ///< Terminating signal number (POSIX) when kind == Signaled.
+    /**
+     * @brief True when Process::kill() or Process::terminate() caused the termination.
+     *
+     * Set only when the request actually reached a live child and the status confirms it:
+     *  - POSIX: kind == Signaled and @ref signal is the signal the request sent (SIGTERM or SIGKILL).
+     *  - Windows: a forced kill (TerminateProcess / TerminateJobObject) reached a live child, and the
+     *    code is the forced-kill value 1. A graceful stop (WM_CLOSE) does not set it: the child's own
+     *    exit code is reported.
+     *
+     * A child that exits by itself, with any code, reports false, even if a request was issued after it had
+     * already exited.
+     * @note Windows residual ambiguity: a child that exits with code 1 by itself in the window between
+     *       the liveness check and the forced kill is reported as killed. The window is a few microseconds.
+     */
+    bool killed_by_request = false;
 
     /**
      * @brief True when the process exited normally with code 0.
@@ -216,6 +237,88 @@ struct ExitStatus {
 };
 
 /**
+ * @brief Identity of a process: the PID plus a start time that changes when the PID is reused.
+ *
+ * A PID alone is not an identity, because the kernel recycles PIDs. The pair is unique for the
+ * lifetime of the boot. Captured by Process::identity() right after the spawn.
+ *
+ * @par Linux
+ * @c start_time is field 22 of @c /proc/<pid>/stat, in clock ticks since boot.
+ * @par Windows
+ * @c start_time is the creation time from @c GetProcessTimes, in 100 ns units since 1601.
+ * @par Other POSIX
+ * Not available: Process::identity() returns @c std::nullopt.
+ *
+ * @note Member names follow the rest of the module (snake_case), not the TODO plan's camelCase.
+ */
+struct ProcessIdentity {
+    long long pid = -1;            ///< OS process id.
+    std::uint64_t start_time = 0;  ///< Platform start time (see above).
+    /** @brief True when both the PID and the start time are equal. */
+    friend bool operator==(const ProcessIdentity&, const ProcessIdentity&) = default;
+};
+
+/**
+ * @brief Resource consumption of a child, available once it has been reaped.
+ *
+ * @par Two memory peaks (Windows)
+ * - @c peak_working_set_bytes is the peak of the resident (working) set: @c PeakWorkingSetSize.
+ * - @c peak_committed_bytes is the peak of committed memory: @c PeakPagefileUsage. It counts pages
+ *   that were reserved and committed but never touched in RAM, so it is the closer of the two to
+ *   what a memory estimate must cover.
+ * POSIX has no committed-memory counter: @c peak_committed_bytes is @c std::nullopt there, and
+ * @c peak_working_set_bytes is @c ru_maxrss normalised to bytes.
+ *
+ * @note On POSIX, @c ru_maxrss and the CPU times come from @c wait4(2) and describe the direct child;
+ *       the CPU times include descendants that the child itself waited for, but no peak is taken over
+ *       the whole tree.
+ */
+struct ResourceUsage {
+    std::chrono::microseconds user_cpu{0};             ///< User-mode CPU time.
+    std::chrono::microseconds system_cpu{0};           ///< Kernel-mode CPU time.
+    std::uint64_t peak_working_set_bytes = 0;          ///< Peak resident set, bytes.
+    std::optional<std::uint64_t> peak_committed_bytes; ///< Windows only: peak committed memory, bytes.
+};
+
+/**
+ * @brief Caps on the resources of the whole process tree of a child.
+ *
+ * Each cap is optional. A cap that the platform or the permissions cannot apply is not an error:
+ * the launch still succeeds and Process::limits_status() reports the cap as not enforced, with the reason.
+ *
+ * @par Back-ends
+ * - Linux: cgroup v2 (@c memory.max and @c cpu.max) under a cgroup created for each child. Requires the
+ *   unified hierarchy and write access to a delegated cgroup. A cgroup v1 host reports both as not enforced.
+ * - Windows: Job Object limits (@c JOB_OBJECT_LIMIT_JOB_MEMORY and @c JOB_OBJECT_CPU_RATE_CONTROL).
+ *   Requires a managed tree (TreePolicy::BestEffort or Required, with the Job Object actually assigned).
+ * - Other POSIX: not enforced, with ErrorCode::Unsupported.
+ *
+ * @par CPU semantics (decision for P1.4)
+ * Rate limit, identical on every platform: the tree may run on any core, but its total CPU time per
+ * wall-clock second is capped at @ref cpu_cores core equivalents. CPU affinity is deliberately not offered,
+ * so the same option name never means two different things.
+ */
+struct ResourceLimits {
+    /// Cap on the memory of the tree, bytes. Exceeding it means an OOM kill on Linux and an allocation failure on Windows.
+    std::optional<std::uint64_t> memory_max_bytes;
+    /// Cap on CPU time of the tree per second, in core equivalents (for example 1.5).
+    std::optional<double> cpu_cores;
+};
+
+/** @brief Enforcement outcome of one cap, reported after launch. */
+struct LimitResult {
+    bool requested = false;       ///< The caller set this cap in Options::limits.
+    bool enforced = false;        ///< The platform applied the cap to the whole tree.
+    std::optional<Error> reason;  ///< Why the cap is not enforced. Set when requested and not enforced.
+};
+
+/** @brief Enforcement outcome of ResourceLimits, one entry per cap. */
+struct LimitsStatus {
+    LimitResult memory;  ///< Outcome of ResourceLimits::memory_max_bytes.
+    LimitResult cpu;     ///< Outcome of ResourceLimits::cpu_cores.
+};
+
+/**
  * @brief Outcome of Process::run_sync() for a child that was actually launched.
  *
  * A timeout or cancellation is reported through @ref timed_out / @ref cancelled, not through
@@ -233,6 +336,8 @@ struct Result {
     long long pid = -1;                      ///< OS process id of the child.
     std::chrono::milliseconds duration{0};   ///< Wall-clock time between launch and exit.
     std::optional<Error> warning;            ///< Non-fatal problem (e.g. output file write failure).
+    std::optional<ResourceUsage> resources;  ///< Peak memory and CPU time; std::nullopt when the platform cannot report them.
+    LimitsStatus limits;                     ///< Enforcement outcome of Options::limits.
 
     /**
      * @brief True only for a clean exit code 0 that was neither timed out nor cancelled.
@@ -326,6 +431,7 @@ struct Options {
     bool create_no_window = true;         ///< Windows only: hide the console window of console programs.
     ExitCallback on_exit;                 ///< Optional completion notification (internal thread).
     std::stop_token cancel;               ///< run_sync(): requesting stop terminates the child.
+    ResourceLimits limits;                ///< Caps on the whole tree; see ResourceLimits. Outcome: Process::limits_status().
     /** @} */
 };
 
@@ -395,8 +501,8 @@ public:
     /**
      * @brief Kills a running child (with its owned tree) and waits for the internal threads.
      *
-     * Equivalent to shutdown(): the child is killed without the graceful stage, so destruction
-     * of a running Process does not honour terminate_grace.
+     * A running child is killed without the graceful stage, so destruction does not honour
+     * terminate_grace. The internal monitor thread is joined before the destructor returns.
      * @post No callback is invoked after the destructor returns. Destroying the object from one of
      *       its own callbacks is not supported (see the class note).
      */
@@ -587,6 +693,37 @@ public:
      * @return Whether signals and termination reach descendants.
      */
     [[nodiscard]] bool tree_managed() const;
+
+    /**
+     * @brief True once the direct child has been reaped, that is, its status has been collected.
+     *
+     * Unlike is_running(), this does not wait for the output pipes. It turns true before is_running()
+     * does when a detached descendant keeps stdout or stderr open.
+     * @return true from the reap onward; false before start() and while the child is alive.
+     */
+    [[nodiscard]] bool child_exited() const;
+    /**
+     * @brief Identity of the child, valid until it has been reaped.
+     *
+     * Captured right after the spawn, before the monitor exists, so the child cannot be reaped
+     * before the capture. Pass it to probe_identity() (ProcessAttach.hpp) to check later whether the
+     * same process is still alive.
+     * @return The identity; std::nullopt before start(), after reaping, or on a platform without identity support.
+     */
+    [[nodiscard]] std::optional<ProcessIdentity> identity() const;
+    /**
+     * @brief Resource usage of the child, available once it has been reaped.
+     * @return The usage, or std::nullopt before reaping or when the platform cannot report it.
+     */
+    [[nodiscard]] std::optional<ResourceUsage> resource_usage() const;
+    /**
+     * @brief Enforcement outcome of Options::limits.
+     *
+     * The @c requested flags are known from the options at construction. The @c enforced flags and the
+     * reasons are final after start() returns.
+     * @return One entry per cap; a cap that could not be applied is reported with its reason, never silently.
+     */
+    [[nodiscard]] LimitsStatus limits_status() const;
 
     /**
      * @brief Bytes captured so far from stdout.

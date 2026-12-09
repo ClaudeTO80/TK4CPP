@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.23)
 
 project(TK4CPP_Process
-    VERSION     0.1.0
+    VERSION     0.2.0
     DESCRIPTION "Cross-platform process execution for TK4CPP"
     LANGUAGES   CXX
 )
@@ -119,6 +119,8 @@ function(_tk4cpp_process_configure tgt is_shared)
     endif()
     if(WIN32)
         target_compile_definitions(${tgt} PRIVATE _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE)
+        # GetProcessMemoryInfo (peak working set and commit) lives in psapi.
+        target_link_libraries(${tgt} PRIVATE psapi)
     else()
         foreach(feat ADDCHDIR ADDCLOSEFROM)
             if(TK4CPP_PROCESS_HAVE_${feat}_SYM)

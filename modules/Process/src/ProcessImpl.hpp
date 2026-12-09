@@ -35,6 +35,7 @@
 #define TK4CPP_PROCESS_IMPL_HPP
 
 #include "TK4CPP/Process.hpp"
+#include "TK4CPP/ProcessAttach.hpp"
 
 #include <atomic>
 #include <condition_variable>
@@ -271,6 +272,13 @@ private:
  */
 extern thread_local const void* tl_worker_owner;
 
+/**
+ * @brief Platform half of probe_identity(). Defined in the back-end translation unit.
+ * @param id Identity to check.
+ * @return The state. Unknown on platforms without identity support.
+ */
+AttachState platform_probe_identity(const ProcessIdentity& id);
+
 } // namespace detail
 
 /**
@@ -362,6 +370,14 @@ public:
     bool output_incomplete() const;
     /** @brief Implements Process::last_error(). @return The first stored error or warning, if any. */
     std::optional<Error> last_error() const;
+    /** @brief Implements Process::child_exited(). @return true once the child has been reaped. */
+    bool child_exited() const;
+    /** @brief Implements Process::identity(). @return The captured identity while unreaped, otherwise std::nullopt. */
+    std::optional<ProcessIdentity> identity() const;
+    /** @brief Implements Process::resource_usage(). @return The usage once reaped, otherwise std::nullopt. */
+    std::optional<ResourceUsage> resource_usage() const;
+    /** @brief Implements Process::limits_status(). @return A copy of the enforcement outcome. */
+    LimitsStatus limits_status() const;
     /**
      * @brief Time from launch to reaping, or to now while the child is alive.
      * @return Zero before a successful start() and after a failed one.
@@ -398,6 +414,23 @@ public:
     detail::StdinQueue stdin_queue;
     long long pid_ = -1;                    ///< Written by platform_start() only.
     bool tree_managed_ = false;             ///< Written by platform_start() only.
+    /** @brief Identity captured right after the spawn. Written by platform_start() under mu_. */
+    std::optional<ProcessIdentity> identity_;
+    /** @brief Usage collected by platform_reap_locked(). Written under mu_. */
+    std::optional<ResourceUsage> resources_;
+    /** @brief Enforcement outcome of Options::limits. Written under mu_ by the launch. */
+    LimitsStatus limits_;
+    /**
+     * @brief POSIX: the signal that kill() or terminate() last delivered to a live child; zero if none.
+     * @details Written under mu_ by platform_kill_locked() and platform_terminate_locked(). It decides
+     *          ExitStatus::killed_by_request when the child is reaped.
+     */
+    int request_signal_ = 0;
+    /**
+     * @brief Windows: a forced kill reached a live child. Written under mu_ by platform_kill_locked().
+     * @details Decides ExitStatus::killed_by_request together with the forced exit code.
+     */
+    bool forced_kill_ = false;
 
     // ---- platform hooks (ProcessPosix.cpp / ProcessWin32.cpp) -----------------------------
     /**

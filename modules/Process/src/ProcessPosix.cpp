@@ -50,14 +50,19 @@
 #include <algorithm>
 #include <cerrno>
 #include <climits>
+#include <cmath>
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
 
 #include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
 #include <spawn.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -314,6 +319,234 @@ std::vector<std::string> build_environment(const Options& o) {
 }
 
 /**
+ * @brief Converts the usage reported by wait4() into the public ResourceUsage.
+ * @param ru Usage of the direct child.
+ * @return CPU times in microseconds. The peak working set is in bytes: ru_maxrss is in bytes on macOS and in KiB elsewhere.
+ */
+ResourceUsage to_usage(const rusage& ru) {
+    ResourceUsage u;
+    u.user_cpu = std::chrono::microseconds(static_cast<long long>(ru.ru_utime.tv_sec) * 1000000LL + ru.ru_utime.tv_usec);
+    u.system_cpu = std::chrono::microseconds(static_cast<long long>(ru.ru_stime.tv_sec) * 1000000LL + ru.ru_stime.tv_usec);
+#if defined(__APPLE__)
+    u.peak_working_set_bytes = static_cast<std::uint64_t>(ru.ru_maxrss);
+#else
+    u.peak_working_set_bytes = static_cast<std::uint64_t>(ru.ru_maxrss) * 1024u;
+#endif
+    return u;
+}
+
+#if defined(__linux__)
+/**
+ * @brief Reads the state and start time of a process from /proc/<pid>/stat.
+ * @param pid   Process id.
+ * @param state Receives the one-letter state (R, S, D, Z, ...).
+ * @param start Receives field 22, the start time in clock ticks since boot.
+ * @return 0 on success, otherwise the errno of the failed open or read (ENOENT when the process does not exist).
+ * @details The command name in field 2 sits in parentheses and may contain spaces or ')'. Fields are therefore
+ *          counted from the last ')': the first token after it is field 3, and field 22 is the 20th token.
+ */
+int read_stat(long long pid, char& state, std::uint64_t& start) {
+    const std::string path = "/proc/" + std::to_string(pid) + "/stat";
+    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return errno;
+    char buf[1024];
+    ssize_t n;
+    do { n = ::read(fd, buf, sizeof buf - 1); } while (n < 0 && errno == EINTR);
+    const int err = n < 0 ? errno : 0;
+    ::close(fd);
+    if (err) return err;
+    if (n <= 0) return EIO;
+    buf[n] = '\0';
+    const char* rp = std::strrchr(buf, ')');
+    if (!rp) return EIO;
+    std::istringstream in(std::string(rp + 1));
+    std::string st;
+    in >> st;                       // field 3
+    std::string skip;
+    for (int i = 0; i < 18; ++i) in >> skip;   // fields 4 .. 21
+    unsigned long long t = 0;
+    in >> t;                        // field 22
+    if (!in || st.empty()) return EIO;
+    state = st[0];
+    start = static_cast<std::uint64_t>(t);
+    return 0;
+}
+#endif
+
+#if defined(__linux__)
+/**
+ * @brief Moves the calling process into a cgroup by writing its pid to cgroup.procs.
+ * @param procs Path of the cgroup.procs file. Only async-signal-safe calls are used: this runs in the forked child.
+ * @details Best effort. A failure is ignored here, and the parent checks the membership after the spawn.
+ */
+void join_cgroup(const char* procs) noexcept {
+    const int fd = ::open(procs, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    char digits[24];
+    int k = 0;
+    long long v = static_cast<long long>(::getpid());
+    do { digits[k++] = static_cast<char>('0' + v % 10); v /= 10; } while (v > 0 && k < 20);
+    char out[24];
+    int m = 0;
+    while (k > 0) out[m++] = digits[--k];
+    out[m++] = '\n';
+    ssize_t ignored = ::write(fd, out, static_cast<std::size_t>(m));
+    (void)ignored;
+    ::close(fd);
+}
+#endif
+
+/**
+ * @brief Caps on the tree of one child, applied through cgroup v2 (Linux) or reported as not enforced elsewhere.
+ * @details Only the Linux back-end writes control files. Everything here runs in the parent, before the spawn,
+ *          except join_cgroup(), which runs in the child.
+ */
+namespace cgroup {
+
+#if defined(__linux__)
+/** @brief Mount point of the cgroup v2 unified hierarchy. */
+const char* const kMount = "/sys/fs/cgroup";
+
+/**
+ * @brief Writes text to a control file of the cgroup filesystem.
+ * @param path Control file path.
+ * @param text Text to write, normally one value and a newline.
+ * @return 0 on success, otherwise the errno of the failed open or write.
+ */
+int write_text(const std::string& path, const std::string& text) {
+    const int fd = ::open(path.c_str(), O_WRONLY | O_CLOEXEC);
+    if (fd < 0) return errno;
+    ssize_t n;
+    do { n = ::write(fd, text.data(), text.size()); } while (n < 0 && errno == EINTR);
+    const int err = n == static_cast<ssize_t>(text.size()) ? 0 : (n < 0 ? errno : EIO);
+    ::close(fd);
+    return err;
+}
+
+/**
+ * @brief Directory of the cgroup that this process belongs to, on the unified hierarchy.
+ * @return The absolute directory, or "" when the unified hierarchy is not mounted (cgroup v1 or a hybrid host).
+ */
+std::string own_dir() {
+    if (::access((std::string(kMount) + "/cgroup.controllers").c_str(), F_OK) != 0) return {};
+    std::ifstream in("/proc/self/cgroup");
+    std::string line;
+    while (std::getline(in, line))
+        if (line.rfind("0::", 0) == 0) return std::string(kMount) + line.substr(3);
+    return {};
+}
+
+/**
+ * @brief True when the cgroup.procs file lists @p pid.
+ * @param procs Path of cgroup.procs.
+ * @param pid   Process id to look for.
+ */
+bool contains(const std::string& procs, long long pid) {
+    std::ifstream in(procs);
+    long long v = 0;
+    while (in >> v)
+        if (v == pid) return true;
+    return false;
+}
+
+/**
+ * @brief Removes a cgroup created for a child, after killing its members when requested.
+ * @param dir  Cgroup directory.
+ * @param kill When true, cgroup.kill is written first, which kills every member of the tree (Linux 5.14 and later).
+ * @details rmdir fails with EBUSY while members remain, so it is retried for up to 500 ms: a killed process
+ *          needs a moment to exit. Any other failure is ignored.
+ */
+void remove(const std::string& dir, bool kill) {
+    if (kill) (void)write_text(dir + "/cgroup.kill", "1\n");
+    for (int i = 0; i < 50; ++i) {
+        if (::rmdir(dir.c_str()) == 0) return;
+        if (errno != EBUSY) return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+}
+
+/**
+ * @brief Creates the cgroup of a child and writes the caps that the host accepts.
+ * @param lim Caps requested by the caller.
+ * @param st  Receives the outcome per cap. A cap that was written keeps requested and no reason, and is
+ *            confirmed after the spawn. A cap that could not be written gets a reason.
+ * @return The cgroup directory, or "" when nothing was created.
+ * @par Algorithm
+ * 1. Nothing to do unless a cap is requested.
+ * 2. own_dir(): empty means no unified hierarchy, so each requested cap gets a reason.
+ * 3. Enable the memory and cpu controllers for the children of our cgroup. Best effort: the write fails when the
+ *    controllers are not available, or when our own cgroup has member processes (no-internal-processes rule).
+ * 4. mkdir a directory unique to this process and launch. A failure gives every requested cap a reason.
+ * 5. Write memory.max and cpu.max. A failed write gives a reason to that cap only.
+ * 6. When no cap was written, remove the directory and return "".
+ * @par CPU quota
+ * cpu.max is "quota period" with period 100000 us, so quota = cpu_cores * 100000, at least 1000 us.
+ */
+std::string prepare(const ResourceLimits& lim, LimitsStatus& st) {
+    static std::atomic<unsigned> counter{0};
+    const bool want_mem = lim.memory_max_bytes.has_value();
+    const bool want_cpu = lim.cpu_cores.has_value();
+    if (!want_mem && !want_cpu) return {};
+    auto deny = [](LimitResult& lr, int err, std::string msg) {
+        lr.enforced = false;
+        lr.reason = Error{ErrorCode::Unsupported, err, std::move(msg)};
+    };
+    const std::string parent = own_dir();
+    if (parent.empty()) {
+        const std::string msg = "cgroup v2 (unified hierarchy) is not available on this host";
+        if (want_mem) deny(st.memory, 0, msg);
+        if (want_cpu) deny(st.cpu, 0, msg);
+        return {};
+    }
+    (void)write_text(parent + "/cgroup.subtree_control", "+memory +cpu\n");
+    const std::string dir = parent + "/tk4cpp-" + std::to_string(::getpid()) + "-" +
+                            std::to_string(counter.fetch_add(1));
+    if (::mkdir(dir.c_str(), 0755) != 0) {
+        const int e = errno;
+        const std::string msg = "cannot create cgroup " + dir + ": " + errno_text(e);
+        if (want_mem) deny(st.memory, e, msg);
+        if (want_cpu) deny(st.cpu, e, msg);
+        return {};
+    }
+    bool written = false;
+    if (want_mem) {
+        const int e = write_text(dir + "/memory.max", std::to_string(*lim.memory_max_bytes) + "\n");
+        if (e) deny(st.memory, e, "memory.max not writable (memory controller unavailable?): " + errno_text(e));
+        else written = true;
+    }
+    if (want_cpu) {
+        const long long quota = std::max<long long>(1000, std::llround(*lim.cpu_cores * 100000.0));
+        const int e = write_text(dir + "/cpu.max", std::to_string(quota) + " 100000\n");
+        if (e) deny(st.cpu, e, "cpu.max not writable (cpu controller unavailable?): " + errno_text(e));
+        else written = true;
+    }
+    if (!written) {
+        ::rmdir(dir.c_str());
+        return {};
+    }
+    return dir;
+}
+#else
+/**
+ * @brief Non-Linux stub: resource caps are not enforced on this platform.
+ * @param lim Caps requested by the caller.
+ * @param st  Receives the reason for each requested cap, with ErrorCode::Unsupported.
+ * @return Always "".
+ */
+std::string prepare(const ResourceLimits& lim, LimitsStatus& st) {
+    const std::string msg = "resource limits are not supported on this platform";
+    if (lim.memory_max_bytes) { st.memory.enforced = false; st.memory.reason = Error{ErrorCode::Unsupported, 0, msg}; }
+    if (lim.cpu_cores) { st.cpu.enforced = false; st.cpu.reason = Error{ErrorCode::Unsupported, 0, msg}; }
+    return {};
+}
+
+/** @brief Non-Linux stub: there is never a cgroup to remove. @param dir Unused. @param kill Unused. */
+void remove(const std::string& dir, bool kill) { (void)dir; (void)kill; }
+#endif
+
+} // namespace cgroup
+
+/**
  * @brief Everything needed to create the child. All pointers must stay valid for the duration of the spawn call.
  */
 struct SpawnRequest {
@@ -332,6 +565,11 @@ struct SpawnRequest {
     bool group;                   ///< new process group
     /** @brief Close every descriptor above 2 in the child (close_inherited_handles). */
     bool close_others;
+    /**
+     * @brief cgroup.procs file the child moves itself into before exec, or nullptr.
+     * @details Only the fork path honours it, because posix_spawn cannot run code between fork and exec.
+     */
+    const char* cgroup_procs = nullptr;
 };
 
 // ---- spawn back-end 1: posix_spawn --------------------------------------------------------------
@@ -480,6 +718,10 @@ Expected<std::string> resolve_executable(const std::string& exe) {
     if (dup2(r.out_w, STDOUT_FILENO) < 0) die(2);
     if (dup2(r.err_w, STDERR_FILENO) < 0) die(2);
     if (!r.cwd->empty() && chdir(r.cwd->c_str()) != 0) die(3);
+#if defined(__linux__)
+    // Joining the cgroup before exec means the child and all its descendants are capped from their first instruction.
+    if (r.cgroup_procs) join_cgroup(r.cgroup_procs);
+#endif
     struct sigaction sa;
     std::memset(&sa, 0, sizeof sa);
     sa.sa_handler = SIG_DFL;
@@ -597,6 +839,28 @@ bool FileSink::write(std::string_view data) noexcept {
 /** @brief Closes the descriptor if it is open. */
 void FileSink::close() noexcept { if (fd_ >= 0) { ::close(fd_); fd_ = -1; } }
 
+/**
+ * @brief POSIX half of probe_identity(). Read-only.
+ * @param id Identity to check.
+ * @return Linux: Gone when /proc/<pid>/stat is missing or the process is a zombie; Reused when the start time differs;
+ *         Alive otherwise. Unknown on read errors other than ENOENT and ESRCH, and on every other POSIX system.
+ */
+AttachState platform_probe_identity(const ProcessIdentity& id) {
+#if defined(__linux__)
+    if (id.pid <= 0 || id.start_time == 0) return AttachState::Unknown;
+    char state = 0;
+    std::uint64_t start = 0;
+    const int e = read_stat(id.pid, state, start);
+    if (e == ENOENT || e == ESRCH) return AttachState::Gone;
+    if (e != 0) return AttachState::Unknown;
+    if (state == 'Z' || state == 'X') return AttachState::Gone;   // exited, waiting to be reaped
+    return start == id.start_time ? AttachState::Alive : AttachState::Reused;
+#else
+    (void)id;
+    return AttachState::Unknown;
+#endif
+}
+
 } // namespace detail
 
 // ============================================================================================
@@ -628,6 +892,8 @@ struct Process::Impl::Native {
     detail::Latch io_done;
     /** @brief errno from waitid() when it failed (typically ECHILD). Zero otherwise. */
     int wait_errno = 0;
+    /** @brief cgroup created for this child, owned until platform_release(); empty when none. Linux only. */
+    std::string cgroup_dir;
 #if !TK4CPP_HAVE_WAITID
     /** @brief Status captured by waitpid() on platforms without waitid(). */
     int raw_status = 0;
@@ -715,20 +981,28 @@ Expected<void> Process::Impl::platform_start() {
     if (n.err_r) grow_pipe(n.err_r.get());
     if (n.in_w) grow_pipe(n.in_w.get());
 
+    // Caps are prepared before the spawn: the child joins its cgroup before exec (fork path), so it
+    // is capped from its first instruction. The outcome is confirmed after the spawn.
+    const std::string cg_dir = cgroup::prepare(o.limits, limits_);
+    const std::string cg_procs = cg_dir.empty() ? std::string{} : cg_dir + "/cgroup.procs";
+
     n.group = o.tree_policy != TreePolicy::None;
     SpawnRequest req{&executable_, argv.data(), envp.data(), &o.working_directory,
                      wants_stdin_pipe() ? StdinMode::Pipe : o.stdin_mode,
                      in_r.get(), out_w.get(), o.merge_stderr_to_stdout ? out_w.get() : err_w.get(),
-                     n.group, o.close_inherited_handles};
+                     n.group, o.close_inherited_handles, cg_dir.empty() ? nullptr : cg_procs.c_str()};
 
-    bool use_fork = false;
+    bool use_fork = !cg_dir.empty();
 #if defined(TK4CPP_PROCESS_FORCE_FORK)
     use_fork = true;
 #elif !TK4CPP_PROCESS_HAVE_ADDCHDIR
-    use_fork = !o.working_directory.empty();
+    use_fork = use_fork || !o.working_directory.empty();
 #endif
     auto spawned = use_fork ? spawn_with_fork(req) : spawn_with_posix_spawn(req);
-    if (!spawned) return std::unexpected(spawned.error());
+    if (!spawned) {
+        if (!cg_dir.empty()) cgroup::remove(cg_dir, false);
+        return std::unexpected(spawned.error());
+    }
     n.child = *spawned;
     out_w.reset();
     err_w.reset();
@@ -737,6 +1011,29 @@ Expected<void> Process::Impl::platform_start() {
     pid_ = static_cast<long long>(n.child);
     tree_managed_ = n.group;
 
+    // Identity is captured here, before the monitor thread exists: the child cannot be reaped yet.
+#if defined(__linux__)
+    {
+        char state = 0;
+        std::uint64_t start = 0;
+        if (read_stat(n.child, state, start) == 0 && start != 0)
+            identity_ = ProcessIdentity{static_cast<long long>(n.child), start};
+
+        if (!cg_dir.empty()) {
+            if (cgroup::contains(cg_procs, static_cast<long long>(n.child))) {
+                if (limits_.memory.requested && !limits_.memory.reason) limits_.memory.enforced = true;
+                if (limits_.cpu.requested && !limits_.cpu.reason) limits_.cpu.enforced = true;
+                n.cgroup_dir = cg_dir;
+            } else {
+                const std::string msg = "child could not be moved into its cgroup " + cg_dir;
+                for (LimitResult* lr : {&limits_.memory, &limits_.cpu})
+                    if (lr->requested && !lr->reason) lr->reason = Error{ErrorCode::Unsupported, 0, msg};
+                cgroup::remove(cg_dir, false);
+            }
+        }
+    }
+#endif
+
     n.io_done.add(1);
     try {
         n.io = std::thread([this, &n] { io_main(*this, n); });
@@ -744,6 +1041,7 @@ Expected<void> Process::Impl::platform_start() {
         ::kill(n.group ? -n.child : n.child, SIGKILL);
         int st = 0;
         while (waitpid(n.child, &st, 0) < 0 && errno == EINTR) {}
+        if (!n.cgroup_dir.empty()) cgroup::remove(n.cgroup_dir, false);
         return fail(ErrorCode::SpawnFailed, 0, std::string("Cannot create I/O thread: ") + ex.what());
     }
     native_ = nat.release();
@@ -784,8 +1082,8 @@ void Process::Impl::platform_wait_exit() {
  */
 bool Process::Impl::platform_terminate_locked() {
     Native& n = *native_;
-    if (::kill(n.group ? -n.child : n.child, SIGTERM) != 0 && errno != ESRCH)
-        note_error({ErrorCode::SpawnFailed, errno, "SIGTERM: " + errno_text(errno)});
+    if (::kill(n.group ? -n.child : n.child, SIGTERM) == 0) request_signal_ = SIGTERM;
+    else if (errno != ESRCH) note_error({ErrorCode::SpawnFailed, errno, "SIGTERM: " + errno_text(errno)});
     return true;
 }
 
@@ -796,8 +1094,8 @@ bool Process::Impl::platform_terminate_locked() {
  */
 void Process::Impl::platform_kill_locked() {
     Native& n = *native_;
-    if (::kill(n.group ? -n.child : n.child, SIGKILL) != 0 && errno != ESRCH)
-        note_error({ErrorCode::SpawnFailed, errno, "SIGKILL: " + errno_text(errno)});
+    if (::kill(n.group ? -n.child : n.child, SIGKILL) == 0) request_signal_ = SIGKILL;
+    else if (errno != ESRCH) note_error({ErrorCode::SpawnFailed, errno, "SIGKILL: " + errno_text(errno)});
 }
 
 /**
@@ -813,11 +1111,14 @@ ExitStatus Process::Impl::platform_reap_locked() {
     ExitStatus es;
     int st = 0;
     bool got = false;
+    rusage ru{};
+    bool have_ru = false;   // only the wait4() path collects usage; the waitpid() fallback does not
 #if TK4CPP_HAVE_WAITID
     if (n.wait_errno == 0) {
         pid_t r;
-        do { r = waitpid(n.child, &st, 0); } while (r < 0 && errno == EINTR);
+        do { r = wait4(n.child, &st, 0, &ru); } while (r < 0 && errno == EINTR);
         got = r == n.child;
+        have_ru = got;
         if (!got) n.wait_errno = errno;
     }
 #else
@@ -830,6 +1131,9 @@ ExitStatus Process::Impl::platform_reap_locked() {
     }
     if (WIFEXITED(st)) { es.kind = ExitStatus::Kind::Exited; es.code = WEXITSTATUS(st); }
     else if (WIFSIGNALED(st)) { es.kind = ExitStatus::Kind::Signaled; es.signal = WTERMSIG(st); es.code = -1; }
+    // Killed by request only when the status shows the very signal that kill()/terminate() sent.
+    es.killed_by_request = request_signal_ != 0 && es.kind == ExitStatus::Kind::Signaled && es.signal == request_signal_;
+    if (have_ru) resources_ = to_usage(ru);
     return es;
 }
 
@@ -879,6 +1183,11 @@ void Process::Impl::platform_release() {
     n.err_r.reset();
     n.in_w.reset();
     n.wake_r.reset();
+    if (!n.cgroup_dir.empty()) {
+        // Members are killed first when kill_tree_on_exit is set; a survivor leaves the directory in place.
+        cgroup::remove(n.cgroup_dir, options_.kill_tree_on_exit);
+        n.cgroup_dir.clear();
+    }
     std::lock_guard<std::mutex> l(n.wake_mu);
     n.wake_w.reset();
 }

@@ -5,6 +5,7 @@
  * Usage: process_tests PATH_TO_process_test_helper [test-name-substring]
  */
 #include "TK4CPP/Process.hpp"
+#include "TK4CPP/ProcessAttach.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -35,6 +36,7 @@ namespace {
 
 std::string g_helper;
 int g_failures = 0;
+int g_skipped = 0;
 std::string g_current;
 
 struct TestCase { const char* name; void (*fn)(); };
@@ -50,6 +52,12 @@ struct Registrar { Registrar(const char* n, void (*f)()) { registry().push_back(
     do { if (!(cond)) { ++g_failures; std::fprintf(stderr, "  FAIL %s:%d: %s  [%s]\n", __FILE__, __LINE__, #cond, g_current.c_str()); } } while (0)
 #define REQUIRE(cond) \
     do { if (!(cond)) { ++g_failures; std::fprintf(stderr, "  FAIL(required) %s:%d: %s  [%s]\n", __FILE__, __LINE__, #cond, g_current.c_str()); return; } } while (0)
+/**
+ * @brief Ends the current test without a verdict, when the host cannot exercise the feature.
+ * @details A skip is counted apart from passes and failures, so it is never reported as a pass.
+ */
+#define SKIP(msg) \
+    do { ++g_skipped; std::fprintf(stderr, "  SKIP [%s]: %s\n", g_current.c_str(), (msg)); return; } while (0)
 
 using Clock = std::chrono::steady_clock;
 std::chrono::milliseconds since(Clock::time_point t) { return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t); }
@@ -635,6 +643,206 @@ TEST(survives_closed_standard_descriptors) {
 }
 #endif
 
+// ---- identity, resource usage, limits, tree boundary ------------------------------------------
+
+#ifndef _WIN32
+/**
+ * @brief Reads field 22 (starttime) of /proc/<pid>/stat without using the library.
+ * @param pid Process id.
+ * @return The start time in clock ticks, or 0 when the file cannot be parsed.
+ * @note The comm field may contain spaces and ')', so parsing starts after the last ')'.
+ */
+unsigned long long proc_start_time(long long pid) {
+    std::ifstream in("/proc/" + std::to_string(pid) + "/stat");
+    std::string line;
+    if (!std::getline(in, line)) return 0;
+    const auto close = line.rfind(')');
+    if (close == std::string::npos) return 0;
+    std::istringstream rest(line.substr(close + 2));
+    std::string tok;
+    for (int field = 3; rest >> tok; ++field)   // the first token after ')' is field 3 (state)
+        if (field == 22) return std::stoull(tok);
+    return 0;
+}
+#endif
+
+TEST(killed_by_request_is_set_only_for_requests) {
+    {
+        Process p(g_helper, {"sleep", "60000"});
+        REQUIRE(p.start().has_value());
+        CHECK(!p.wait_for(30ms));
+        p.kill();
+        auto st = p.wait();
+        REQUIRE(st.has_value());
+        CHECK(st->killed_by_request);
+    }
+    {
+        Options o;
+        o.terminate_grace = 250ms;
+        Process p(g_helper, {"ignore-term"}, o);
+        REQUIRE(p.start().has_value());
+        for (int i = 0; i < 200 && p.read_stdout().empty(); ++i) std::this_thread::sleep_for(10ms);
+        CHECK(!p.terminate());                 // escalated to a forced kill
+        auto st = p.wait();
+        REQUIRE(st.has_value());
+        CHECK(st->killed_by_request);
+    }
+    {
+        auto r = run({"exit", "3"});
+        REQUIRE(r.has_value());
+        CHECK(!r->status.killed_by_request);   // own exit with a code: not a request
+        auto c = run({"crash"});
+        REQUIRE(c.has_value());
+        CHECK(!c->status.killed_by_request);   // own fault: not a request
+    }
+}
+
+TEST(identity_matches_the_operating_system) {
+    Process p(g_helper, {"sleep", "60000"});
+    REQUIRE(p.start().has_value());
+    auto id = p.identity();
+    REQUIRE(id.has_value());
+    CHECK(id->pid == p.pid());
+    CHECK(id->start_time != 0);
+#ifdef __linux__
+    CHECK(id->start_time == proc_start_time(p.pid()));   // independent parse of /proc
+#endif
+    CHECK(probe_identity(*id) == AttachState::Alive);
+    p.kill();
+    CHECK(p.wait().has_value());
+    CHECK(probe_identity(*id) == AttachState::Gone);
+}
+
+TEST(probe_detects_reuse_and_bad_input) {
+    Process p(g_helper, {"sleep", "60000"});
+    REQUIRE(p.start().has_value());
+    auto id = p.identity();
+    REQUIRE(id.has_value());
+    ProcessIdentity other = *id;
+    other.start_time += 1;                     // same pid, different start time: a recycled pid
+    CHECK(probe_identity(other) == AttachState::Reused);
+    CHECK(probe_identity(*id) == AttachState::Alive);
+    CHECK(probe_identity(ProcessIdentity{}) == AttachState::Unknown);
+    p.kill();
+    CHECK(p.wait().has_value());
+}
+
+TEST(kill_after_reap_does_not_touch_other_processes) {
+    Process a(g_helper, {"sleep", "100"});
+    REQUIRE(a.start().has_value());
+    CHECK(a.wait().has_value());               // a is reaped
+    Process b(g_helper, {"sleep", "60000"});
+    REQUIRE(b.start().has_value());
+    a.kill();                                  // must be a no-op: its pid may be reused
+    CHECK(!b.wait_for(300ms));
+    CHECK(b.is_running());
+    b.kill();
+    CHECK(b.wait().has_value());
+}
+
+TEST(resource_usage_reports_peak_memory_and_cpu) {
+    auto m = run({"alloc-touch", "100"});
+    REQUIRE(m.has_value());
+    REQUIRE(m->resources.has_value());
+    CHECK(m->resources->peak_working_set_bytes >= 90ull * 1024 * 1024);
+    CHECK(m->resources->peak_working_set_bytes < 1024ull * 1024 * 1024);
+
+    auto c = run({"busy-ms", "300"});
+    REQUIRE(c.has_value());
+    REQUIRE(c->resources.has_value());
+    CHECK(c->resources->user_cpu >= 150ms);    // a busy loop spends most of its time in user mode
+}
+
+TEST(invalid_limits_are_rejected) {
+    Options a;
+    a.limits.memory_max_bytes = 0;
+    auto ra = run({"echo", "x"}, a);
+    REQUIRE(!ra.has_value());
+    CHECK(ra.error().code == ErrorCode::InvalidArgument);
+
+    Options b;
+    b.limits.cpu_cores = 0.0;
+    auto rb = run({"echo", "x"}, b);
+    REQUIRE(!rb.has_value());
+    CHECK(rb.error().code == ErrorCode::InvalidArgument);
+}
+
+TEST(limits_are_never_silent) {
+    Options o;
+    o.limits.memory_max_bytes = 512ull * 1024 * 1024;
+    o.limits.cpu_cores = 1.0;
+    auto r = run({"echo", "x"}, o);
+    REQUIRE(r.has_value());
+    CHECK(r->success());
+    CHECK(r->limits.memory.requested);
+    CHECK(r->limits.cpu.requested);
+    // Each requested cap either is enforced or says why it is not. Never both, never neither.
+    CHECK(r->limits.memory.enforced != r->limits.memory.reason.has_value());
+    CHECK(r->limits.cpu.enforced != r->limits.cpu.reason.has_value());
+}
+
+TEST(limits_without_a_tree_are_reported) {
+    Options o;
+    o.tree_policy = TreePolicy::None;
+    o.limits.memory_max_bytes = 512ull * 1024 * 1024;
+    auto r = run({"echo", "x"}, o);
+    REQUIRE(r.has_value());
+#ifdef _WIN32
+    // Windows applies the cap through a Job Object, which TreePolicy::None does not create.
+    CHECK(!r->limits.memory.enforced);
+    REQUIRE(r->limits.memory.reason.has_value());
+#else
+    // Linux puts the child in its own cgroup, which does not depend on TreePolicy. Either outcome is
+    // acceptable here, but it must be stated.
+    CHECK(r->limits.memory.enforced != r->limits.memory.reason.has_value());
+#endif
+}
+
+TEST(memory_limit_is_enforced) {
+    Options o;
+    o.limits.memory_max_bytes = 64ull * 1024 * 1024;
+    auto r = run({"alloc-touch", "256"}, o);
+    REQUIRE(r.has_value());
+    if (!r->limits.memory.enforced)
+        SKIP(r->limits.memory.reason ? r->limits.memory.reason->message.c_str() : "memory cap not enforced");
+    CHECK(!r->status.success());               // 256 MB touched under a 64 MB cap must not succeed
+}
+
+TEST(cpu_limit_is_enforced) {
+    Options o;
+    o.limits.cpu_cores = 0.5;
+    const auto t0 = Clock::now();
+    auto r = run({"busy-ms", "1500"}, o);
+    REQUIRE(r.has_value());
+    if (!r->limits.cpu.enforced)
+        SKIP(r->limits.cpu.reason ? r->limits.cpu.reason->message.c_str() : "cpu cap not enforced");
+    CHECK(r->success());
+    // 1500 ms of CPU at half a core needs about 3000 ms of wall time. 2000 ms leaves room for scheduling.
+    CHECK(since(t0) >= 2000ms);
+}
+
+TEST(child_exited_precedes_output_drain) {
+    Options o;
+    o.kill_tree_on_exit = false;               // the grandchild must survive the direct child
+    Process p(g_helper, {"spawn-child"}, o);
+    REQUIRE(p.start().has_value());
+    const auto t0 = Clock::now();
+    while (!p.child_exited() && since(t0) < 5s) std::this_thread::sleep_for(10ms);
+    CHECK(p.child_exited());
+    CHECK(p.is_running());                     // the grandchild still holds the pipes open
+
+    // Find the grandchild pid, then remove it so that the pipes close.
+    std::string out;
+    const auto t1 = Clock::now();
+    std::size_t at = std::string::npos;
+    while (since(t1) < 5s && (at = (out = p.read_stdout()).find("grandchild=")) == std::string::npos)
+        std::this_thread::sleep_for(10ms);
+    REQUIRE(at != std::string::npos);
+    const long long gc = std::stoll(out.substr(at + 11));
+    CHECK(run({"kill-pid", std::to_string(gc)}).has_value());
+    CHECK(p.wait_for(10s));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -646,13 +854,15 @@ int main(int argc, char** argv) {
         if (!filter.empty() && std::string_view(t.name).find(filter) == std::string_view::npos) continue;
         g_current = t.name;
         const int before = g_failures;
+        const int skipped_before = g_skipped;
         const auto t0 = Clock::now();
         try { t.fn(); } catch (const std::exception& e) { ++g_failures; std::fprintf(stderr, "  EXCEPTION %s: %s\n", t.name, e.what()); }
-        std::fprintf(stderr, "[%s] %-58s %5lld ms\n", g_failures == before ? " OK " : "FAIL", t.name, static_cast<long long>(since(t0).count()));
+        const char* label = g_failures != before ? "FAIL" : g_skipped != skipped_before ? "SKIP" : " OK ";
+        std::fprintf(stderr, "[%s] %-58s %5lld ms\n", label, t.name, static_cast<long long>(since(t0).count()));
         ++ran;
     }
     std::error_code ec;
     fs::remove_all(temp_dir(), ec);
-    std::fprintf(stderr, "\n%d tests, %d failed checks\n", ran, g_failures);
+    std::fprintf(stderr, "\n%d tests, %d failed checks, %d skipped\n", ran, g_failures, g_skipped);
     return g_failures == 0 ? 0 : 1;
 }

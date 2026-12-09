@@ -3,7 +3,7 @@
 Relational database access for TK4CPP: connections, transactions, values, queries and record import/export.
 The public API is in `include/TK4CPP/DB/`; the namespace is `TK4CPP::DB`.
 
-**Status: early development (1.5.1).** APIs may still change.
+**Status: early development (1.6.0).** APIs may still change.
 
 ## Backend
 

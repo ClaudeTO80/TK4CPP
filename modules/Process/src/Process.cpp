@@ -76,6 +76,11 @@ Expected<void> validate(const std::string& exe, const std::vector<std::string>& 
     for (const auto& u : o.unset_environment)
         if (u.empty() || has_nul(u) || u.find('=') != std::string::npos)
             return fail(ErrorCode::InvalidArgument, 0, "Invalid name in unset_environment");
+    // A cap that the host cannot apply is reported later (LimitsStatus); a meaningless value is a caller error.
+    if (o.limits.memory_max_bytes && *o.limits.memory_max_bytes == 0)
+        return fail(ErrorCode::InvalidArgument, 0, "limits.memory_max_bytes must be greater than zero");
+    if (o.limits.cpu_cores && !(*o.limits.cpu_cores > 0.0))
+        return fail(ErrorCode::InvalidArgument, 0, "limits.cpu_cores must be greater than zero");
     return {};
 }
 
@@ -92,7 +97,11 @@ Expected<void> validate(const std::string& exe, const std::vector<std::string>& 
  * @param opts Launch policy.
  */
 Process::Impl::Impl(std::string exe, std::vector<std::string> args, Options opts)
-    : executable_(std::move(exe)), arguments_(std::move(args)), options_(std::move(opts)) {}
+    : executable_(std::move(exe)), arguments_(std::move(args)), options_(std::move(opts)) {
+    // The requested flags are known now; enforced and reason are filled in by the launch.
+    limits_.memory.requested = options_.limits.memory_max_bytes.has_value();
+    limits_.cpu.requested = options_.limits.cpu_cores.has_value();
+}
 
 /**
  * @brief True when stdin is connected to a pipe.
@@ -208,7 +217,12 @@ void Process::Impl::monitor_main() {
         std::lock_guard<std::mutex> lk(mu_);
         // The direct child is still a zombie here, so its pid/pgid cannot be recycled yet:
         // this is the only moment where sweeping leftover descendants is race-free.
-        if (tree_managed_ && options_.kill_tree_on_exit) platform_kill_locked();
+        if (tree_managed_ && options_.kill_tree_on_exit) {
+            // The sweep is not a user request: it must not overwrite the signal that caused the exit.
+            const int requested = request_signal_;
+            platform_kill_locked();
+            request_signal_ = requested;
+        }
         status_ = platform_reap_locked();
         reaped_ = true;
         ended_at_ = Clock::now();
@@ -415,6 +429,30 @@ std::chrono::milliseconds Process::Impl::duration() const {
     return std::chrono::duration_cast<std::chrono::milliseconds>(end - started_at_);
 }
 
+/** @brief Implements Process::child_exited(). @return true once the child has been reaped. */
+bool Process::Impl::child_exited() const { std::lock_guard<std::mutex> lk(mu_); return reaped_; }
+
+/**
+ * @brief Implements Process::identity().
+ * @return The identity captured at spawn, as long as the child is not reaped. After reaping the PID may be recycled,
+ *         so no identity is returned.
+ */
+std::optional<ProcessIdentity> Process::Impl::identity() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (reaped_) return std::nullopt;
+    return identity_;
+}
+
+/** @brief Implements Process::resource_usage(). @return The usage once reaped, otherwise std::nullopt. */
+std::optional<ResourceUsage> Process::Impl::resource_usage() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (!reaped_) return std::nullopt;
+    return resources_;
+}
+
+/** @brief Implements Process::limits_status(). @return A copy of the enforcement outcome, taken under mu_. */
+LimitsStatus Process::Impl::limits_status() const { std::lock_guard<std::mutex> lk(mu_); return limits_; }
+
 /** @brief Implements Process::read_stdout(). @return Copy of the capture buffer, taken under out_mu_. */
 std::string Process::Impl::read_stdout() const { std::lock_guard<std::mutex> l(out_mu_); return out_buf_; }
 /** @brief Implements Process::read_stderr(). @return Copy of the stderr capture buffer, taken under out_mu_. */
@@ -557,6 +595,21 @@ bool Process::stderr_truncated() const { return m_impl && m_impl->stderr_truncat
 bool Process::output_incomplete() const { return m_impl && m_impl->output_incomplete(); }
 /** @brief Forwards to Impl::last_error(). @return std::nullopt for a moved-from object. */
 std::optional<Error> Process::last_error() const { return m_impl ? m_impl->last_error() : std::nullopt; }
+/** @brief Forwards to Impl::child_exited(). @return false for a moved-from object. */
+bool Process::child_exited() const { return m_impl && m_impl->child_exited(); }
+/** @brief Forwards to Impl::identity(). @return std::nullopt for a moved-from object. */
+std::optional<ProcessIdentity> Process::identity() const { return m_impl ? m_impl->identity() : std::nullopt; }
+/** @brief Forwards to Impl::resource_usage(). @return std::nullopt for a moved-from object. */
+std::optional<ResourceUsage> Process::resource_usage() const { return m_impl ? m_impl->resource_usage() : std::nullopt; }
+/** @brief Forwards to Impl::limits_status(). @return Neutral status for a moved-from object. */
+LimitsStatus Process::limits_status() const { return m_impl ? m_impl->limits_status() : LimitsStatus{}; }
+
+/**
+ * @brief Read-only probe of an identity. Public entry point of ProcessAttach.hpp.
+ * @param id Identity to check.
+ * @return The state reported by the platform back-end.
+ */
+AttachState probe_identity(const ProcessIdentity& id) { return detail::platform_probe_identity(id); }
 
 /**
  * @brief Implements Process::run_sync().
@@ -600,6 +653,8 @@ Expected<Result> Process::run_sync(std::string executable, std::vector<std::stri
     r.pid = p.pid();
     r.duration = p.m_impl->duration();
     r.warning = p.last_error();
+    r.resources = p.resource_usage();
+    r.limits = p.limits_status();
     return r;
 }
 

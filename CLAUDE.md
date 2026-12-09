@@ -11,7 +11,7 @@ TK4CPP ("Toolkit 4 C++") is a modular C++23 framework built with CMake. Each mod
 from scratch (Process, Thread, Encode, Utility), others wrap third-party libraries (Logging → spdlog,
 XML → libxml2, Zip → libzip, JWT → jwt-cpp).
 
-Version 1.5.1 (declared in `project()` of the root `CMakeLists.txt`; documented as such; several modules are still early development). The repository is mid-integration: several modules were imported
+Version 1.6.0 (declared in `project()` of the root `CMakeLists.txt`; documented as such; several modules are still early development). The repository is mid-integration: several modules were imported
 from standalone projects and still carry their old build files. Treat the *Known problems* section
 below as authoritative for the state at the time of writing, and re-check before relying on it.
 
@@ -214,7 +214,7 @@ by building and running as described under *Working rules*.
    `TK4CPP_MODULE_DEPENDS_*` in the root `CMakeLists.txt`, which only declares `TK4CPP_MODULE_DEPENDS_XML`.
 8. **Metadata placeholders (still open, re-verified 2026-11-19).** The root `project()` has
    `HOMEPAGE_URL "https://github.com/OWNER/TK4CPP"`; `THIRD_PARTY_NOTICES.md` now has spdlog and libzip (2026-12-09);
-   the `OWNER` placeholder is still open. The version is now 1.5.1 (`project()` in the root `CMakeLists.txt`). The docs workflow publishes to
+   the `OWNER` placeholder is still open. The version is now 1.6.0 (`project()` in the root `CMakeLists.txt`). The docs workflow publishes to
    `gh-pages`; GitHub Pages must be set to deploy from that branch once.
 9. **Unverified:** Windows, macOS, Clang, `TK4CPP_CXX_STANDARD=20`, sanitizer builds
    (`TK4CPP_PROCESS_SANITIZE`), the Doxygen builds, the `msvc` and `debug-clang` presets, the `Logging` and `Process`

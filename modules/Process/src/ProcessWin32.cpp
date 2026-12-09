@@ -34,11 +34,16 @@
 #  define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <psapi.h>
 
 #include "ProcessImpl.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <cwctype>
+#include <optional>
 
 /** @brief Windows back-end: spawn, the platform hooks of Impl, and the reader and writer threads. */
 namespace TK4CPP::Process {
@@ -327,6 +332,84 @@ struct AttrList {
     /** @brief Calls DeleteProcThreadAttributeList when the list was initialised. */
     ~AttrList() { if (initialised) DeleteProcThreadAttributeList(list); }
 };
+
+/**
+ * @brief Converts a FILETIME to its 64-bit count of 100-nanosecond intervals.
+ * @param ft Value filled by GetProcessTimes() or similar.
+ * @return The count since 1601-01-01 UTC, or a duration when used for CPU times.
+ */
+std::uint64_t filetime_ticks(const FILETIME& ft) {
+    return (static_cast<std::uint64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+}
+
+/**
+ * @brief Collects CPU times and memory peaks of a process handle.
+ * @param process Process handle with PROCESS_QUERY_INFORMATION rights (the handle from CreateProcessW has them).
+ * @return The usage, or nullopt when either GetProcessTimes or GetProcessMemoryInfo fails. All-or-nothing, so a
+ *         partial result is never reported as complete.
+ * @note Describes the direct child only, as on POSIX (see Result::resources).
+ */
+std::optional<ResourceUsage> collect_usage(HANDLE process) {
+    FILETIME creation{}, exit_time{}, kernel{}, user{};
+    if (!GetProcessTimes(process, &creation, &exit_time, &kernel, &user)) return std::nullopt;
+    PROCESS_MEMORY_COUNTERS_EX pmc{};
+    pmc.cb = sizeof pmc;
+    if (!GetProcessMemoryInfo(process, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc), sizeof pmc)) return std::nullopt;
+    ResourceUsage r{};
+    // FILETIME counts 100 ns intervals; one microsecond is ten of them.
+    r.user_cpu = std::chrono::microseconds(static_cast<std::int64_t>(filetime_ticks(user) / 10));
+    r.system_cpu = std::chrono::microseconds(static_cast<std::int64_t>(filetime_ticks(kernel) / 10));
+    r.peak_working_set_bytes = static_cast<std::uint64_t>(pmc.PeakWorkingSetSize);
+    r.peak_committed_bytes = static_cast<std::uint64_t>(pmc.PeakPagefileUsage);   // peak commit charge
+    return r;
+}
+
+/**
+ * @brief Applies the Job Object settings of Options to a Job Object that is not yet assigned to a process.
+ * @param job Job Object handle.
+ * @param o   Options: kill_tree_on_exit and limits.
+ * @param st  Receives a reason for each requested cap that could not be set.
+ * @return false when the lifetime flag (KILL_ON_JOB_CLOSE) could not be applied. The caller must then drop the job,
+ *         because a job without that flag could leak descendants. true otherwise, even if a cap failed.
+ * @par Algorithm
+ * 1. Set KILL_ON_JOB_CLOSE when kill_tree_on_exit, and JOB_OBJECT_LIMIT_JOB_MEMORY with the byte limit when a
+ *    memory cap is requested, in one call.
+ * 2. If that call fails, record the memory reason and retry with the lifetime flag alone.
+ * 3. For a CPU cap, convert cores to a hard rate in 1/100 percent of the whole machine:
+ *    rate = clamp(round(cores / ncpu * 10000), 1, 10000), where ncpu = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS).
+ *    A cap of at least ncpu cores therefore reaches 10000 and does not limit anything.
+ * @note The job-wide memory limit counts the committed memory of all processes in the job together.
+ */
+bool configure_job(HANDLE job, const Options& o, LimitsStatus& st) {
+    const bool kill_flag = o.kill_tree_on_exit;
+    const bool mem_requested = o.limits.memory_max_bytes.has_value();
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim{};
+    if (kill_flag) lim.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (mem_requested) {
+        lim.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_JOB_MEMORY;
+        lim.JobMemoryLimit = static_cast<SIZE_T>(*o.limits.memory_max_bytes);
+    }
+    if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &lim, sizeof lim)) {
+        const DWORD e = GetLastError();
+        if (mem_requested)
+            st.memory.reason = Error{ErrorCode::Unsupported, static_cast<int>(e), "Job memory limit: " + win_error_text(e)};
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION base{};
+        if (kill_flag) base.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &base, sizeof base)) return false;
+    }
+    if (o.limits.cpu_cores) {
+        JOBOBJECT_CPU_RATE_CONTROL_INFORMATION cpu{};
+        cpu.ControlFlags = JOB_OBJECT_CPU_RATE_CONTROL_ENABLE | JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP;
+        const double ncpu = static_cast<double>(std::max<DWORD>(1, GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)));
+        const double rate = std::clamp(std::round(*o.limits.cpu_cores / ncpu * 10000.0), 1.0, 10000.0);
+        cpu.CpuRate = static_cast<DWORD>(rate);
+        if (!SetInformationJobObject(job, JobObjectCpuRateControlInformation, &cpu, sizeof cpu)) {
+            const DWORD e = GetLastError();
+            st.cpu.reason = Error{ErrorCode::Unsupported, static_cast<int>(e), "Job CPU rate: " + win_error_text(e)};
+        }
+    }
+    return true;
+}
 
 } // namespace
 
@@ -672,9 +755,7 @@ Expected<void> Process::Impl::platform_start() {
         HANDLE j = CreateJobObjectW(nullptr, nullptr);
         if (j) {
             n.job.reset(j);
-            JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim{};
-            if (o.kill_tree_on_exit) lim.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            if (!SetInformationJobObject(n.job.get(), JobObjectExtendedLimitInformation, &lim, sizeof lim)) n.job.reset();
+            if (!configure_job(n.job.get(), o, limits_)) n.job.reset();
         }
         if (!n.job && o.tree_policy == TreePolicy::Required) {
             const DWORD e = GetLastError();
@@ -711,6 +792,15 @@ Expected<void> Process::Impl::platform_start() {
             n.job.reset();   // degrade to direct-child control (e.g. Windows 7 nested-job restrictions)
         }
     }
+    // Limits are confirmed only now: the caps act on the job, and the child is in it.
+    for (LimitResult* lr : {&limits_.memory, &limits_.cpu}) {
+        if (!lr->requested || lr->reason) continue;
+        if (tree) lr->enforced = true;
+        else lr->reason = Error{ErrorCode::Unsupported, 0,
+                                o.tree_policy == TreePolicy::None
+                                    ? "resource limits need a managed tree (TreePolicy::BestEffort or Required)"
+                                    : "child could not be placed in a Job Object"};
+    }
     if (ResumeThread(main_thread.get()) == static_cast<DWORD>(-1)) {
         const DWORD e = GetLastError();
         return abort_child(ErrorCode::SpawnFailed, e, "ResumeThread: " + win_error_text(e));
@@ -718,6 +808,11 @@ Expected<void> Process::Impl::platform_start() {
 
     pid_ = static_cast<long long>(n.pid);
     tree_managed_ = tree;
+    {
+        FILETIME creation{}, exit_time{}, kernel{}, user{};
+        if (GetProcessTimes(n.process.get(), &creation, &exit_time, &kernel, &user))
+            identity_ = ProcessIdentity{static_cast<long long>(n.pid), filetime_ticks(creation)};
+    }
 
     try {
         n.io_done.add(1 + (o.merge_stderr_to_stdout ? 0 : 1) + (n.in_w ? 1 : 0));
@@ -781,7 +876,10 @@ bool Process::Impl::platform_terminate_locked() {
  */
 void Process::Impl::platform_kill_locked() {
     Native& n = *native_;
+    // Only a live direct child makes this a forced kill of the request. The tree sweep after an exit must not.
+    const bool alive = WaitForSingleObject(n.process.get(), 0) == WAIT_TIMEOUT;
     const BOOL ok = n.job ? TerminateJobObject(n.job.get(), 1) : TerminateProcess(n.process.get(), 1);
+    if (ok && alive) forced_kill_ = true;
     if (!ok) {
         const DWORD e = GetLastError();
         if (e != ERROR_ACCESS_DENIED)    // access denied == already exiting
@@ -805,6 +903,9 @@ ExitStatus Process::Impl::platform_reap_locked() {
         const DWORD e = GetLastError();
         note_error({ErrorCode::WaitFailed, static_cast<int>(e), "GetExitCodeProcess: " + win_error_text(e)});
     }
+    // A forced kill of a live child always ends with code 1. Any other code is not reported as a kill.
+    es.killed_by_request = forced_kill_ && es.kind == ExitStatus::Kind::Exited && es.code == 1;
+    resources_ = collect_usage(native_->process.get());
     return es;
 }
 
@@ -840,6 +941,28 @@ bool Process::Impl::platform_drain(std::chrono::milliseconds timeout) {
     }
     for (std::thread* t : {&n.out_t, &n.err_t, &n.in_t}) if (t->joinable()) t->join();
     return clean;
+}
+
+/**
+ * @brief Reports whether a pid still names the process that was recorded (Windows).
+ * @param id Identity recorded at spawn: pid and creation time as a FILETIME tick count.
+ * @return Gone when the pid does not exist or the process has exited (even if not yet reaped). Reused when the pid
+ *         exists with another creation time. Alive when both match. Unknown when the process cannot be opened for
+ *         querying, or when its times cannot be read.
+ * @par Algorithm
+ * 1. OpenProcess with PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE. ERROR_INVALID_PARAMETER means no such pid.
+ * 2. WaitForSingleObject(h, 0): signalled means exited.
+ * 3. GetProcessTimes and compare the creation time with id.start_time.
+ * @note Read-only: nothing is signalled and nothing is waited for.
+ */
+AttachState detail::platform_probe_identity(const ProcessIdentity& id) {
+    if (id.pid <= 0 || id.start_time == 0) return AttachState::Unknown;
+    Handle h(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, static_cast<DWORD>(id.pid)));
+    if (!h) return GetLastError() == ERROR_INVALID_PARAMETER ? AttachState::Gone : AttachState::Unknown;
+    if (WaitForSingleObject(h.get(), 0) == WAIT_OBJECT_0) return AttachState::Gone;
+    FILETIME creation{}, exit_time{}, kernel{}, user{};
+    if (!GetProcessTimes(h.get(), &creation, &exit_time, &kernel, &user)) return AttachState::Unknown;
+    return filetime_ticks(creation) == id.start_time ? AttachState::Alive : AttachState::Reused;
 }
 
 /** @brief No-op on Windows: the writer thread waits on the stdin queue directly. */
