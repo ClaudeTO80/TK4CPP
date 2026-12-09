@@ -69,3 +69,28 @@ before working on it: some entries were verified on earlier commits.
 17. **JWT wipe not covered by a test.** Removing `OPENSSL_cleanse` from the key destructor is not caught
     (mutation M4), because `munmap` also removes the bytes. *Closing criterion:* a test-only hook that
     observes the key buffer before release, with a mutation test that fails when the wipe is removed.
+
+## DB record documents (branch `feature/db-io`)
+
+The DB module exchanges records with CSV, JSON and XML through record documents. Done so far:
+`RecordDocument` (base, file and text access, copy transfer between formats) and `CsvDocument`.
+Still open:
+
+18. **JsonDocument (step 3).** Derive `JsonDocument` from `RecordDocument` with `JSON::SerializeOptions`
+    as configuration, and remove the typed JSON functions and `loadJsonFile`/`saveJsonFile` from `RecordIO`.
+    *Closing criterion:* JSON tests move to documents, and cross-format copy CSV ↔ JSON is tested.
+19. **XmlDocument (step 4).** Same pattern for XML (root and row names, `ImportOptions`), then remove the
+    typed XML functions. The XML document needs the libxml2 backend; with TinyXML2 it is not built.
+    *Closing criterion:* XML tests move to documents and the libxml2 requirement is checked in CMake
+    without a fatal error for the other backend.
+20. **Optional formats (step 5).** Replace the hard `MODULE_DEPENDS CSV JSON XML` of DB with conditional
+    sources and links. A generated `Features.h` (`TK4CPP_DB_HAS_CSV`, `_JSON`, `_XML`) tells consumers which
+    formats were built. *Closing criterion:* configurations DB alone, DB + CSV, DB + all formats, and DB with
+    TinyXML2 configure, build and pass their tests; the installed package reflects the formats built.
+21. **Shared install without RUNPATH between modules.** The installed `libTK4CPP_DB.so` needs
+    `libTK4CPP_CSV.so`, `JSON` and `XML` but has no RUNPATH, so a consumer runs only with
+    `LD_LIBRARY_PATH` pointing at the prefix. The gap is in `cmake/TK4CPPModule.cmake`, which sets no install
+    RPATH for shared targets. *Closing criterion:* a consumer of the shared install runs without `LD_LIBRARY_PATH`
+    (checked on Linux), with the fix applied to every module, not only DB.
+22. **RecordIO and documents outside GCC/Linux.** Clang with libc++, MSVC, Windows and macOS have not
+    run the DB record tests. *Closing criterion:* the DB suite passes on at least one non-GCC configuration.
