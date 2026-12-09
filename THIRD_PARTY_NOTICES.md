@@ -14,6 +14,18 @@ TK4CPP itself is MIT licensed (see `LICENSE`). It bundles or uses the following 
 - License: BSD-2-Clause, Copyright 2009-2010 Cybozu Labs, Inc. / Copyright 2011-2014 Kazuho Oku (notice at the top of `3rdParty/picojson/picojson.h`)
 - Used by: `JSON` module (selected with `TK4CPP_JSON_BACKEND=PICOJSON`, header-only, implementation detail); `JWT` module, through jwt-cpp
 
+## spdlog (vendored in `3rdParty/spdlog`, used by the `Logging` module)
+
+- Project: https://github.com/gabime/spdlog
+- License: MIT, Copyright (c) 2016 - present, Gabi Melman and spdlog contributors (full text in `3rdParty/spdlog/LICENSE`)
+- Used by: `Logging` module; its headers are public, so they are installed under `include/tk4cpp/3rdParty`
+
+## libzip (vendored in `3rdParty/libzip`, used by the `Zip` module)
+
+- Project: https://libzip.org
+- License: BSD-3-Clause, Copyright (C) 1999-2026 Dieter Baron and Thomas Klausner (full text in `3rdParty/libzip/LICENSE`)
+- Used by: `Zip` module; the vendored copy is built only when no suitable system libzip is found (`TK4CPP_LIBZIP_SOURCE`)
+
 ## jsoncpp 1.10.0 (vendored in `3rdParty/jsoncpp`)
 
 - Project: https://github.com/open-source-parsers/jsoncpp

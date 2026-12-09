@@ -24,7 +24,7 @@ before working on it: some entries were verified on earlier commits.
 ## Medium priority
 
 4. **Metadata placeholders.** Replace `OWNER` in `HOMEPAGE_URL` (root `CMakeLists.txt`) with the
-   real owner, and add spdlog and libzip to `THIRD_PARTY_NOTICES.md`.
+   real owner. Still open. ~~Add spdlog and libzip to `THIRD_PARTY_NOTICES.md`.~~ Done 2026-12-09 (MIT and BSD-3-Clause, checked against the license files in `3rdParty/`).
 5. ~~**Aggregate package for Zip.**~~ Closed: Zip installs `TK4CPP_ZipDeps.cmake` inside the framework, so
    `find_package(TK4CPP COMPONENTS Zip)` works without `TK4CPP_Zip_DIR`, with a vendored libzip and with
    libzip 1.12.1 installed (checked 2026-12-06, consumer links `TK4CPP::Zip_static` and `TK4CPP::Zip_shared`).

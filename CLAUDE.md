@@ -137,7 +137,7 @@ and say so.
 | JSON | `TK4CPP::JSON` | `TK4CPP/JSON/{Json,Value,Error}.h` | none (jsoncpp, picojson or nlohmann/json, chosen by `TK4CPP_JSON_BACKEND`, private) | framework-native |
 | CSV | `TK4CPP::CSV` | `TK4CPP/CSV/{Table,Error}.h` | none (rapidcsv for parsing, vendored in `3rdParty/rapidcsv`, private; writing is done by the module) | framework-native; header-only dependency compiled as a private backend |
 | Scheduler | `TK4CPP::Scheduler` | `TK4CPP/Scheduler/*.h` | Thread; SQLite3 (system package) | framework-native; in the root build since 2026-12-06 | Core RAII layer plus high-level API; `docs/snippets` are built as tests |
-| DB | `TK4CPP::DB` | `TK4CPP/DB/{DB,Connection,Value,Error}.h` | none at the API level; Soci (vendored in `3rdParty/soci`, static, private) and SQLite3 (system) | framework-native; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`) |
+| DB | `TK4CPP::DB` | `TK4CPP/DB/{DB,Connection,Value,Error}.h` | none at the API level for the core; the CSV, JSON and XML record formats are optional and compiled only when their module is built (XML also needs `TK4CPP_XML_BACKEND=LIBXML2`); Soci (vendored in `3rdParty/soci`, static, private) and SQLite3 (system) | framework-native; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`) |
 
 Naming is not uniform. Watch for these: module `Thread` ↔ namespace `TK4CPP::TP` ↔ directory
 `include/TK4CPP/ThreadPool/` ↔ README title "ThreadPool"; module `Zip` ↔ namespace `Zip` ↔ directory
@@ -213,8 +213,8 @@ by building and running as described under *Working rules*.
 7. **Fixed 2026-12-06 (`chore/open-points-zip-scheduler-deps`):** `TK4CPP_MODULE_DEPENDS_UTILITY Thread` and `TK4CPP_MODULE_DEPENDS_SCHEDULER Thread` are declared, and Thread precedes Utility in `TK4CPP_KNOWN_MODULES`. Original description: `Utility → Thread` is missing from
    `TK4CPP_MODULE_DEPENDS_*` in the root `CMakeLists.txt`, which only declares `TK4CPP_MODULE_DEPENDS_XML`.
 8. **Metadata placeholders (still open, re-verified 2026-11-19).** The root `project()` has
-   `HOMEPAGE_URL "https://github.com/OWNER/TK4CPP"`; `THIRD_PARTY_NOTICES.md` lacks entries for spdlog and
-   libzip. The version is now 1.5.1 (`project()` in the root `CMakeLists.txt`). The docs workflow publishes to
+   `HOMEPAGE_URL "https://github.com/OWNER/TK4CPP"`; `THIRD_PARTY_NOTICES.md` now has spdlog and libzip (2026-12-09);
+   the `OWNER` placeholder is still open. The version is now 1.5.1 (`project()` in the root `CMakeLists.txt`). The docs workflow publishes to
    `gh-pages`; GitHub Pages must be set to deploy from that branch once.
 9. **Unverified:** Windows, macOS, Clang, `TK4CPP_CXX_STANDARD=20`, sanitizer builds
    (`TK4CPP_PROCESS_SANITIZE`), the Doxygen builds, the `msvc` and `debug-clang` presets, the `Logging` and `Process`
@@ -242,6 +242,7 @@ by building and running as described under *Working rules*.
 | DB, static, ASan + UBSan + LeakSanitizer (RelWithDebInfo) | build OK; 16 of 16 pass, no sanitizer report, no leak |
 | DB, static install + external consumer (`find_package(TK4CPP COMPONENTS DB)`) | configures, links and runs against the installed package; SQLite3 is resolved through the export |
 | JWT, shared Debug `-Werror`, static Debug `-Werror`, ASan+UBSan (2026-12-08, `main`) | 46/46 (root), 48/48 (unprivileged), 2/2 timing with `TK4CPP_JWT_TIMING=1`, 45/45 ASan; 0 sanitizer reports |
+| DB 1.5.1 (branch `feature/db-io`, 2026-12-09): full configuration, Debug, `-Werror`, GCC 13.3, Ninja | ctest 364 of 364 pass; TinyXML2 344 of 344; CSV only 213 of 213; DB only 118 of 118; shared Logging + Process 32 of 32 |
 | Installed package + consumer project | `TK4CPP::Encode` via `find_package(TK4CPP COMPONENTS Utility Encode Thread)` builds and runs; Logging/Process/Zip need the `*_DIR` workaround (2026-10-23, not re-run) |
 
 ## Tips for common tasks

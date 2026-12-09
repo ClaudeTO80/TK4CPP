@@ -121,7 +121,7 @@ Presets (`CMakePresets.json`): `debug` (warnings as errors), `release`, `debug-c
 | `TK4CPP_BUILD_STATIC` | `ON` (follows `BUILD_SHARED_LIBS` when set) | Build static libraries |
 | `TK4CPP_BUILD_<MODULE>` | `ON` (`Lua`: `OFF`) | Enable one module, e.g. `TK4CPP_BUILD_JWT=OFF` |
 | `TK4CPP_BUILD_TESTS` | `ON` when top-level | GoogleTest suites (system package, otherwise v1.15.2 is downloaded) |
-| `TK4CPP_BUILD_DOCS` | `OFF` | Doxygen target `docs` (needs a root `docs/CMakeLists.txt`, not in the tree yet) |
+| `TK4CPP_BUILD_DOCS` | `OFF` | Doxygen target `docs` (defined in `docs/CMakeLists.txt`; needs Doxygen and Graphviz) |
 | `TK4CPP_INSTALL` | `ON` when top-level | Generate install rules and the CMake package |
 | `TK4CPP_CXX_STANDARD` | `23` | `20` or `23` (only `23` has been exercised) |
 | `TK4CPP_WARNINGS_AS_ERRORS` | `OFF` | `-Werror` / `/WX` |
@@ -151,6 +151,15 @@ Module-specific options:
 Continuous integration (`.github/workflows/ci.yml`) builds and tests every push to `main` and every
 pull request on Linux (GCC, Clang), Windows (MinGW-w64) and macOS (AppleClang), with
 `TK4CPP_WARNINGS_AS_ERRORS=ON`. The badge at the top shows the current result.
+
+The blocks below are dated and refer to earlier branches. They are kept as history; they are not a
+statement about `main` today. The most recent run is listed first.
+
+Verified locally on **2026-12-09** (branch `feature/db-io`, release 1.5.1, Ubuntu 24.04, GCC 13.3,
+Debug, `-Werror`, Ninja): full configuration with tests, **364 of 364 ctest tests pass**. Further runs
+of the same day cover TinyXML2 (344 of 344), CSV only (213 of 213), DB only (118 of 118) and a shared
+Logging + Process build (32 of 32). A shared install was checked from a consumer without
+`LD_LIBRARY_PATH`. Not verified: Clang, MSVC, Windows, macOS, sanitizers and the Doxygen build.
 
 Verified locally on **2026-12-06** (branch `chore/module-status-logging-packaging`, based on `dbe6ef7`):
 Ubuntu 24.04, GCC 13.3, CMake 3.28.3, Ninja 1.11.1, Release, static libraries only, tests on,
@@ -190,8 +199,8 @@ Known limitations:
   `TK4CPP::Zip` alias is created by `TK4CPP_ZipConfig.cmake`, which the aggregate does not load.
 - The vendored libzip is built without any crypto backend (`ENABLE_OPENSSL=OFF`), so AES-protected
   archives need an installed libzip built with OpenSSL, see [Zip](#zip).
-- `TK4CPP_BUILD_DOCS=ON` only prints a warning: there is no root `docs/CMakeLists.txt` yet, so the
-  `docs` target does not exist and the `Documentation` workflow cannot build it.
+- The `docs` target is defined in `docs/CMakeLists.txt` and needs Doxygen and Graphviz. The Doxygen
+  build has not been run in the verification described above, so it is unverified.
 - `JWT` needs a signing key set with `JWTHandler::setSecretKey()` before use; without one, tokens cannot be
   created or validated. See [JWT](#jwt).
 - The `TINYXML2` backend writes UTF-8 only; `setEncoding()` changes the encoding name in the XML
@@ -642,8 +651,7 @@ Deviations from the pattern: `Thread` keeps its headers under `include/TK4CPP/Th
 | [SOCI](https://github.com/SOCI/soci) 4.1.4 (+ bundled [fmt](https://github.com/fmtlib/fmt)) | `DB` (`SOCI` backend) | Boost Software License 1.0 (fmt: MIT) |
 | [GoogleTest](https://github.com/google/googletest) 1.15.2 | tests only | BSD-3-Clause |
 
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Its entries for spdlog and libzip are not
-written yet.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which lists every bundled or linked library.
 
 ## License
 
