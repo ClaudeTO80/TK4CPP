@@ -376,3 +376,29 @@ TEST(DbRecordIODatabase, TableToCsvFileAndBackToAnotherTable) {
 
     std::filesystem::remove_all(dir);
 }
+
+TEST(DbRecordIODatabase, HostileColumnNamesFromAFileAreQuotedNotExecuted) {
+    auto conn = openMemory();
+    ASSERT_NE(conn, nullptr);
+    // A quote inside the name, and a name that would end the statement if it were not quoted.
+    const std::string quoteName = "we\"ird";
+    const std::string hostileName = "x) VALUES (1); DROP TABLE victim; --";
+    ASSERT_TRUE(conn->execute("CREATE TABLE victim (id INTEGER)").has_value());
+    ASSERT_TRUE(conn->execute("CREATE TABLE odd (\"we\"\"ird\" TEXT, \"x) VALUES (1); DROP TABLE victim; --\" TEXT)")
+                    .has_value());
+
+    DB::Record record;
+    record.set(quoteName, std::string("quoted"));
+    record.set(hostileName, std::string("kept"));
+    auto inserted = DB::insertRecords(*conn, DB::Table("odd"), {record});
+    ASSERT_TRUE(inserted.has_value()) << inserted.error().message;
+
+    auto rows = DB::selectRecords(*conn, DB::Table("odd").select());
+    ASSERT_TRUE(rows.has_value()) << rows.error().message;
+    ASSERT_EQ(rows->size(), 1u);
+    EXPECT_EQ((*rows)[0].get<std::string>(quoteName).value(), "quoted");
+    EXPECT_EQ((*rows)[0].get<std::string>(hostileName).value(), "kept");
+
+    // The table named in the hostile name was not dropped by the statement.
+    EXPECT_TRUE(DB::selectRecords(*conn, DB::Table("victim").select()).has_value());
+}
