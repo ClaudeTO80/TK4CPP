@@ -9,6 +9,7 @@ in the root `CMakeLists.txt`.
 
 ### Added
 
+- **DB:** `JsonDocument` (`TK4CPP/DB/Formats/JsonDocument.h`), the JSON record document. It derives from `RecordDocument`, takes `JSON::SerializeOptions` at construction, and copies records to and from any other document, such as CSV.
 - **DB:** record exchange with CSV, JSON and XML through record documents. `RecordDocument` is the base class: a format-neutral record list with `readFromText`/`writeToText`, `readFromFile`/`writeToFile` (atomic write), and `readFrom`/`writeTo` that copy records between documents of any format (reference and `shared_ptr` overloads). `CsvDocument` (`TK4CPP/DB/Formats/CsvDocument.h`) is the first format. Per-column type hints (`ColumnType`, `ImportOptions`) apply to CSV and XML text. `RecordIO.h` keeps the JSON and XML conversions, `insertRecords` (one transaction, rolled back on failure) and `selectRecords`. New error codes: `IoError`, `FormatError`, `ConversionError`. The module still depends on `CSV`, `JSON` and `XML`; XML needs the libxml2 backend.
 
 ## [1.5.0] - 2026-12-08

@@ -1,8 +1,9 @@
 /**
  * @file DbRecordIOTest.cpp
- * @brief GoogleTest suite for RecordIO: JSON and XML conversions, file helpers and database transfer.
- * @details CSV is tested in DbCsvDocumentTest.cpp. Database tests use a private in-memory SQLite database;
- *          file tests use a fresh directory under the system temporary folder, removed at the end.
+ * @brief GoogleTest suite for RecordIO: XML conversions, file helpers and database transfer.
+ * @details CSV is tested in DbCsvDocumentTest.cpp and JSON in DbJsonDocumentTest.cpp. Database tests use a
+ *          private in-memory SQLite database; file tests use a fresh directory under the system temporary
+ *          folder, removed at the end.
  */
 #include <cstddef>
 #include <cstdint>
@@ -19,7 +20,6 @@
 #include "TK4CPP/DB/DB.h"
 #include "TK4CPP/DB/Formats/CsvDocument.h"
 #include "TK4CPP/DB/RecordIO.h"
-#include "TK4CPP/JSON/Json.h"
 #include "TK4CPP/XML/XmlLibxml2.h"
 
 using namespace TK4CPP;
@@ -89,52 +89,6 @@ std::filesystem::path freshDirectory() {
 
 } // namespace
 
-// ---------------------------------------------------------------- JSON
-
-TEST(DbRecordIOJson, RoundTripKeepsTypesAndNulls) {
-    auto document = DB::recordsToJson(sample());
-    ASSERT_TRUE(document.has_value()) << document.error().message;
-    auto text = JSON::serialize(*document);
-
-    auto parsed = JSON::parse(text);
-    ASSERT_TRUE(parsed.has_value()) << parsed.error().message;
-    auto back = DB::recordsFromJson(*parsed);
-    ASSERT_TRUE(back.has_value()) << back.error().message;
-    EXPECT_EQ(asMaps(*back), asMaps(sample()));
-}
-
-TEST(DbRecordIOJson, NotAnArrayIsFormatError) {
-    auto parsed = JSON::parse("{}");
-    ASSERT_TRUE(parsed.has_value());
-    auto result = DB::recordsFromJson(*parsed);
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::FormatError);
-}
-
-TEST(DbRecordIOJson, ElementThatIsNotAnObjectIsFormatError) {
-    auto parsed = JSON::parse("[1]");
-    ASSERT_TRUE(parsed.has_value());
-    auto result = DB::recordsFromJson(*parsed);
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::FormatError);
-}
-
-TEST(DbRecordIOJson, NestedMemberIsFormatError) {
-    auto parsed = JSON::parse(R"([{"a":[1]}])");
-    ASSERT_TRUE(parsed.has_value());
-    auto result = DB::recordsFromJson(*parsed);
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::FormatError);
-}
-
-TEST(DbRecordIOJson, BlobHasNoJsonForm) {
-    DB::Record record;
-    record.set("blob", DB::Blob{std::byte{1}, std::byte{2}});
-    auto result = DB::recordsToJson({record});
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::ConversionError);
-}
-
 // ---------------------------------------------------------------- XML
 
 TEST(DbRecordIOXml, RoundTripKeepsTypesAndNulls) {
@@ -198,17 +152,11 @@ TEST(DbRecordIOXml, EmptyElementIsNullUnlessEmptyAsNullIsOff) {
 
 // ---------------------------------------------------------------- files
 
-TEST(DbRecordIOFiles, JsonAndXmlFilesRoundTrip) {
+TEST(DbRecordIOFiles, XmlFileRoundTrip) {
     const auto dir = freshDirectory();
-    const auto jsonPath = dir / "people.json";
     const auto xmlPath = dir / "people.xml";
 
-    ASSERT_TRUE(DB::saveJsonFile(sample(), jsonPath).has_value());
     ASSERT_TRUE(DB::saveXmlFile(sample(), xmlPath, "people", "person").has_value());
-
-    auto fromJson = DB::loadJsonFile(jsonPath);
-    ASSERT_TRUE(fromJson.has_value()) << fromJson.error().message;
-    EXPECT_EQ(asMaps(*fromJson), asMaps(sample()));
 
     auto fromXml = DB::loadXmlFile(xmlPath, sampleHints());
     ASSERT_TRUE(fromXml.has_value()) << fromXml.error().message;
@@ -217,9 +165,8 @@ TEST(DbRecordIOFiles, JsonAndXmlFilesRoundTrip) {
     std::filesystem::remove_all(dir);
 }
 
-TEST(DbRecordIOFiles, MissingFilesAreIoErrors) {
-    const auto missing = std::filesystem::path("/nonexistent-tk4cpp-recordio/none.ext");
-    EXPECT_EQ(DB::loadJsonFile(missing).error().code, DB::ErrorCode::IoError);
+TEST(DbRecordIOFiles, MissingFileIsIoError) {
+    const auto missing = std::filesystem::path("/nonexistent-tk4cpp-recordio/none.xml");
     EXPECT_EQ(DB::loadXmlFile(missing).error().code, DB::ErrorCode::IoError);
 }
 

@@ -76,9 +76,10 @@ The DB module exchanges records with CSV, JSON and XML through record documents.
 `RecordDocument` (base, file and text access, copy transfer between formats) and `CsvDocument`.
 Still open:
 
-18. **JsonDocument (step 3).** Derive `JsonDocument` from `RecordDocument` with `JSON::SerializeOptions`
-    as configuration, and remove the typed JSON functions and `loadJsonFile`/`saveJsonFile` from `RecordIO`.
-    *Closing criterion:* JSON tests move to documents, and cross-format copy CSV ↔ JSON is tested.
+18. ~~**JsonDocument (step 3).**~~ Closed: `JsonDocument` (`Formats/JsonDocument.h`) derives from `RecordDocument` with
+    `JSON::SerializeOptions` as configuration; the typed JSON functions and `loadJsonFile`/`saveJsonFile` are removed from
+    `RecordIO`. JSON tests live in `DbJsonDocumentTest.cpp` (17 cases), and CSV ↔ JSON copies are tested in both directions
+    (checked 2026-12-09: 352 of 352 ctest entries pass, Debug, `-Werror`, shared and static, GCC 13.3).
 19. **XmlDocument (step 4).** Same pattern for XML (root and row names, `ImportOptions`), then remove the
     typed XML functions. The XML document needs the libxml2 backend; with TinyXML2 it is not built.
     *Closing criterion:* XML tests move to documents and the libxml2 requirement is checked in CMake
