@@ -1,9 +1,8 @@
 /**
  * @file DbRecordIOTest.cpp
- * @brief GoogleTest suite for RecordIO: XML conversions, file helpers and database transfer.
- * @details CSV is tested in DbCsvDocumentTest.cpp and JSON in DbJsonDocumentTest.cpp. Database tests use a
- *          private in-memory SQLite database; file tests use a fresh directory under the system temporary
- *          folder, removed at the end.
+ * @brief GoogleTest suite for RecordIO: database transfer of records.
+ * @details CSV, JSON and XML documents are tested in their own suites. Database tests use a private
+ *          in-memory SQLite database.
  */
 #include <cstddef>
 #include <cstdint>
@@ -20,7 +19,6 @@
 #include "TK4CPP/DB/DB.h"
 #include "TK4CPP/DB/Formats/CsvDocument.h"
 #include "TK4CPP/DB/RecordIO.h"
-#include "TK4CPP/XML/XmlLibxml2.h"
 
 using namespace TK4CPP;
 
@@ -88,87 +86,6 @@ std::filesystem::path freshDirectory() {
 }
 
 } // namespace
-
-// ---------------------------------------------------------------- XML
-
-TEST(DbRecordIOXml, RoundTripKeepsTypesAndNulls) {
-    auto document = DB::recordsToXml(sample(), "people", "person");
-    ASSERT_TRUE(document.has_value()) << document.error().message;
-    const std::string text = (*document)->saveToString();
-
-    auto parsed = XML::LibXml2Document::create();
-    ASSERT_TRUE(parsed->loadFromString(text));
-    auto back = DB::recordsFromXml(*parsed, sampleHints());
-    ASSERT_TRUE(back.has_value()) << back.error().message;
-    EXPECT_EQ(asMaps(*back), asMaps(sample()));
-}
-
-TEST(DbRecordIOXml, MalformedTextHasNoRootAndIsFormatError) {
-    auto parsed = XML::LibXml2Document::create();
-    (void)parsed->loadFromString("not xml at all");
-    auto result = DB::recordsFromXml(*parsed);
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::FormatError);
-}
-
-TEST(DbRecordIOXml, RepeatedColumnInOneRowIsFormatError) {
-    auto parsed = XML::LibXml2Document::create();
-    ASSERT_TRUE(parsed->loadFromString("<r><row><a>1</a><a>2</a></row></r>"));
-    auto result = DB::recordsFromXml(*parsed);
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::FormatError);
-}
-
-TEST(DbRecordIOXml, NestedElementInsideColumnIsFormatError) {
-    auto parsed = XML::LibXml2Document::create();
-    ASSERT_TRUE(parsed->loadFromString("<r><row><a><b>1</b></a></row></r>"));
-    auto result = DB::recordsFromXml(*parsed);
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::FormatError);
-}
-
-TEST(DbRecordIOXml, ColumnNameThatIsNotAnXmlNameIsFormatError) {
-    DB::Record record;
-    record.set("1bad", std::int64_t{1});
-    auto result = DB::recordsToXml({record});
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, DB::ErrorCode::FormatError);
-}
-
-TEST(DbRecordIOXml, EmptyElementIsNullUnlessEmptyAsNullIsOff) {
-    auto parsed = XML::LibXml2Document::create();
-    ASSERT_TRUE(parsed->loadFromString("<r><row><a></a></row></r>"));
-
-    auto asNull = DB::recordsFromXml(*parsed);
-    ASSERT_TRUE(asNull.has_value()) << asNull.error().message;
-    EXPECT_FALSE((*asNull)[0].get<std::optional<std::string>>("a")->has_value());
-
-    DB::ImportOptions keepEmpty;
-    keepEmpty.emptyAsNull = false;
-    auto kept = DB::recordsFromXml(*parsed, keepEmpty);
-    ASSERT_TRUE(kept.has_value()) << kept.error().message;
-    EXPECT_EQ((*kept)[0].get<std::string>("a").value(), "");
-}
-
-// ---------------------------------------------------------------- files
-
-TEST(DbRecordIOFiles, XmlFileRoundTrip) {
-    const auto dir = freshDirectory();
-    const auto xmlPath = dir / "people.xml";
-
-    ASSERT_TRUE(DB::saveXmlFile(sample(), xmlPath, "people", "person").has_value());
-
-    auto fromXml = DB::loadXmlFile(xmlPath, sampleHints());
-    ASSERT_TRUE(fromXml.has_value()) << fromXml.error().message;
-    EXPECT_EQ(asMaps(*fromXml), asMaps(sample()));
-
-    std::filesystem::remove_all(dir);
-}
-
-TEST(DbRecordIOFiles, MissingFileIsIoError) {
-    const auto missing = std::filesystem::path("/nonexistent-tk4cpp-recordio/none.xml");
-    EXPECT_EQ(DB::loadXmlFile(missing).error().code, DB::ErrorCode::IoError);
-}
 
 // ---------------------------------------------------------------- database
 

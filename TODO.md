@@ -80,10 +80,14 @@ Still open:
     `JSON::SerializeOptions` as configuration; the typed JSON functions and `loadJsonFile`/`saveJsonFile` are removed from
     `RecordIO`. JSON tests live in `DbJsonDocumentTest.cpp` (17 cases), and CSV ↔ JSON copies are tested in both directions
     (checked 2026-12-09: 352 of 352 ctest entries pass, Debug, `-Werror`, shared and static, GCC 13.3).
-19. **XmlDocument (step 4).** Same pattern for XML (root and row names, `ImportOptions`), then remove the
-    typed XML functions. The XML document needs the libxml2 backend; with TinyXML2 it is not built.
-    *Closing criterion:* XML tests move to documents and the libxml2 requirement is checked in CMake
-    without a fatal error for the other backend.
+19. ~~**XmlDocument (step 4).**~~ Closed: `XmlDocument` (`Formats/XmlDocument.h`) derives from `RecordDocument` with
+    `ImportOptions` and the root and row names as configuration; the typed XML functions and `loadXmlFile`/`saveXmlFile`
+    are removed from `RecordIO`. XML tests live in `DbXmlDocumentTest.cpp` (24 cases). With `TK4CPP_XML_BACKEND=TINYXML2`
+    the DB module configures and builds without XML: the source is not compiled and `XmlDocument.h` is not installed
+    (checked 2026-12-09: LIBXML2 build 364 of 364 ctest entries pass; TINYXML2 build 344 of 344; Debug, `-Werror`, GCC 13.3).
+    Found on the way: an invalid root name made libxml2 throw instead of returning an error; `XmlDocument` now reports
+    FormatError.
+
 20. **Optional formats (step 5).** Replace the hard `MODULE_DEPENDS CSV JSON XML` of DB with conditional
     sources and links. A generated `Features.h` (`TK4CPP_DB_HAS_CSV`, `_JSON`, `_XML`) tells consumers which
     formats were built. *Closing criterion:* configurations DB alone, DB + CSV, DB + all formats, and DB with

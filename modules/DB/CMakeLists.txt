@@ -63,17 +63,24 @@ if(TK4CPP_INSTALL AND TK4CPP_BUILD_STATIC)
             COMPONENT TK4CPP_DB_Development)
 endif()
 
-# RecordIO (CSV, JSON and XML conversions) uses the XML module's libxml2 document class for text and file input
-# and output, so it needs the libxml2 backend of the XML module.
-if(NOT TK4CPP_XML_BACKEND STREQUAL "LIBXML2")
-    message(FATAL_ERROR "TK4CPP DB: RecordIO needs TK4CPP_XML_BACKEND=LIBXML2 (got '${TK4CPP_XML_BACKEND}')")
+# XmlDocument uses the libxml2 document class of the XML module. With TK4CPP_XML_BACKEND=TINYXML2 the module
+# still builds (CSV, JSON, RecordIO), and the XML format is left out: its source is not compiled and its
+# header is not installed.
+set(_db_xml_sources "")
+set(_db_xml_excluded "")
+if(TK4CPP_XML_BACKEND STREQUAL "LIBXML2")
+    set(_db_xml_sources src/formats/XmlDocument.cpp)
+else()
+    set(_db_xml_excluded XmlDocument.h)
+    message(STATUS "TK4CPP DB: XmlDocument not built (TK4CPP_XML_BACKEND=${TK4CPP_XML_BACKEND}, needs LIBXML2)")
 endif()
 
 tk4cpp_add_module(
     NAME                    DB
-    DESCRIPTION             "Backend-independent database access (connections, named parameters, result sets) with a Soci backend, and record exchange with CSV, JSON and XML"
-    SOURCES                 src/DB.cpp src/backend/SociBackend.cpp src/Expr.cpp src/Query.cpp src/Transaction.cpp src/Record.cpp src/FileIO.cpp src/Convert.cpp src/RecordDocument.cpp src/formats/CsvDocument.cpp src/formats/JsonDocument.cpp src/RecordIO.cpp
+    DESCRIPTION             "Backend-independent database access (connections, named parameters, result sets) with a Soci backend, and record exchange with CSV, JSON and XML (XML with the libxml2 backend)"
+    SOURCES                 src/DB.cpp src/backend/SociBackend.cpp src/Expr.cpp src/Query.cpp src/Transaction.cpp src/Record.cpp src/FileIO.cpp src/Convert.cpp src/RecordDocument.cpp src/formats/CsvDocument.cpp src/formats/JsonDocument.cpp ${_db_xml_sources} src/RecordIO.cpp
     MODULE_DEPENDS          CSV JSON XML
+    EXCLUDE_HEADERS         ${_db_xml_excluded}
     PRIVATE_LINK            ${_soci_sqlite_target} ${_soci_core_target} ${_sqlite_target}
     PRIVATE_PACKAGES        "SQLite3"
     PRIVATE_SYSTEM_INCLUDES "${_soci_dir}/include"

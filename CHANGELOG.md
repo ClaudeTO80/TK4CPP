@@ -9,8 +9,18 @@ in the root `CMakeLists.txt`.
 
 ### Added
 
+- **DB:** `XmlDocument` (`TK4CPP/DB/Formats/XmlDocument.h`), the XML record document. It takes `ImportOptions` and the root and row names at construction, and copies records to and from any other document. Built only with the libxml2 backend.
 - **DB:** `JsonDocument` (`TK4CPP/DB/Formats/JsonDocument.h`), the JSON record document. It derives from `RecordDocument`, takes `JSON::SerializeOptions` at construction, and copies records to and from any other document, such as CSV.
 - **DB:** record exchange with CSV, JSON and XML through record documents. `RecordDocument` is the base class: a format-neutral record list with `readFromText`/`writeToText`, `readFromFile`/`writeToFile` (atomic write), and `readFrom`/`writeTo` that copy records between documents of any format (reference and `shared_ptr` overloads). `CsvDocument` (`TK4CPP/DB/Formats/CsvDocument.h`) is the first format. Per-column type hints (`ColumnType`, `ImportOptions`) apply to CSV and XML text. `RecordIO.h` keeps the JSON and XML conversions, `insertRecords` (one transaction, rolled back on failure) and `selectRecords`. New error codes: `IoError`, `FormatError`, `ConversionError`. The module still depends on `CSV`, `JSON` and `XML`; XML needs the libxml2 backend.
+
+### Changed
+
+- **DB:** `RecordIO.h` no longer has the JSON and XML functions (`recordsFromJson`, `recordsToJson`, `loadJsonFile`, `saveJsonFile`, `recordsFromXml`, `recordsToXml`, `loadXmlFile`, `saveXmlFile`); use `JsonDocument` and `XmlDocument` instead. `RecordIO.h` keeps `insertRecords` and `selectRecords`. These functions were added earlier in this unreleased cycle and were not part of a release.
+- **DB:** with `TK4CPP_XML_BACKEND=TINYXML2` the module configures and builds again; before, it stopped at configure time. In that case the XML format is left out.
+
+### Fixed
+
+- **DB:** `XmlDocument` writing with an invalid root name returns FormatError. The libxml2 document class throws for it, and the error check that followed was never reached.
 
 ## [1.5.0] - 2026-12-08
 
