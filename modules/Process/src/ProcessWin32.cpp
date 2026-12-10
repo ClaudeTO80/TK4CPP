@@ -906,6 +906,13 @@ ExitStatus Process::Impl::platform_reap_locked() {
     // A forced kill of a live child always ends with code 1. Any other code is not reported as a kill.
     es.killed_by_request = forced_kill_ && es.kind == ExitStatus::Kind::Exited && es.code == 1;
     resources_ = collect_usage(native_->process.get());
+    // Tree peak: only with a Job Object (the tree is owned) and only when the caller asked for it.
+    // PeakJobMemoryUsed is the largest committed memory of all processes in the job at one time, in bytes.
+    if (resources_ && options_.measure_tree_memory && native_->job) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION info{};
+        if (QueryInformationJobObject(native_->job.get(), JobObjectExtendedLimitInformation, &info, sizeof info, nullptr))
+            resources_->tree_peak_memory_bytes = static_cast<std::uint64_t>(info.PeakJobMemoryUsed);
+    }
     return es;
 }
 
@@ -1000,19 +1007,153 @@ void Process::Impl::platform_destroy_native() {
 namespace detail {
 
 /**
- * @brief Windows back-end of Process::start_detached(): not implemented yet.
- * @param executable Unused.
- * @param arguments Unused.
- * @param options Unused.
- * @return Always ErrorCode::Unsupported. A DETACHED_PROCESS launch is the planned implementation.
+ * @brief Windows back-end of Process::start_detached().
+ * @param executable Program as given by the caller.
+ * @param arguments Arguments after the program name.
+ * @param options Working directory, environment and output files.
+ * @return The identity (pid and creation time), or an Error. On error no process is left running.
+ * @par Algorithm
+ * 1. Convert and check everything, with the same rules as Process::Impl::platform_start(): explicit executable
+ *    resolution, command-line quoting, the .bat/.cmd character check, and the working directory check.
+ * 2. Open the output files for append (or NUL), and NUL for stdin. Each handle is inheritable and has its own
+ *    descriptor, so the explicit handle list never holds a duplicate.
+ * 3. CreateProcessW with DETACHED_PROCESS and CREATE_NEW_PROCESS_GROUP, and the explicit handle list. No Job Object
+ *    is created: nothing ties the child's lifetime to the caller.
+ * 4. The identity is (pid, creation time), read from the process handle. The creation time does not change, so
+ *    unlike POSIX no gate is needed to keep the identity stable before the program runs.
+ * @note A caller whose own Job Object forbids breakaway keeps the child inside that job, which then ends with it.
  */
 Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
                                                   const std::vector<std::string>& arguments,
                                                   const DetachOptions& options) {
-    (void)arguments;
-    (void)options;
-    return std::unexpected(Error{ErrorCode::Unsupported, 0,
-                                 "start_detached is not implemented on Windows: '" + executable + "'"});
+    // ---- resolve and convert, as Process::Impl::platform_start() does ---------------------------
+    auto exe_w = to_wide(executable, "Executable path");
+    if (!exe_w) return std::unexpected(exe_w.error());
+    auto resolved = find_executable(*exe_w);
+    if (!resolved) return std::unexpected(resolved.error());
+    std::vector<std::wstring> args_w;
+    for (const auto& a : arguments) {
+        auto w = to_wide(a, "Argument");
+        if (!w) return std::unexpected(w.error());
+        args_w.push_back(std::move(*w));
+    }
+    if (is_batch_file(*resolved)) {
+        for (const auto& a : args_w)
+            if (a.find_first_of(L"\"%^&|<>\r\n") != std::wstring::npos)
+                return fail(ErrorCode::InvalidArgument, 0,
+                            "Argument contains characters that cannot be passed safely to a .bat/.cmd file");
+    }
+    std::wstring command = quote_arg(*exe_w);
+    for (const auto& a : args_w) { command += L' '; command += quote_arg(a); }
+    if (command.size() >= 32767) return fail(ErrorCode::InvalidArgument, 0, "Command line is too long (limit 32766 characters)");
+    std::vector<wchar_t> mutable_command(command.begin(), command.end());
+    mutable_command.push_back(L'\0');
+
+    std::wstring cwd;
+    if (!options.working_directory.empty()) {
+        auto w = to_wide(options.working_directory, "Working directory");
+        if (!w) return std::unexpected(w.error());
+        const DWORD attr = GetFileAttributesW(w->c_str());
+        if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY))
+            return fail(ErrorCode::WorkingDirectoryFailed, static_cast<int>(GetLastError()),
+                        "Working directory '" + options.working_directory + "' is not an accessible directory");
+        cwd = std::move(*w);
+    }
+    Options env_opts;
+    env_opts.inherit_environment = options.inherit_environment;
+    env_opts.environment = options.environment;
+    env_opts.unset_environment = options.unset_environment;
+    auto env_built = build_environment(env_opts);
+    if (!env_built) return std::unexpected(env_built.error());
+    std::vector<wchar_t> env_block = std::move(*env_built);
+    const bool custom_env = !options.inherit_environment || !options.environment.empty() ||
+                            !options.unset_environment.empty();
+
+    // ---- handles: stdin NUL, stdout and stderr files (or NUL), each inheritable with its own descriptor -
+    SECURITY_ATTRIBUTES sa{};
+    sa.nLength = sizeof sa;
+    sa.bInheritHandle = TRUE;
+    auto open_nul = [&](DWORD access, Handle& h) {
+        HANDLE raw = CreateFileW(L"NUL", access, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING,
+                                 FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (raw == INVALID_HANDLE_VALUE) return false;
+        h.reset(raw);
+        return true;
+    };
+    auto open_output = [&](const std::string& file, Handle& h) -> Expected<void> {
+        if (file.empty()) {
+            if (!open_nul(GENERIC_WRITE, h)) {
+                const DWORD e = GetLastError();
+                return fail(ErrorCode::OutputFileFailed, static_cast<int>(e), "NUL: " + win_error_text(e));
+            }
+            return {};
+        }
+        auto w = to_wide(file, "Output file");
+        if (!w) return std::unexpected(w.error());
+        // FILE_APPEND_DATA without GENERIC_WRITE: every write goes to the end, as the POSIX path does with O_APPEND.
+        HANDLE raw = CreateFileW(w->c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                 &sa, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (raw == INVALID_HANDLE_VALUE) {
+            const DWORD e = GetLastError();
+            return fail(ErrorCode::OutputFileFailed, static_cast<int>(e), "Output file '" + file + "': " + win_error_text(e));
+        }
+        h.reset(raw);
+        return {};
+    };
+    Handle in_h, out_h, err_h;
+    if (!open_nul(GENERIC_READ, in_h)) {
+        const DWORD e = GetLastError();
+        return fail(ErrorCode::PipeFailed, static_cast<int>(e), "NUL for stdin: " + win_error_text(e));
+    }
+    if (auto r = open_output(options.stdout_file, out_h); !r) return std::unexpected(r.error());
+    if (auto r = open_output(options.stderr_file, err_h); !r) return std::unexpected(r.error());
+
+    // ---- startup info with an explicit inheritance list, so nothing else leaks into the child ----
+    STARTUPINFOEXW si{};
+    si.StartupInfo.cb = sizeof si;
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = in_h.get();
+    si.StartupInfo.hStdOutput = out_h.get();
+    si.StartupInfo.hStdError = err_h.get();
+    HANDLE inherit_list[3] = {in_h.get(), out_h.get(), err_h.get()};
+    AttrList attrs;
+    SIZE_T size = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+    attrs.storage.resize(size);
+    attrs.list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrs.storage.data());
+    if (!InitializeProcThreadAttributeList(attrs.list, 1, 0, &size)) {
+        const DWORD e = GetLastError();
+        return fail(ErrorCode::SpawnFailed, static_cast<int>(e), "InitializeProcThreadAttributeList: " + win_error_text(e));
+    }
+    attrs.initialised = true;
+    if (!UpdateProcThreadAttribute(attrs.list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit_list, sizeof inherit_list,
+                                   nullptr, nullptr)) {
+        const DWORD e = GetLastError();
+        return fail(ErrorCode::SpawnFailed, static_cast<int>(e), "UpdateProcThreadAttribute: " + win_error_text(e));
+    }
+    si.lpAttributeList = attrs.list;
+
+    // ---- launch ----------------------------------------------------------------------------------------
+    DWORD flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | EXTENDED_STARTUPINFO_PRESENT |
+                  (custom_env ? CREATE_UNICODE_ENVIRONMENT : 0);
+    PROCESS_INFORMATION pi{};
+    const BOOL ok = CreateProcessW(resolved->c_str(), mutable_command.data(), nullptr, nullptr, TRUE, flags,
+                                   custom_env ? env_block.data() : nullptr, cwd.empty() ? nullptr : cwd.c_str(),
+                                   &si.StartupInfo, &pi);
+    const DWORD launch_error = GetLastError();
+    if (!ok)
+        return fail(classify(launch_error), static_cast<int>(launch_error),
+                    "Cannot execute '" + executable + "': " + win_error_text(launch_error));
+    Handle process(pi.hProcess);
+    Handle thread(pi.hThread);
+
+    FILETIME creation{}, exit_time{}, kernel{}, user{};
+    if (!GetProcessTimes(process.get(), &creation, &exit_time, &kernel, &user)) {
+        const DWORD e = GetLastError();
+        TerminateProcess(process.get(), 1);
+        return fail(ErrorCode::WaitFailed, static_cast<int>(e), "GetProcessTimes: " + win_error_text(e));
+    }
+    return ProcessIdentity{static_cast<long long>(pi.dwProcessId), filetime_ticks(creation)};
 }
 
 } // namespace detail

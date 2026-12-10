@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.5.0
+
+**No ABI change.** Source and binary compatible with 0.4.0. Relinking is not required, but harmless.
+
+### Added
+- Windows: `Process::start_detached`. A `CreateProcessW` with `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP`, no Job
+  Object, and an explicit handle list: stdin is NUL, stdout and stderr go to the named files (appended) or NUL. The
+  identity is (pid, creation time), read from the process handle before the caller returns. The caller's Job Object,
+  if any, still applies to the child, as the Windows rules require.
+- Windows: `ResourceUsage::tree_peak_memory_bytes` from `PeakJobMemoryUsed` of the Job Object, when
+  `Options::measure_tree_memory` is set and the tree is owned. It is the largest committed memory of all processes in
+  the job at one time: not the working set, and not a sum of per-process peaks.
+
+### Changed
+- Documentation of `Options::measure_tree_memory`, `ResourceUsage::tree_peak_memory_bytes` and `DetachOptions`
+  now describes the Windows behaviour (the 0.3.0 and 0.4.0 wording said Linux only).
+
+### Verified
+- Windows cross-build with MinGW-w64 (GCC, posix threads), Debug, `-Werror`, shared and static: `process_tests`,
+  `process_test_helper` and `process_example` build with 0 errors and 0 warnings in both variants.
+- Linux, GCC 13.3, Debug, `-Werror`, shared and static: `process_tests` and `process_tests_forkpath` each 52 checks,
+  0 failed, 4 skipped (the cgroup v2 tests), in every combination. (A relative helper path makes `working_directory`
+  fail, because the test changes the child's directory first. Use an absolute path.)
+
+### Not verified
+- Windows at run time. Wine 9.0 on this host aborts at start-up (`free(): invalid pointer`), so none of the
+  Windows code (`start_detached`, the Job Object tree peak, the existing Windows tests) has been executed. The tests
+  `detached_*` now also run on Windows and are unverified there.
+- Clang, MSVC, and C++20 on Windows.
+
+### Not done
+- Windows graceful stop for console programs (CTRL_BREAK). Not implemented, by decision: a console control event
+  only reaches a child that shares or attaches to the caller's console, which changes the process model. Stop on
+  Windows still means WM_CLOSE to the top-level windows, then TerminateJobObject or TerminateProcess.
+
 ## 0.4.0
 
 **ABI changed.** `ExitStatus` gained `oom_killed`. Relink every consumer. Source compatibility is kept.
