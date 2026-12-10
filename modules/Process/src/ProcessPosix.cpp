@@ -424,6 +424,18 @@ int write_text(const std::string& path, const std::string& text) {
 }
 
 /**
+ * @brief Reads the first unsigned integer of a cgroup control file, such as memory.peak.
+ * @param path Control file path.
+ * @return The value, or std::nullopt when the file is missing or does not start with a number.
+ */
+std::optional<std::uint64_t> read_u64(const std::string& path) {
+    std::ifstream in(path);
+    std::uint64_t value = 0;
+    if (!(in >> value)) return std::nullopt;
+    return value;
+}
+
+/**
  * @brief Directory of the cgroup that this process belongs to, on the unified hierarchy.
  * @return The absolute directory, or "" when the unified hierarchy is not mounted (cgroup v1 or a hybrid host).
  */
@@ -472,7 +484,7 @@ void remove(const std::string& dir, bool kill) {
  *            confirmed after the spawn. A cap that could not be written gets a reason.
  * @return The cgroup directory, or "" when nothing was created.
  * @par Algorithm
- * 1. Nothing to do unless a cap is requested.
+ * 1. Nothing to do unless a cap is requested or @p measure is set. A measure-only cgroup has no caps to write.
  * 2. own_dir(): empty means no unified hierarchy, so each requested cap gets a reason.
  * 3. Enable the memory and cpu controllers for the children of our cgroup. Best effort: the write fails when the
  *    controllers are not available, or when our own cgroup has member processes (no-internal-processes rule).
@@ -482,11 +494,11 @@ void remove(const std::string& dir, bool kill) {
  * @par CPU quota
  * cpu.max is "quota period" with period 100000 us, so quota = cpu_cores * 100000, at least 1000 us.
  */
-std::string prepare(const ResourceLimits& lim, LimitsStatus& st) {
+std::string prepare(const ResourceLimits& lim, LimitsStatus& st, bool measure) {
     static std::atomic<unsigned> counter{0};
     const bool want_mem = lim.memory_max_bytes.has_value();
     const bool want_cpu = lim.cpu_cores.has_value();
-    if (!want_mem && !want_cpu) return {};
+    if (!want_mem && !want_cpu && !measure) return {};
     auto deny = [](LimitResult& lr, int err, std::string msg) {
         lr.enforced = false;
         lr.reason = Error{ErrorCode::Unsupported, err, std::move(msg)};
@@ -520,7 +532,8 @@ std::string prepare(const ResourceLimits& lim, LimitsStatus& st) {
         if (e) deny(st.cpu, e, "cpu.max not writable (cpu controller unavailable?): " + errno_text(e));
         else written = true;
     }
-    if (!written) {
+    // A measure-only cgroup is kept even without a cap: it is what provides memory.peak for the tree.
+    if (!written && !measure) {
         ::rmdir(dir.c_str());
         return {};
     }
@@ -533,7 +546,8 @@ std::string prepare(const ResourceLimits& lim, LimitsStatus& st) {
  * @param st  Receives the reason for each requested cap, with ErrorCode::Unsupported.
  * @return Always "".
  */
-std::string prepare(const ResourceLimits& lim, LimitsStatus& st) {
+std::string prepare(const ResourceLimits& lim, LimitsStatus& st, bool measure) {
+    (void)measure;   // tree memory is measured through cgroup v2 on Linux only
     const std::string msg = "resource limits are not supported on this platform";
     if (lim.memory_max_bytes) { st.memory.enforced = false; st.memory.reason = Error{ErrorCode::Unsupported, 0, msg}; }
     if (lim.cpu_cores) { st.cpu.enforced = false; st.cpu.reason = Error{ErrorCode::Unsupported, 0, msg}; }
@@ -983,7 +997,7 @@ Expected<void> Process::Impl::platform_start() {
 
     // Caps are prepared before the spawn: the child joins its cgroup before exec (fork path), so it
     // is capped from its first instruction. The outcome is confirmed after the spawn.
-    const std::string cg_dir = cgroup::prepare(o.limits, limits_);
+    const std::string cg_dir = cgroup::prepare(o.limits, limits_, o.measure_tree_memory);
     const std::string cg_procs = cg_dir.empty() ? std::string{} : cg_dir + "/cgroup.procs";
 
     n.group = o.tree_policy != TreePolicy::None;
@@ -1133,7 +1147,13 @@ ExitStatus Process::Impl::platform_reap_locked() {
     else if (WIFSIGNALED(st)) { es.kind = ExitStatus::Kind::Signaled; es.signal = WTERMSIG(st); es.code = -1; }
     // Killed by request only when the status shows the very signal that kill()/terminate() sent.
     es.killed_by_request = request_signal_ != 0 && es.kind == ExitStatus::Kind::Signaled && es.signal == request_signal_;
-    if (have_ru) resources_ = to_usage(ru);
+    if (have_ru) {
+        resources_ = to_usage(ru);
+#if defined(__linux__)
+        // Read before the cgroup is removed (platform_release). Absent when no cgroup was created.
+        if (!n.cgroup_dir.empty()) resources_->tree_peak_memory_bytes = cgroup::read_u64(n.cgroup_dir + "/memory.peak");
+#endif
+    }
     return es;
 }
 

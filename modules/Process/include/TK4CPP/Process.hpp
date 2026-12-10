@@ -278,6 +278,14 @@ struct ResourceUsage {
     std::chrono::microseconds system_cpu{0};           ///< Kernel-mode CPU time.
     std::uint64_t peak_working_set_bytes = 0;          ///< Peak resident set, bytes.
     std::optional<std::uint64_t> peak_committed_bytes; ///< Windows only: peak committed memory, bytes.
+    /**
+     * @brief Peak memory of the whole process tree, bytes; @c std::nullopt when not measured.
+     * @details Linux only, and only when Options::measure_tree_memory was set and the child was placed in
+     *          its own cgroup v2. It is the @c memory.peak of that cgroup, which covers every descendant.
+     *          It needs a kernel that exposes @c memory.peak (Linux 5.19 and later). Elsewhere it is
+     *          @c std::nullopt, and the direct child's peak_working_set_bytes is the only figure.
+     */
+    std::optional<std::uint64_t> tree_peak_memory_bytes;
 };
 
 /**
@@ -432,6 +440,13 @@ struct Options {
     ExitCallback on_exit;                 ///< Optional completion notification (internal thread).
     std::stop_token cancel;               ///< run_sync(): requesting stop terminates the child.
     ResourceLimits limits;                ///< Caps on the whole tree; see ResourceLimits. Outcome: Process::limits_status().
+    /**
+     * @brief Measure the peak memory of the whole tree (Linux, cgroup v2), without any cap.
+     * @details When true, Linux creates the child's cgroup even when no cap is requested, so that
+     *          ResourceUsage::tree_peak_memory_bytes can be filled. On hosts without cgroup v2 nothing is
+     *          created and the value stays @c std::nullopt. No effect on Windows or other POSIX systems.
+     */
+    bool measure_tree_memory = false;
     /** @} */
 };
 

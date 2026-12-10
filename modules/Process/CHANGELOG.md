@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0
+
+**ABI changed.** `Options` gained `measure_tree_memory` and `ResourceUsage` gained `tree_peak_memory_bytes`.
+Relink every consumer. Source compatibility is kept: both new fields have defaults.
+
+### Added
+- `Options::measure_tree_memory` (default `false`). On Linux with cgroup v2 it creates the child's cgroup even
+  when no cap is requested, so the peak memory of the whole tree can be read.
+- `ResourceUsage::tree_peak_memory_bytes`: the `memory.peak` of that cgroup, read when the child is reaped and
+  before the cgroup is removed. `std::nullopt` on Windows, on other POSIX systems, on cgroup v1 hosts, and when
+  the kernel does not expose `memory.peak` (Linux 5.19 and later).
+
+### Verified
+- Linux, GCC 13.3, Debug, `-Werror`, shared build: `process_tests` and `process_tests_forkpath` (see the
+  commit message for counts). The host used for this release has cgroup v1 only, so the value path
+  (`tree_peak_memory_bytes` present) is **not exercised**; the tests take the skip branch there.
+
+### Not done
+- Windows: the tree peak through the Job Object is not implemented.
+- Attribution of an out-of-memory kill: `killed_by_request` still covers only `kill()` and `terminate()`.
+
 ## 0.2.0
 
 **ABI changed.** `ExitStatus`, `Result` and `Options` gained members, which changes their layout. Relink every

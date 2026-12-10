@@ -808,6 +808,27 @@ TEST(memory_limit_is_enforced) {
     CHECK(!r->status.success());               // 256 MB touched under a 64 MB cap must not succeed
 }
 
+TEST(tree_memory_is_off_by_default) {
+    auto r = run({"alloc-touch", "16"});
+    REQUIRE(r.has_value());
+    REQUIRE(r->resources.has_value());
+    CHECK(!r->resources->tree_peak_memory_bytes.has_value());
+}
+
+TEST(tree_memory_covers_touched_memory_when_measured) {
+    Options o;
+    o.measure_tree_memory = true;
+    auto r = run({"alloc-touch", "128"}, o);
+    REQUIRE(r.has_value());
+    CHECK(r->success());
+    REQUIRE(r->resources.has_value());
+    // Without cgroup v2 (or without memory.peak) the value is absent by contract, not zero.
+    if (!r->resources->tree_peak_memory_bytes)
+        SKIP("cgroup v2 memory.peak not available on this host");
+    // The helper touches 128 MB, so the tree's peak cannot be lower than that.
+    CHECK(*r->resources->tree_peak_memory_bytes >= 128ull * 1024 * 1024);
+}
+
 TEST(cpu_limit_is_enforced) {
     Options o;
     o.limits.cpu_cores = 0.5;

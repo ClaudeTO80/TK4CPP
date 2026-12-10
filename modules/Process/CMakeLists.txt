@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.23)
 
 project(TK4CPP_Process
-    VERSION     0.2.0
+    VERSION     0.3.0
     DESCRIPTION "Cross-platform process execution for TK4CPP"
     LANGUAGES   CXX
 )
