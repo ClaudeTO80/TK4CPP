@@ -41,7 +41,7 @@ independently, and is built as a shared library, a static library, or both.
 
 | Module    | CMake option             | Namespace          | Purpose |
 | --------- | ------------------------ | ------------------ | ------- |
-| `Utility` | `TK4CPP_BUILD_UTILITY`   | `TK4CPP::Utility`  | Typed `Value` / `Properties`, file and folder helpers, `Version`, UUID v4/v6/v7, system information |
+| `Utility` | `TK4CPP_BUILD_UTILITY`   | `TK4CPP::Utility`  | Typed `Value` / `Properties`, file and folder helpers, `Version`, UUID v4/v6/v7 (random octets from `Crypto` when it is built, otherwise `std::random_device`), system information |
 | `JSON`    | `TK4CPP_BUILD_JSON`      | `TK4CPP::JSON`     | Backend-independent JSON value, parser and serializer; backend chosen with `TK4CPP_JSON_BACKEND` (`JSONCPP` default, `PICOJSON` or `NLOHMANN`) |
 | `CSV`     | `TK4CPP_BUILD_CSV`       | `TK4CPP::CSV`      | CSV table with optional header: parse, write, cell access by index or column name; parsing by rapidcsv (`3rdParty/rapidcsv`), writing by the module |
 | `JWT`     | `TK4CPP_BUILD_JWT`       | `TK4CPP::JWT`      | JSON Web Token creation and validation (HS256) on top of jwt-cpp |
@@ -64,7 +64,7 @@ message when a required module is disabled):
 
 | Module | Requires |
 | ------ | -------- |
-| `Utility` | `Thread` |
+| `Utility` | `Thread`; `Crypto` (optional, when `TK4CPP_BUILD_CRYPTO` is ON) |
 | `XML` | `Utility` |
 | `Scheduler` | `Thread` |
 

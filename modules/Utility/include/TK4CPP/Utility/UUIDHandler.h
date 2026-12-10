@@ -30,7 +30,7 @@ namespace TK4CPP
          * version is the first hex digit of the third group (V) and the variant is the first hex digit of the fourth
          * group (N), which is always 8, 9, a or b.
          *
-         * Thread safety: Generate_V4() uses a thread-local random device, so it needs no lock. Generate_V6() and
+         * Thread safety: the random source holds no state between calls (see the @note of Generate_V4()), so Generate_V4() needs no lock. Generate_V6() and
          * Generate_V7() share a clock state protected by one internal mutex. The class has no instances, so there is
          * no per-object state.
          *
@@ -46,15 +46,18 @@ namespace TK4CPP
              * Of the 128 bits, 122 are random. The version nibble (0100) is written into the high nibble of octet 6
              * and the variant bits (10) into the two high bits of octet 8.
              * @par Algorithm
-             *      1. Fill the 16 octets with 32-bit words from a thread-local std::random_device, four octets per word.
+             *      1. Fill the 16 octets with random bytes from the random source selected at build time (see @note).
              *      2. Set octet 6 to (octet 6 AND 0F) OR 0x40.
              *      3. Set octet 8 to (octet 8 AND 3F) OR 0x80.
              *      4. Format the octets as lower-case hex with dashes after octets 4, 6, 8 and 10.
              * @par Complexity
-             *      O(1) per call, one random-device read per four octets.
+             *      O(1) per call.
              * @return The UUID as a 36-character string.
-             * @throws std::runtime_error (from std::random_device) if the platform entropy source cannot be opened.
-             * @note Randomness comes from <tt>std::random_device</tt>.
+             * @throws std::runtime_error if the random source fails: std::random_device cannot be opened, or
+             *         TK4CPP::Crypto::randomBytes() reports an error.
+             * @note Randomness comes from TK4CPP::Crypto (OpenSSL RAND_bytes) when Utility is built with the Crypto module
+             *       (macro TK4CPP_UTILITY_WITH_CRYPTO, set automatically when TK4CPP_BUILD_CRYPTO is ON). Otherwise it
+             *       comes from <tt>std::random_device</tt>, and Utility has no OpenSSL dependency.
              */
             static std::string Generate_V4();
 

@@ -9,9 +9,16 @@
 
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <mutex>
 #include <random>
+#include <stdexcept>
+#include <string>
+
+#if defined(TK4CPP_UTILITY_WITH_CRYPTO)
+#include "TK4CPP/Crypto/Random.h"
+#endif
 
 using namespace TK4CPP;
 using namespace TK4CPP::Utility;
@@ -23,14 +30,24 @@ namespace
 
 	/**
 	 * @brief Fills out[from, to) with random octets.
-	 * @details Draws 32-bit words from a thread-local std::random_device and writes four octets per word,
-	 *          least significant octet first.
+	 * @details With TK4CPP_UTILITY_WITH_CRYPTO defined the octets come from TK4CPP::Crypto::randomBytes().
+	 *          Otherwise they come from a thread-local std::random_device, four octets per 32-bit word, least
+	 *          significant octet first.
 	 * @param out  Octet array to fill.
 	 * @param from First index to write (inclusive).
 	 * @param to   One past the last index to write.
 	 */
 	void fillRandom(Bytes& out, std::size_t from, std::size_t to)
 	{
+#if defined(TK4CPP_UTILITY_WITH_CRYPTO)
+		// Module built with TK4CPP::Crypto: octets come from OpenSSL RAND_bytes through randomBytes().
+		auto bytes = TK4CPP::Crypto::randomBytes(to - from);
+		if (!bytes)
+			throw std::runtime_error("UUID random source failed: " + bytes.error().message);
+		for (std::size_t i = from; i < to; ++i)
+			out[i] = std::to_integer<std::uint8_t>((*bytes)[i - from]);
+#else
+		// Module built without Crypto: 32-bit words from a thread-local std::random_device.
 		static thread_local std::random_device rd;
 		std::size_t i = from;
 		while (i < to) {
@@ -38,6 +55,7 @@ namespace
 			for (int b = 0; b < 4 && i < to; ++b, word >>= 8)
 				out[i++] = static_cast<std::uint8_t>(word & 0xFFu);
 		}
+#endif
 	}
 
 	/**

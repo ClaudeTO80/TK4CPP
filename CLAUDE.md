@@ -126,7 +126,7 @@ and say so.
 
 | Module | Namespace | Public headers | Dependencies | Notes |
 | ------ | --------- | -------------- | ------------ | ----- |
-| Utility | `TK4CPP::Utility` | `TK4CPP/Utility/*.h, *.hpp` | Thread | `Properties.hpp` and `FolderEntry.hpp` are header-only; `wip/` is not built |
+| Utility | `TK4CPP::Utility` | `TK4CPP/Utility/*.h, *.hpp` | Thread; Crypto (optional: when `TK4CPP_BUILD_CRYPTO` is ON, UUID random octets come from `randomBytes()` and `TK4CPP_UTILITY_WITH_CRYPTO` is defined) | `Properties.hpp` and `FolderEntry.hpp` are header-only; `wip/` is not built |
 | Crypto | `TK4CPP::Crypto` | `TK4CPP/Crypto/{Crypto,Hash,Mac,Kdf,Random,Secure,Error}.h` | OpenSSL 3.0 (private) | SHA-256, HMAC-SHA256, HKDF-SHA256, random bytes, constant-time compare, secure wipe; no OpenSSL types in the public headers |
 | JWT | `TK4CPP::JWT` | `TK4CPP/JWT/JWTHandler.h` | Crypto (module, public link); OpenSSL 3.0 (private, for jwt-cpp); jwt-cpp (vendored, private) | HS256 only; HMAC, HKDF, random bytes, compare and wipe come from Crypto |
 | XML | `TK4CPP::XML` | `TK4CPP/XML/{XML,XmlLibxml2,doc}.h` | Utility; libxml2 (private) | `doc.h` is not installed; `old/` is not built |
@@ -234,6 +234,10 @@ by building and running as described under *Working rules*.
 | Shared, tests ON, XML/Zip OFF (2026-11-19, `ccedb3d`) | build OK; ctest 88 of 88 pass |
 | XML + static, tests ON, Zip OFF (2026-11-19, `ccedb3d`) | build OK, 0 errors; ctest 116 of 116 pass |
 | Utility without `FileHandlerTest.cpp` | 21 of 21 pass (2026-10-23, not re-run) |
+| Utility with Crypto (branch `feature/utility-random-crypto`, 2026-12-10): shared+static Debug `-Werror`, GCC 13.3, Ninja | build OK, 0 warnings; flag `TK4CPP_UTILITY_WITH_CRYPTO` on both UUID objects; Utility gtest binary 49 of 49 pass; ctest 75 of 75 entries pass (Thread, Crypto, Utility built; JWT off; Crypto 25 + Utility 49 + Thread 1) |
+| Utility without Crypto (`TK4CPP_BUILD_CRYPTO=OFF`), shared+static Debug `-Werror` | build OK; flag absent; `randomBytes` absent from the library; Utility gtest binary 49 of 49 pass |
+| Utility with Crypto, static only, Debug `-Werror` | build OK; ctest 75 of 75 entries pass |
+| Utility installed (both and static-only) + consumer `find_package(TK4CPP COMPONENTS Utility)` | configures, links and generates v4/v7 UUIDs in both variants; `TK4CPP_UtilityDeps.cmake` loads Crypto only when built with it |
 | Zip against libzip 1.12.1 built from `3rdParty/libzip` (OpenSSL, GnuTLS, MbedTLS, bzip2, LZMA, zstd off), static, GCC 13.3 | build OK; ctest 11 of 11 pass (2026-11-24, `b162be4`) |
 | Process + Encode, static, tests ON | `process_tests`, `process_tests_forkpath`, `TK4CPP_Encode_tests` pass, 3 of 3 (2026-11-24, `b162be4`) |
 | Process + Encode installed (static only), consumer project | `find_package(TK4CPP REQUIRED COMPONENTS Process Encode)` configures, builds and links (2026-11-24, `b162be4`) |

@@ -61,8 +61,8 @@ set(TK4CPP_THIRD_PARTY_FOLDER "${CMAKE_CURRENT_SOURCE_DIR}/3rdParty" CACHE PATH
 set(TK4CPP_KNOWN_MODULES
     Logging
     Thread
-    Utility
     Crypto
+    Utility
     JWT
     XML
     DataLayer
