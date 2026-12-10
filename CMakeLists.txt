@@ -62,6 +62,7 @@ set(TK4CPP_KNOWN_MODULES
     Logging
     Thread
     Utility
+    Crypto
     JWT
     XML
     DataLayer
@@ -75,7 +76,6 @@ set(TK4CPP_KNOWN_MODULES
     Process
     Zip
     Scheduler
-    Crypto
 )
 set(TK4CPP_MODULES_DEFAULT_OFF Lua)
 
@@ -83,6 +83,7 @@ set(TK4CPP_MODULES_DEFAULT_OFF Lua)
 # They must be enabled too (and come earlier in TK4CPP_KNOWN_MODULES).
 set(TK4CPP_MODULE_DEPENDS_UTILITY   Thread)
 set(TK4CPP_MODULE_DEPENDS_XML       Utility)
+set(TK4CPP_MODULE_DEPENDS_JWT       Crypto)
 set(TK4CPP_MODULE_DEPENDS_SCHEDULER Thread)
 # TK4CPP::DB has no hard module dependency: its record formats (CSV, JSON, XML) are optional and follow
 # TK4CPP_BUILD_CSV / _JSON / _XML inside modules/DB/CMakeLists.txt.

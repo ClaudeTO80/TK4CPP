@@ -127,7 +127,8 @@ and say so.
 | Module | Namespace | Public headers | Dependencies | Notes |
 | ------ | --------- | -------------- | ------------ | ----- |
 | Utility | `TK4CPP::Utility` | `TK4CPP/Utility/*.h, *.hpp` | Thread | `Properties.hpp` and `FolderEntry.hpp` are header-only; `wip/` is not built |
-| JWT | `TK4CPP::JWT` | `TK4CPP/JWT/JWTHandler.h` | OpenSSL (private), jwt-cpp (vendored, private) | HS256 only |
+| Crypto | `TK4CPP::Crypto` | `TK4CPP/Crypto/{Crypto,Hash,Mac,Kdf,Random,Secure,Error}.h` | OpenSSL 3.0 (private) | SHA-256, HMAC-SHA256, HKDF-SHA256, random bytes, constant-time compare, secure wipe; no OpenSSL types in the public headers |
+| JWT | `TK4CPP::JWT` | `TK4CPP/JWT/JWTHandler.h` | Crypto (module, public link); OpenSSL 3.0 (private, for jwt-cpp); jwt-cpp (vendored, private) | HS256 only; HMAC, HKDF, random bytes, compare and wipe come from Crypto |
 | XML | `TK4CPP::XML` | `TK4CPP/XML/{XML,XmlLibxml2,doc}.h` | Utility; libxml2 (private) | `doc.h` is not installed; `old/` is not built |
 | Encode | `TK4CPP::Encode` | `TK4CPP/Encode/{Base64,UrlEncoding,Io,Error}.h` | none | `StreamCodec<T>` CRTP base in `Io.h` |
 | Logging | `TK4CPP::Logging` | `TK4CPP/Logging/*.h` | spdlog, Threads | `src/NotificationSink.{h,cpp}` is private; `LogLayer.h` is the umbrella header |
@@ -195,8 +196,8 @@ by building and running as described under *Working rules*.
 6. **Fixed (JWT key injection):** `JWTHandler::setSecretKey()` injects the HS256 key (at least 32 bytes, rejected
    with `std::expected<void, KeyError>` otherwise). No key literal remains in the module. Without a key,
    `create()` throws `std::logic_error` and `validate()` rejects every token. Key ids (`kid`) allow rotation
-   (`addSigningKey` / `removeSigningKey`); keys are wiped with `OPENSSL_cleanse`; signatures are compared with
-   `CRYPTO_memcmp` through `src/ConstantTime.h`; `generateSecretKey` and `deriveSecretKey` (HKDF) use OpenSSL; keys
+   (`addSigningKey` / `removeSigningKey`); keys are wiped with `TK4CPP::Crypto::secureWipe`; signatures are compared with
+   `TK4CPP::Crypto::constantTimeEqual` through `src/ConstantTime.h`; `generateSecretKey` and `deriveSecretKey` (HKDF) use `TK4CPP::Crypto` (since 2026-12-10); keys
    can come from a `std::span` or an owner-private POSIX file. Each key sits in its own page mapping, locked with
    `mlock` and excluded from core dumps with `MADV_DONTDUMP` (Linux); `KeyMemoryPolicy::Require` rejects a key when
    either fails. A residue test scans the writable memory of the process (Linux) and checks that the key tail is gone
@@ -242,6 +243,10 @@ by building and running as described under *Working rules*.
 | DB, static, ASan + UBSan + LeakSanitizer (RelWithDebInfo) | build OK; 16 of 16 pass, no sanitizer report, no leak |
 | DB, static install + external consumer (`find_package(TK4CPP COMPONENTS DB)`) | configures, links and runs against the installed package; SQLite3 is resolved through the export |
 | JWT, shared Debug `-Werror`, static Debug `-Werror`, ASan+UBSan (2026-12-08, `main`) | 46/46 (root), 48/48 (unprivileged), 2/2 timing with `TK4CPP_JWT_TIMING=1`, 45/45 ASan; 0 sanitizer reports |
+| JWT on `TK4CPP::Crypto` (branch `feature/jwt-use-crypto`, 2026-12-10): shared+static Debug `-Werror`, GCC 13.3, Ninja, root | build OK, 0 warnings; ctest 75 of 75 entries pass, 4 of them skipped (Crypto 25 run, JWT 46 run); timing 2/2 with `TK4CPP_JWT_TIMING=1` |
+| JWT on `TK4CPP::Crypto`, static Debug `-Werror`, root / unprivileged (uid 65534) | ctest 75 of 75 entries pass (4 skipped); unprivileged binary 48 passed, 2 skipped (timing) |
+| JWT on `TK4CPP::Crypto`, ASan+UBSan (RelWithDebInfo, static) | 45 of 45 JWT tests pass, 5 skipped, 0 sanitizer reports, 0 leaks |
+| JWT on `TK4CPP::Crypto`, install (both and static-only) + consumer `find_package(TK4CPP COMPONENTS JWT)` | configures, links and produces a valid HS256 token in both variants |
 | DB 1.5.1 (branch `feature/db-io`, 2026-12-09): full configuration, Debug, `-Werror`, GCC 13.3, Ninja | ctest 364 of 364 pass; TinyXML2 344 of 344; CSV only 213 of 213; DB only 118 of 118; shared Logging + Process 32 of 32 |
 | Installed package + consumer project | `TK4CPP::Encode` via `find_package(TK4CPP COMPONENTS Utility Encode Thread)` builds and runs; Logging/Process/Zip need the `*_DIR` workaround (2026-10-23, not re-run) |
 

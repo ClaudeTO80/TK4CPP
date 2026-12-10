@@ -5,13 +5,15 @@ if(NOT EXISTS "${_jwtcpp_include}/jwt-cpp/jwt.h")
     message(FATAL_ERROR "TK4CPP JWT: vendored jwt-cpp not found in ${_jwtcpp_include}")
 endif()
 
-# OpenSSL 3.0 is required: the module uses EVP_MAC (HMAC), EVP_KDF (HKDF) and OSSL_PARAM.
+# The cryptographic primitives (HMAC-SHA256, HKDF-SHA256, random bytes, constant-time compare, wipe) come from
+# the TK4CPP Crypto module. OpenSSL 3.0 is still needed directly because jwt-cpp includes its headers.
 find_package(OpenSSL 3.0 REQUIRED)
 
 tk4cpp_add_module(
     NAME            JWT
     DESCRIPTION     "JSON Web Token creation and validation"
     SOURCES         src/JWTHandler.cpp
+    MODULE_DEPENDS  Crypto
     PRIVATE_LINK    OpenSSL::Crypto
     PRIVATE_PACKAGES OpenSSL
     PRIVATE_SYSTEM_INCLUDES "${_jwtcpp_include}"

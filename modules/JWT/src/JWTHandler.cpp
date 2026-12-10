@@ -1,16 +1,18 @@
 /**
  * @file JWTHandler.cpp
- * @brief Implementation of TK4CPP::JWT::JWTHandler on top of jwt-cpp and OpenSSL 3.
+ * @brief Implementation of TK4CPP::JWT::JWTHandler on top of jwt-cpp and TK4CPP::Crypto.
  * @details
  * This file implements the functions declared in `TK4CPP/JWT/JWTHandler.h`. Tokens are built with the
  * jwt-cpp builder and checked with the jwt-cpp verifier. Only the `HS256` algorithm is used.
  *
- * Three OpenSSL facilities are used here, all in this file and none in the public header:
- * - `EVP_MAC` (HMAC-SHA256) computes the signature, through the custom algorithm `Hs256ConstantTime`.
- * - `CRYPTO_memcmp`, reached through `detail::constantTimeEqual()` in `ConstantTime.h`, compares the signature
- *   in constant time. The jwt-cpp comparison is a plain loop.
- * - `OPENSSL_cleanse` wipes key bytes when a key is replaced or cleared. `RAND_bytes` generates keys and
- *   `EVP_KDF` (HKDF) derives sub-keys.
+ * The cryptographic primitives come from the TK4CPP `Crypto` module (`TK4CPP::Crypto`), not from OpenSSL
+ * directly. All of them are used in this file, and none appears in the public header:
+ * - `hmacSha256()` computes the signature, through the custom algorithm `Hs256ConstantTime`.
+ * - `constantTimeEqual()`, reached through `detail::constantTimeEqual()` in `ConstantTime.h`, compares the
+ *   signature in constant time. The jwt-cpp comparison is a plain loop.
+ * - `secureWipe()` wipes key bytes when a key is replaced or cleared. `randomBytes()` generates keys and
+ *   `hkdfSha256()` (HKDF) derives sub-keys.
+ * jwt-cpp itself still includes OpenSSL headers, so the module keeps its OpenSSL 3.0 dependency for that reason.
  *
  * Keys are kept in a keyring keyed by key id (`kid`). The key id `""` is the legacy key set by
  * `setSecretKey()`: tokens made with it carry no `kid` header. Each key is a `SecretKey` owned through a
@@ -57,12 +59,7 @@
 #include <unistd.h>
 #endif
 
-#include <openssl/core_names.h>
-#include <openssl/crypto.h>
-#include <openssl/evp.h>
-#include <openssl/kdf.h>
-#include <openssl/params.h>
-#include <openssl/rand.h>
+#include "TK4CPP/Crypto/Crypto.h"
 
 #include "jwt-cpp/jwt.h"
 
@@ -75,6 +72,18 @@ namespace
 {
 	/// Largest key file accepted by the file loaders, in bytes.
 	constexpr std::uintmax_t kMaxKeyFileBytes = 4096;
+
+	/**
+	 * @brief Wipes @p n bytes at @p p with `TK4CPP::Crypto::secureWipe()`.
+	 * @details Replaces the former `OPENSSL_cleanse` calls. The compiler does not remove the wipe, and an
+	 * empty range is a no-op.
+	 * @param p First byte to wipe. May be null when @p n is zero.
+	 * @param n Number of bytes to wipe.
+	 */
+	void wipeBytes(void* p, std::size_t n) noexcept
+	{
+		TK4CPP::Crypto::secureWipe(std::span<std::byte>(static_cast<std::byte*>(p), n));
+	}
 
 	/// Memory policy applied to keys created from now on. Read once per key creation.
 	std::atomic<KeyMemoryPolicy> g_keyMemoryPolicy{ KeyMemoryPolicy::BestEffort };
@@ -115,14 +124,14 @@ namespace
 		SecretKey& operator=(const SecretKey&) = delete;
 
 		/**
-		 * @brief Wipes the key bytes with `OPENSSL_cleanse`, unlocks and unmaps the buffer.
-		 * @details The wipe comes first, while the buffer is still mapped and locked. `OPENSSL_cleanse` is not
+		 * @brief Wipes the key bytes with `secureWipe()`, unlocks and unmaps the buffer.
+		 * @details The wipe comes first, while the buffer is still mapped and locked. `secureWipe()` is not
 		 * removed by the compiler.
 		 */
 		~SecretKey()
 		{
 			if (m_data != nullptr)
-				OPENSSL_cleanse(m_data, m_size);
+				wipeBytes(m_data, m_size);
 
 #if defined(__unix__) || defined(__APPLE__)
 			if (m_mapBytes != 0)
@@ -222,7 +231,7 @@ namespace
 
 	/**
 	 * @class StringWiper
-	 * @brief Wipes a string with `OPENSSL_cleanse` when it goes out of scope.
+	 * @brief Wipes a string with `secureWipe()` when it goes out of scope.
 	 * @details Used for key text passed by value to the `std::string` overloads, so that the text is wiped on
 	 * every return path, including the rejection paths.
 	 */
@@ -236,7 +245,7 @@ namespace
 		/// Wipes the characters and then empties the string.
 		~StringWiper()
 		{
-			OPENSSL_cleanse(m_text.data(), m_text.size());
+			wipeBytes(m_text.data(), m_text.size());
 			m_text.clear();
 		}
 	private:
@@ -246,10 +255,10 @@ namespace
 
 	/**
 	 * @class Hs256ConstantTime
-	 * @brief HS256 algorithm for jwt-cpp: HMAC-SHA256 from OpenSSL, constant-time signature comparison.
+	 * @brief HS256 algorithm for jwt-cpp: HMAC-SHA256 from TK4CPP::Crypto, constant-time signature comparison.
 	 * @details
 	 * jwt-cpp provides `jwt::algorithm::hs256`, whose `verify()` compares bytes in a loop. This class
-	 * keeps the same name and signing input, so tokens are identical, but it compares with `CRYPTO_memcmp`.
+	 * keeps the same name and signing input, so tokens are identical, but it compares in constant time.
 	 * The key is held through `SecretKeyPtr`, which is required because jwt-cpp copies the algorithm object.
 	 */
 	class Hs256ConstantTime final
@@ -267,44 +276,22 @@ namespace
 		/**
 		 * @brief Computes HMAC-SHA256 over @p data with the key.
 		 * @param data The signing input, `base64url(header) . base64url(payload)`.
-		 * @param ec Set to `hmac_failed` if any OpenSSL call fails.
+		 * @param ec Set to `hmac_failed` if the HMAC computation fails.
 		 * @return The 32-byte MAC, or an empty string on failure.
 		 */
 		std::string sign(const std::string& data, std::error_code& ec) const
 		{
 			ec.clear();
 
-			std::unique_ptr<EVP_MAC, decltype(&EVP_MAC_free)> mac(EVP_MAC_fetch(nullptr, "HMAC", nullptr), EVP_MAC_free);
-			std::unique_ptr<EVP_MAC_CTX, decltype(&EVP_MAC_CTX_free)> ctx(
-				mac ? EVP_MAC_CTX_new(mac.get()) : nullptr, EVP_MAC_CTX_free);
-			if (!ctx)
+			const auto key = std::as_bytes(std::span<const unsigned char>(m_key->data(), m_key->size()));
+			const auto message = std::as_bytes(std::span<const char>(data.data(), data.size()));
+			auto mac = TK4CPP::Crypto::hmacSha256(key, message);
+			if (!mac)
 			{
 				ec = jwt::error::signature_generation_error::hmac_failed;
 				return {};
 			}
-
-			std::string digest = "SHA256";
-			OSSL_PARAM params[] = {
-				OSSL_PARAM_construct_utf8_string(OSSL_MAC_PARAM_DIGEST, digest.data(), digest.size()),
-				OSSL_PARAM_construct_end()
-			};
-
-			if (EVP_MAC_init(ctx.get(), m_key->data(), m_key->size(), params) != 1
-				|| EVP_MAC_update(ctx.get(), reinterpret_cast<const unsigned char*>(data.data()), data.size()) != 1)
-			{
-				ec = jwt::error::signature_generation_error::hmac_failed;
-				return {};
-			}
-
-			std::string out(EVP_MAX_MD_SIZE, '\0');
-			std::size_t outLen = 0;
-			if (EVP_MAC_final(ctx.get(), reinterpret_cast<unsigned char*>(out.data()), &outLen, out.size()) != 1)
-			{
-				ec = jwt::error::signature_generation_error::hmac_failed;
-				return {};
-			}
-			out.resize(outLen);
-			return out;
+			return std::string(reinterpret_cast<const char*>(mac->data()), mac->size());
 		}
 
 		/**
@@ -496,7 +483,7 @@ namespace
 				continue;
 			if (n <= 0)
 			{
-				OPENSSL_cleanse(bytes.data(), bytes.size());
+				wipeBytes(bytes.data(), bytes.size());
 				return std::unexpected(KeyError::FileError);
 			}
 			done += static_cast<std::size_t>(n);
@@ -590,7 +577,7 @@ std::expected<void, KeyError> JWTHandler::setSecretKeyFromFile(const std::filesy
 		return std::unexpected(bytes.error());
 
 	auto result = setSecretKey(asBytes(*bytes));
-	OPENSSL_cleanse(bytes->data(), bytes->size());
+	wipeBytes(bytes->data(), bytes->size());
 	return result;
 }
 
@@ -644,7 +631,7 @@ std::expected<void, KeyError> JWTHandler::addSigningKeyFromFile(std::string kid,
 		return std::unexpected(bytes.error());
 
 	auto result = addSigningKey(std::move(kid), asBytes(*bytes));
-	OPENSSL_cleanse(bytes->data(), bytes->size());
+	wipeBytes(bytes->data(), bytes->size());
 	return result;
 }
 
@@ -682,27 +669,24 @@ bool JWTHandler::hasSecretKey()
 }
 
  // Implementation:
- // Fills a local buffer with `RAND_bytes`, copies it into the result and wipes the buffer. The buffer is
+ // Takes random bytes from `randomBytes()`, copies them into the result and wipes the buffer. The buffer is
  // wiped on every path after it is filled.
 std::expected<std::string, KeyError> JWTHandler::generateSecretKey(std::size_t bytes)
 {
 	if (bytes < minSecretKeyBytes)
 		return std::unexpected(KeyError::TooShort);
 
-	std::vector<unsigned char> buffer(bytes);
-	const bool ok = RAND_bytes(buffer.data(), static_cast<int>(buffer.size())) == 1;
-	std::string key;
-	if (ok)
-		key.assign(buffer.begin(), buffer.end());
-	OPENSSL_cleanse(buffer.data(), buffer.size());
-
-	if (!ok)
+	auto material = TK4CPP::Crypto::randomBytes(bytes);
+	if (!material)
 		return std::unexpected(KeyError::RandomFailure);
+
+	std::string key(reinterpret_cast<const char*>(material->data()), material->size());
+	wipeBytes(material->data(), material->size());
 	return key;
 }
 
  // Implementation:
- // HKDF (RFC 5869) with SHA-256 through `EVP_KDF`: extract with @p salt, expand with @p info to @p length
+ // HKDF (RFC 5869) with SHA-256 through `hkdfSha256()`: extract with @p salt, expand with @p info to @p length
  // bytes. The fetched KDF and the context are freed by their unique pointers on every path. The derived
  // bytes are returned as a string, which the caller owns.
 std::expected<std::string, KeyError> JWTHandler::deriveSecretKey(const std::string& master, const std::string& salt,
@@ -714,27 +698,15 @@ std::expected<std::string, KeyError> JWTHandler::deriveSecretKey(const std::stri
 	if (length == 0 || length > 255 * 32)
 		return std::unexpected(KeyError::InvalidLength);
 
-	std::unique_ptr<EVP_KDF, decltype(&EVP_KDF_free)> kdf(EVP_KDF_fetch(nullptr, "HKDF", nullptr), EVP_KDF_free);
-	std::unique_ptr<EVP_KDF_CTX, decltype(&EVP_KDF_CTX_free)> ctx(
-		kdf ? EVP_KDF_CTX_new(kdf.get()) : nullptr, EVP_KDF_CTX_free);
-	if (!ctx)
+	auto derived = TK4CPP::Crypto::hkdfSha256(std::as_bytes(std::span<const char>(master.data(), master.size())),
+		std::as_bytes(std::span<const char>(salt.data(), salt.size())),
+		std::as_bytes(std::span<const char>(info.data(), info.size())),
+		length);
+	if (!derived)
 		return std::unexpected(KeyError::KdfFailure);
 
-	std::string digest = "SHA256";
-	OSSL_PARAM params[] = {
-		OSSL_PARAM_construct_utf8_string(OSSL_KDF_PARAM_DIGEST, digest.data(), digest.size()),
-		OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_KEY, const_cast<char*>(master.data()), master.size()),
-		OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_SALT, const_cast<char*>(salt.data()), salt.size()),
-		OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_INFO, const_cast<char*>(info.data()), info.size()),
-		OSSL_PARAM_construct_end()
-	};
-
-	std::string out(length, '\0');
-	if (EVP_KDF_derive(ctx.get(), reinterpret_cast<unsigned char*>(out.data()), out.size(), params) != 1)
-	{
-		OPENSSL_cleanse(out.data(), out.size());
-		return std::unexpected(KeyError::KdfFailure);
-	}
+	std::string out(reinterpret_cast<const char*>(derived->data()), derived->size());
+	wipeBytes(derived->data(), derived->size());
 	return out;
 }
 

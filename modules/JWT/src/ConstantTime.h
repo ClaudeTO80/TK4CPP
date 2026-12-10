@@ -12,8 +12,9 @@
 #pragma once
 
 #include <cstddef>
+#include <span>
 
-#include <openssl/crypto.h>
+#include "TK4CPP/Crypto/Secure.h"
 
 /**
  * @namespace TK4CPP::JWT::detail
@@ -23,8 +24,8 @@ namespace TK4CPP::JWT::detail
 {
 	/**
 	 * @brief Compares two byte ranges in time that does not depend on where they differ.
-	 * @details Delegates to `CRYPTO_memcmp` from OpenSSL. The loop reads every byte of both ranges and does
-	 * not stop at the first difference.
+	 * @details Delegates to `TK4CPP::Crypto::constantTimeEqual()`, which uses `CRYPTO_memcmp` from OpenSSL.
+	 * The comparison reads every byte of both ranges and does not stop at the first difference.
 	 * @param a First range. Must hold @p n readable bytes.
 	 * @param b Second range. Must hold @p n readable bytes.
 	 * @param n Number of bytes to compare.
@@ -33,6 +34,8 @@ namespace TK4CPP::JWT::detail
 	 */
 	inline bool constantTimeEqual(const void* a, const void* b, std::size_t n) noexcept
 	{
-		return CRYPTO_memcmp(a, b, n) == 0;
+		return TK4CPP::Crypto::constantTimeEqual(
+			std::span<const std::byte>(static_cast<const std::byte*>(a), n),
+			std::span<const std::byte>(static_cast<const std::byte*>(b), n));
 	}
 }
