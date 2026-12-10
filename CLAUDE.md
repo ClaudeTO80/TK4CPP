@@ -137,7 +137,7 @@ and say so.
 | Zip | `Zip` | `ZipWrapper/{Zip,HighLevel,Export}.h` | libzip ≥ 1.11 |
 | JSON | `TK4CPP::JSON` | `TK4CPP/JSON/{Json,Value,Error}.h` | none (jsoncpp, picojson or nlohmann/json, chosen by `TK4CPP_JSON_BACKEND`, private) | framework-native |
 | CSV | `TK4CPP::CSV` | `TK4CPP/CSV/{Table,Error}.h` | none (rapidcsv for parsing, vendored in `3rdParty/rapidcsv`, private; writing is done by the module) | framework-native; header-only dependency compiled as a private backend |
-| Scheduler | `TK4CPP::Scheduler` | `TK4CPP/Scheduler/*.h` | Thread; SQLite3 (system package) | framework-native; in the root build since 2026-12-06 | Core RAII layer plus high-level API; `docs/snippets` are built as tests |
+| Scheduler | `TK4CPP::Scheduler` | `TK4CPP/Scheduler/*.h` | Thread; Crypto (optional: when `TK4CPP_BUILD_CRYPTO` is ON, the execution-id nonce comes from `randomBytes()` and `TK4CPP_SCHEDULER_WITH_CRYPTO` is defined); SQLite3 (system package) | framework-native; in the root build since 2026-12-06 | Core RAII layer plus high-level API; `docs/snippets` are built as tests |
 | DB | `TK4CPP::DB` | `TK4CPP/DB/{DB,Connection,Value,Error}.h` | none at the API level for the core; the CSV, JSON and XML record formats are optional and compiled only when their module is built (XML also needs `TK4CPP_XML_BACKEND=LIBXML2`); Soci (vendored in `3rdParty/soci`, static, private) and SQLite3 (system) | framework-native; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`) |
 
 Naming is not uniform. Watch for these: module `Thread` ↔ namespace `TK4CPP::TP` ↔ directory
@@ -235,6 +235,10 @@ by building and running as described under *Working rules*.
 | XML + static, tests ON, Zip OFF (2026-11-19, `ccedb3d`) | build OK, 0 errors; ctest 116 of 116 pass |
 | Utility without `FileHandlerTest.cpp` | 21 of 21 pass (2026-10-23, not re-run) |
 | Utility with Crypto (branch `feature/utility-random-crypto`, 2026-12-10): shared+static Debug `-Werror`, GCC 13.3, Ninja | build OK, 0 warnings; flag `TK4CPP_UTILITY_WITH_CRYPTO` on both UUID objects; Utility gtest binary 49 of 49 pass; ctest 75 of 75 entries pass (Thread, Crypto, Utility built; JWT off; Crypto 25 + Utility 49 + Thread 1) |
+| Scheduler with Crypto (branch `feature/utility-random-crypto`, 2026-12-10): shared+static Debug `-Werror`, GCC 13.3, Ninja | build OK, 0 warnings; flag `TK4CPP_SCHEDULER_WITH_CRYPTO` on both objects; ctest 73 of 73 pass (Scheduler 47, Crypto 25, Thread 1) |
+| Scheduler without Crypto (`TK4CPP_BUILD_CRYPTO=OFF`), shared+static Debug `-Werror` | build OK; flag absent; ctest 48 of 48 pass (Scheduler 47, Thread 1) |
+| Scheduler with Crypto, static only, Debug `-Werror` | build OK; ctest 73 of 73 pass |
+| Scheduler installed (both, static-only, no Crypto) + consumer `find_package(TK4CPP COMPONENTS Scheduler)` | configures, links and constructs a `JobScheduler` in all three; `TK4CPP_SchedulerDeps.cmake` loads Crypto only when built with it |
 | Utility without Crypto (`TK4CPP_BUILD_CRYPTO=OFF`), shared+static Debug `-Werror` | build OK; flag absent; `randomBytes` absent from the library; Utility gtest binary 49 of 49 pass |
 | Utility with Crypto, static only, Debug `-Werror` | build OK; ctest 75 of 75 entries pass |
 | Utility installed (both and static-only) + consumer `find_package(TK4CPP COMPONENTS Utility)` | configures, links and generates v4/v7 UUIDs in both variants; `TK4CPP_UtilityDeps.cmake` loads Crypto only when built with it |

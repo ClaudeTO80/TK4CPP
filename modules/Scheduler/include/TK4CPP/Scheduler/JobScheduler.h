@@ -115,6 +115,8 @@ public:
      * @brief Creates a scheduler.
      * @param options Options. When options.store is null, a private RamJobStore is created.
      * @details Generates the random nonce that prefixes the execution ids. No thread is started and no store call is made.
+     * When the module is built with TK4CPP::Crypto, the nonce comes from its random source.
+     * @throws std::runtime_error If the Crypto random source fails (Crypto build only).
      * @par Complexity
      * O(1).
      */

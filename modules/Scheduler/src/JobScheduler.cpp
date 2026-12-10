@@ -9,8 +9,16 @@
 #include <TK4CPP/Scheduler/CronExpression.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <random>
+#include <stdexcept>
+#include <string>
+
+#if defined(TK4CPP_SCHEDULER_WITH_CRYPTO)
+#include <TK4CPP/Crypto/Random.h>
+#endif
 
 namespace TK4CPP::Scheduler {
 namespace {
@@ -37,12 +45,28 @@ TimePoint truncMs(TimePoint tp) {
 
 /**
  * @brief Random 16-digit hexadecimal string, one per scheduler instance.
- * @return The text of a 64-bit value taken from std::random_device.
+ * @details With TK4CPP_SCHEDULER_WITH_CRYPTO defined (module built with TK4CPP::Crypto) the 64 bits come from
+ *          TK4CPP::Crypto::randomBytes(), which uses OpenSSL RAND_bytes. Otherwise they come from std::random_device.
+ * @return The text of a 64-bit random value.
+ * @throws std::runtime_error If the Crypto random source fails (Crypto build only).
  * @note Makes execution ids distinct across restarts of the same database.
  */
 std::string randomNonce() {
+    std::uint64_t value = 0;
+#if defined(TK4CPP_SCHEDULER_WITH_CRYPTO)
+    // Module built with TK4CPP::Crypto: eight bytes from OpenSSL RAND_bytes, most significant first.
+    auto bytes = TK4CPP::Crypto::randomBytes(sizeof value);
+    if (!bytes) {
+        throw std::runtime_error("Scheduler nonce: random source failed: " + bytes.error().message);
+    }
+    for (const std::byte b : *bytes) {
+        value = (value << 8) | std::to_integer<std::uint64_t>(b);
+    }
+#else
+    // Module built without Crypto: 64 bits from std::random_device.
     std::random_device rd;
-    const std::uint64_t value = (static_cast<std::uint64_t>(rd()) << 32) ^ rd();
+    value = (static_cast<std::uint64_t>(rd()) << 32) ^ rd();
+#endif
     char buffer[17];
     std::snprintf(buffer, sizeof buffer, "%016llx", static_cast<unsigned long long>(value));
     return buffer;

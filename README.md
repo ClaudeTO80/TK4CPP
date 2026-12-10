@@ -53,7 +53,7 @@ independently, and is built as a shared library, a static library, or both.
 | `Process` | `TK4CPP_BUILD_PROCESS`   | `TK4CPP::Process`  | Cross-platform child-process execution (no shell), output capture, process-tree ownership |
 | `Thread`  | `TK4CPP_BUILD_THREAD`    | `TK4CPP::TP`       | Prioritised, dynamically scaling thread pool with typed events (headers under `TK4CPP/ThreadPool/`) |
 | `Zip`     | `TK4CPP_BUILD_ZIP`       | `Zip`              | C++23 RAII wrapper around libzip with a high-level one-call API (headers under `ZipWrapper/`) |
-| `Scheduler` | `TK4CPP_BUILD_SCHEDULER` | `TK4CPP::Scheduler` | Quartz-style job scheduler (cron, interval and one-shot triggers, UTC) with SQLite persistence and a ThreadPool executor |
+| `Scheduler` | `TK4CPP_BUILD_SCHEDULER` | `TK4CPP::Scheduler` | Quartz-style job scheduler (cron, interval and one-shot triggers, UTC) with SQLite persistence and a ThreadPool executor; execution-id nonce from `Crypto` when it is built |
 
 Reserved but **not present in the tree yet**: `DataLayer`, `Chart`, `ArgsParse`, `Lua` (off by
 default when it arrives), `Crypto`. They are already listed in the root `CMakeLists.txt`; a module is
@@ -66,7 +66,7 @@ message when a required module is disabled):
 | ------ | -------- |
 | `Utility` | `Thread`; `Crypto` (optional, when `TK4CPP_BUILD_CRYPTO` is ON) |
 | `XML` | `Utility` |
-| `Scheduler` | `Thread` |
+| `Scheduler` | `Thread`; `Crypto` (optional, when `TK4CPP_BUILD_CRYPTO` is ON) |
 
 ## Getting the sources
 
