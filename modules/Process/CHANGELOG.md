@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.4.0
+
+**ABI changed.** `ExitStatus` gained `oom_killed`. Relink every consumer. Source compatibility is kept.
+
+### Added
+- `Process::start_detached(executable, arguments, DetachOptions)`: starts a child that the caller never owns.
+  It is not waited for, not signalled and not killed by the caller's destructor. POSIX: a double fork, a new
+  session, and an identity read from `/proc` before the program runs, so the returned identity always names the
+  program that runs. Output goes to the files named in `DetachOptions`, or to `/dev/null`. An exec failure is
+  returned as an error. Linux only returns an identity; other POSIX returns `ErrorCode::Unsupported`.
+- `ExitStatus::oom_killed` (Linux): set when the child died from SIGKILL and its cgroup's `memory.events` counts an
+  `oom_kill`. It needs the child's cgroup, which exists when a memory cap is requested or
+  `Options::measure_tree_memory` is set.
+
+### Verified
+- Linux, GCC 13.3, Debug, `-Werror`, shared and static: `process_tests` and `process_tests_forkpath`, 52 checks
+  run, 0 failed, 4 skipped in each (the skips are the cgroup v2 tests, see below). Build clean in both variants.
+- ASan + UBSan (static, `TK4CPP_PROCESS_SANITIZE="address;undefined"`): 52 checks, 0 failed, 4 skipped, no sanitizer
+  report, no LeakSanitizer report.
+- New tests: the `memory.events` parser (pure, runs on every host), `start_detached` (outlives the caller, output
+  redirection, exec failure, bad arguments), and the OOM flag (a normal exit stays false).
+
+### Not verified
+- The OOM classification on a real OOM: the host has cgroup v1, and a cgroup v2 mount in a private namespace exposes
+  no memory controller. The test takes its skip branch, so the cgroup reading is compiled but not run.
+- Windows: `start_detached` returns `ErrorCode::Unsupported`. No MinGW toolchain is installed here, so even the
+  stub is not compiled.
+
+### Not done
+- Windows graceful stop for console programs (CTRL_BREAK), and the Job Object tree peak.
+- The detached child is not tracked by any Process object: its exit status is never collected by the caller.
+
 ## 0.3.0
 
 **ABI changed.** `Options` gained `measure_tree_memory` and `ResourceUsage` gained `tree_peak_memory_bytes`.

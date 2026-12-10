@@ -997,6 +997,26 @@ void Process::Impl::platform_destroy_native() {
     native_ = nullptr;
 }
 
+namespace detail {
+
+/**
+ * @brief Windows back-end of Process::start_detached(): not implemented yet.
+ * @param executable Unused.
+ * @param arguments Unused.
+ * @param options Unused.
+ * @return Always ErrorCode::Unsupported. A DETACHED_PROCESS launch is the planned implementation.
+ */
+Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
+                                                  const std::vector<std::string>& arguments,
+                                                  const DetachOptions& options) {
+    (void)arguments;
+    (void)options;
+    return std::unexpected(Error{ErrorCode::Unsupported, 0,
+                                 "start_detached is not implemented on Windows: '" + executable + "'"});
+}
+
+} // namespace detail
+
 } // namespace TK4CPP::Process
 
 #endif // _WIN32

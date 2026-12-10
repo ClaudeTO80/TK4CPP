@@ -279,6 +279,17 @@ extern thread_local const void* tl_worker_owner;
  */
 AttachState platform_probe_identity(const ProcessIdentity& id);
 
+/**
+ * @brief Platform back-end of Process::start_detached().
+ * @param executable Program as given by the caller.
+ * @param arguments Arguments after the program name.
+ * @param options Working directory, environment and output files.
+ * @return The identity of the started process, or an Error. Implemented in ProcessPosix.cpp and ProcessWin32.cpp.
+ */
+Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
+                                                  const std::vector<std::string>& arguments,
+                                                  const DetachOptions& options);
+
 } // namespace detail
 
 /**

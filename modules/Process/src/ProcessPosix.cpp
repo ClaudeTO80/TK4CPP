@@ -46,6 +46,7 @@
 #ifndef _WIN32
 
 #include "ProcessImpl.hpp"
+#include "CgroupEvents.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -424,6 +425,18 @@ int write_text(const std::string& path, const std::string& text) {
 }
 
 /**
+ * @brief Reads a whole small control file of the cgroup filesystem.
+ * @param path File path.
+ * @return The content, or an empty string when the file cannot be read.
+ */
+std::string read_file(const std::string& path) {
+    std::ifstream in(path);
+    std::ostringstream buf;
+    buf << in.rdbuf();
+    return buf.str();
+}
+
+/**
  * @brief Reads the first unsigned integer of a cgroup control file, such as memory.peak.
  * @param path Control file path.
  * @return The value, or std::nullopt when the file is missing or does not start with a number.
@@ -584,6 +597,14 @@ struct SpawnRequest {
      * @details Only the fork path honours it, because posix_spawn cannot run code between fork and exec.
      */
     const char* cgroup_procs = nullptr;
+    /**
+     * @brief Descriptor the child reads one byte from before exec, or -1.
+     * @details Used by start_detached(): the child waits here until the caller has captured its identity.
+     *          A closed gate (the caller gave up) makes the child exit without running the program.
+     */
+    int gate_fd = -1;
+    /** @brief Start a new session in the child (setsid). Used by start_detached(). */
+    bool new_session = false;
 };
 
 // ---- spawn back-end 1: posix_spawn --------------------------------------------------------------
@@ -719,6 +740,7 @@ Expected<std::string> resolve_executable(const std::string& exe) {
         _exit(127);
     };
     if (r.group && setpgid(0, 0) != 0) die(1);
+    if (r.new_session && setsid() < 0) die(1);
     switch (r.in_mode) {
         case StdinMode::Null: {
             const int fd = open("/dev/null", O_RDONLY);
@@ -736,6 +758,14 @@ Expected<std::string> resolve_executable(const std::string& exe) {
     // Joining the cgroup before exec means the child and all its descendants are capped from their first instruction.
     if (r.cgroup_procs) join_cgroup(r.cgroup_procs);
 #endif
+    if (r.gate_fd >= 0) {
+        // Wait for the caller's go byte. Read before close_others, which would close the gate.
+        char go = 0;
+        ssize_t g;
+        do { g = read(r.gate_fd, &go, 1); } while (g < 0 && errno == EINTR);
+        if (g != 1) die(4);   // the caller gave up: exec must not run
+        close(r.gate_fd);
+    }
     struct sigaction sa;
     std::memset(&sa, 0, sizeof sa);
     sa.sa_handler = SIG_DFL;
@@ -1147,6 +1177,13 @@ ExitStatus Process::Impl::platform_reap_locked() {
     else if (WIFSIGNALED(st)) { es.kind = ExitStatus::Kind::Signaled; es.signal = WTERMSIG(st); es.code = -1; }
     // Killed by request only when the status shows the very signal that kill()/terminate() sent.
     es.killed_by_request = request_signal_ != 0 && es.kind == ExitStatus::Kind::Signaled && es.signal == request_signal_;
+#if defined(__linux__)
+    // An OOM kill of the child's own cgroup is a SIGKILL that the cgroup counts in memory.events.
+    if (es.kind == ExitStatus::Kind::Signaled && es.signal == SIGKILL && !n.cgroup_dir.empty()) {
+        const auto oom = detail::cgroup_event_count(cgroup::read_file(n.cgroup_dir + "/memory.events"), "oom_kill");
+        es.oom_killed = oom.has_value() && *oom > 0;
+    }
+#endif
     if (have_ru) {
         resources_ = to_usage(ru);
 #if defined(__linux__)
@@ -1336,6 +1373,160 @@ static void io_main(Process::Impl& self, Process::Impl::Native& n) {
         }
     }
 }
+
+namespace detail {
+
+/**
+ * @brief Starts a child that the caller never owns: double fork, new session, identity before exec.
+ * @param executable Program as given by the caller.
+ * @param arguments Arguments after the program name.
+ * @param options Working directory, environment and output files.
+ * @return The identity of the grandchild, or an Error with the child-side errno when exec failed.
+ * @par Algorithm
+ * 1. Validate the working directory, build argv and envp, open the output files (or /dev/null) in the caller.
+ * 2. Create three pipes: the gate (caller to child), the exec-error report (close-on-exec on success) and the
+ *    pid report (intermediate to caller). Block all signals around fork(), as spawn_with_fork() does.
+ * 3. Fork an intermediate process. It forks the child and writes the child's pid to the pid report, then exits.
+ *    The child runs fork_child() with the gate set, so it calls setsid() and waits for the gate before exec.
+ * 4. The caller reads the pid, reaps the intermediate process, and reads the child's start time from /proc.
+ * 5. Only then does the caller write the go byte. The child execs, and close-on-exec closes the error pipe.
+ *    A read of eight bytes on the error pipe means the exec failed.
+ * @par Ownership
+ * The child is not a child of the caller, so the caller never waits for it and it leaves no zombie behind.
+ * @note If the identity cannot be read, the child is killed before the go byte is written.
+ */
+Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
+                                                  const std::vector<std::string>& arguments,
+                                                  const DetachOptions& options) {
+#if !defined(__linux__)
+    (void)arguments;
+    (void)options;
+    return fail(ErrorCode::Unsupported, 0, "start_detached needs /proc to capture the identity: '" + executable + "'");
+#else
+    if (executable.empty() || executable.find('\0') != std::string::npos)
+        return fail(ErrorCode::InvalidArgument, 0, "start_detached: empty or invalid executable name");
+    auto path = resolve_executable(executable);
+    if (!path) return std::unexpected(path.error());
+
+    if (!options.working_directory.empty()) {
+        struct stat st{};
+        const int e = stat(options.working_directory.c_str(), &st) != 0 ? errno : (S_ISDIR(st.st_mode) ? 0 : ENOTDIR);
+        if (e != 0)
+            return fail(ErrorCode::WorkingDirectoryFailed, e,
+                        "Working directory '" + options.working_directory + "': " + errno_text(e));
+    }
+
+    Options env_opts;
+    env_opts.inherit_environment = options.inherit_environment;
+    env_opts.environment = options.environment;
+    env_opts.unset_environment = options.unset_environment;
+    std::vector<std::string> env = build_environment(env_opts);
+    std::vector<char*> envp;
+    envp.reserve(env.size() + 1);
+    for (auto& e : env) envp.push_back(e.data());
+    envp.push_back(nullptr);
+
+    std::vector<std::string> argv_store;
+    argv_store.reserve(arguments.size() + 1);
+    argv_store.push_back(executable);
+    argv_store.insert(argv_store.end(), arguments.begin(), arguments.end());
+    std::vector<char*> argv;
+    argv.reserve(argv_store.size() + 1);
+    for (auto& a : argv_store) argv.push_back(a.data());
+    argv.push_back(nullptr);
+
+    auto open_output = [](const std::string& file, Fd& fd) {
+        const std::string target = file.empty() ? std::string("/dev/null") : file;
+        fd.reset(::open(target.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644));
+        return fd.get() >= 0;
+    };
+    Fd out_fd, err_fd;
+    if (!open_output(options.stdout_file, out_fd))
+        return fail(ErrorCode::OutputFileFailed, errno, "stdout file '" + options.stdout_file + "': " + errno_text(errno));
+    if (!open_output(options.stderr_file, err_fd))
+        return fail(ErrorCode::OutputFileFailed, errno, "stderr file '" + options.stderr_file + "': " + errno_text(errno));
+
+    Fd gate_r, gate_w, ep_r, ep_w, rp_r, rp_w;
+    if (!make_pipe(gate_r, gate_w) || !make_pipe(ep_r, ep_w) || !make_pipe(rp_r, rp_w))
+        return fail(ErrorCode::PipeFailed, errno, "start_detached pipes: " + errno_text(errno));
+
+    long lim = sysconf(_SC_OPEN_MAX);
+    const int max_fd = static_cast<int>(lim <= 0 ? 1024 : std::min<long>(lim, 65536));
+    sigset_t all, old, empty;
+    sigfillset(&all);
+    sigemptyset(&empty);
+    pthread_sigmask(SIG_SETMASK, &all, &old);   // no handler may run in either child before exec
+
+    SpawnRequest req{&executable, argv.data(), envp.data(), &options.working_directory,
+                     StdinMode::Null, -1, out_fd.get(), err_fd.get(),
+                     /*group=*/false, /*close_others=*/true, /*cgroup_procs=*/nullptr,
+                     gate_r.get(), /*new_session=*/true};
+
+    const pid_t intermediate = fork();
+    if (intermediate == 0) {
+        const pid_t child = fork();
+        if (child == 0) fork_child(req, path->c_str(), ep_w.get(), max_fd, &empty);
+        if (child > 0) {
+            ssize_t ignored = write(rp_w.get(), &child, sizeof child);
+            (void)ignored;
+        }
+        _exit(0);
+    }
+    const int fork_errno = errno;
+    pthread_sigmask(SIG_SETMASK, &old, nullptr);
+    if (intermediate < 0) return fail(ErrorCode::SpawnFailed, fork_errno, "fork: " + errno_text(fork_errno));
+
+    // The caller keeps only the ends it uses. The child and the intermediate process hold the others.
+    gate_r.reset();
+    ep_w.reset();
+    rp_w.reset();
+    out_fd.reset();
+    err_fd.reset();
+
+    pid_t child = -1;
+    ssize_t got;
+    do { got = read(rp_r.get(), &child, sizeof child); } while (got < 0 && errno == EINTR);
+    int st = 0;
+    while (waitpid(intermediate, &st, 0) < 0 && errno == EINTR) {}
+    if (got != static_cast<ssize_t>(sizeof child) || child <= 0) {
+        if (child > 0) ::kill(child, SIGKILL);
+        return fail(ErrorCode::SpawnFailed, 0, "Cannot start '" + executable + "': intermediate process failed");
+    }
+
+    // The child is blocked on the gate, so its start time is stable until the go byte.
+    char state = 0;
+    std::uint64_t start = 0;
+    if (read_stat(static_cast<long long>(child), state, start) != 0 || start == 0) {
+        const int e = errno;
+        ::kill(child, SIGKILL);
+        return fail(ErrorCode::Unsupported, e, "identity of '" + executable + "' cannot be read from /proc");
+    }
+
+    const char go = 'g';
+    ssize_t w;
+    do { w = write(gate_w.get(), &go, 1); } while (w < 0 && errno == EINTR);
+    const int go_errno = errno;
+    gate_w.reset();
+    if (w != 1) {
+        ::kill(child, SIGKILL);
+        return fail(ErrorCode::SpawnFailed, go_errno, "start_detached: cannot release the child: " + errno_text(go_errno));
+    }
+
+    int e[2] = {0, 0};
+    ssize_t n;
+    do { n = read(ep_r.get(), e, sizeof e); } while (n < 0 && errno == EINTR);
+    if (n == static_cast<ssize_t>(sizeof e)) {
+        // exec failed in the child, which has already exited on its own. Stage numbers are those of fork_child().
+        static const char* const stages[] = {"", "session", "stdio redirection", "chdir", "exec"};
+        const char* stage = (e[1] >= 1 && e[1] <= 4) ? stages[e[1]] : "spawn";
+        ErrorCode code = e[1] == 3 ? ErrorCode::WorkingDirectoryFailed : classify_spawn_errno(e[0]);
+        return fail(code, e[0], "Cannot execute '" + executable + "' (" + stage + "): " + errno_text(e[0]));
+    }
+    return ProcessIdentity{static_cast<long long>(child), start};
+#endif
+}
+
+} // namespace detail
 
 } // namespace TK4CPP::Process
 

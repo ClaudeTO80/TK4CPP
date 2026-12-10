@@ -658,4 +658,10 @@ Expected<Result> Process::run_sync(std::string executable, std::vector<std::stri
     return r;
 }
 
+/** @brief Implements Process::start_detached(). Delegates to the platform back-end. */
+Expected<ProcessIdentity> Process::start_detached(std::string executable, std::vector<std::string> arguments,
+                                                  DetachOptions options) {
+    return detail::platform_start_detached(executable, arguments, options);
+}
+
 } // namespace TK4CPP::Process

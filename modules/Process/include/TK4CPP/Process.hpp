@@ -208,6 +208,14 @@ struct ExitStatus {
      *       the liveness check and the forced kill is reported as killed. The window is a few microseconds.
      */
     bool killed_by_request = false;
+    /**
+     * @brief True when the kernel killed the child for exceeding the memory cap of its own cgroup.
+     * @details Linux only. Set when the child died from SIGKILL and the @c memory.events file of its cgroup
+     *          counts at least one @c oom_kill. A cgroup exists only when a memory cap is requested or
+     *          Options::measure_tree_memory is set. Without one this stays false, which does not mean that
+     *          no OOM kill happened.
+     */
+    bool oom_killed = false;
 
     /**
      * @brief True when the process exited normally with code 0.
@@ -448,6 +456,19 @@ struct Options {
      */
     bool measure_tree_memory = false;
     /** @} */
+};
+
+/**
+ * @brief Options for Process::start_detached().
+ * @details A detached child has no pipes. Its output goes to the files named here, or to /dev/null.
+ */
+struct DetachOptions {
+    std::string working_directory;              ///< UTF-8; empty inherits the caller's directory.
+    bool inherit_environment = true;            ///< When false the child starts with only @ref environment.
+    std::vector<std::string> environment;       ///< "NAME=VALUE" entries overriding/adding to the base environment.
+    std::vector<std::string> unset_environment; ///< Variable names removed from the base environment.
+    std::string stdout_file;                    ///< File that receives stdout (appended). Empty: /dev/null.
+    std::string stderr_file;                    ///< File that receives stderr (appended). Empty: /dev/null.
 };
 
 /**
@@ -726,6 +747,22 @@ public:
      * @return The identity; std::nullopt before start(), after reaping, or on a platform without identity support.
      */
     [[nodiscard]] std::optional<ProcessIdentity> identity() const;
+
+    /**
+     * @brief Starts a child that outlives the caller. The caller never waits for it and never signals it.
+     * @param executable Program to run, searched on PATH as in Options.
+     * @param arguments Arguments after the program name.
+     * @param options Working directory, environment and output files.
+     * @return The identity of the started process, or an Error. On error no process is left running.
+     * @details POSIX: the caller forks an intermediate process, which starts a new session, forks the child and
+     *          exits. The child is reparented to init, so the caller never owns a zombie or an exit status. The
+     *          child waits for a go byte after the caller has read its identity, so the identity always names the
+     *          program that runs. An exec failure is returned as an error.
+     * @note Only Linux returns an identity; other POSIX systems return ErrorCode::Unsupported, because the
+     *       identity is read from /proc. Windows is not implemented and returns ErrorCode::Unsupported.
+     */
+    static Expected<ProcessIdentity> start_detached(std::string executable, std::vector<std::string> arguments,
+                                                    DetachOptions options = {});
     /**
      * @brief Resource usage of the child, available once it has been reaped.
      * @return The usage, or std::nullopt before reaping or when the platform cannot report it.

@@ -6,6 +6,7 @@
  */
 #include "TK4CPP/Process.hpp"
 #include "TK4CPP/ProcessAttach.hpp"
+#include "../src/CgroupEvents.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -827,6 +828,82 @@ TEST(tree_memory_covers_touched_memory_when_measured) {
         SKIP("cgroup v2 memory.peak not available on this host");
     // The helper touches 128 MB, so the tree's peak cannot be lower than that.
     CHECK(*r->resources->tree_peak_memory_bytes >= 128ull * 1024 * 1024);
+}
+
+TEST(cgroup_event_parser_matches_whole_keys) {
+    using TK4CPP::Process::detail::cgroup_event_count;
+    const std::string text = "low 0\nhigh 0\nmax 3\noom 1\noom_kill 2\noom_group_kill 0\n";
+    CHECK(cgroup_event_count(text, "oom_kill") == std::optional<std::uint64_t>(2));
+    CHECK(cgroup_event_count(text, "oom") == std::optional<std::uint64_t>(1));
+    CHECK(cgroup_event_count(text, "max") == std::optional<std::uint64_t>(3));
+    CHECK(!cgroup_event_count(text, "oom_k").has_value());        // prefix of a key is not a match
+    CHECK(!cgroup_event_count(text, "missing").has_value());
+    CHECK(!cgroup_event_count("", "oom_kill").has_value());
+    CHECK(!cgroup_event_count("oom_kill x\n", "oom_kill").has_value());   // not a number
+    CHECK(cgroup_event_count("oom_kill 7", "oom_kill") == std::optional<std::uint64_t>(7));  // no final newline
+}
+
+TEST(oom_flag_is_false_for_a_normal_exit) {
+    auto r = run({"exit", "0"});
+    REQUIRE(r.has_value());
+    CHECK(!r->status.oom_killed);
+}
+
+TEST(oom_kill_is_classified_when_enforced) {
+    Options o;
+    o.limits.memory_max_bytes = 64ull * 1024 * 1024;
+    auto r = run({"alloc-touch", "256"}, o);
+    REQUIRE(r.has_value());
+    if (!r->limits.memory.enforced)
+        SKIP(r->limits.memory.reason ? r->limits.memory.reason->message.c_str() : "memory cap not enforced");
+    CHECK(r->status.oom_killed);
+}
+
+TEST(detached_child_outlives_the_caller) {
+    DetachOptions d;
+    d.stdout_file = (temp_dir() / "detached-outlive.txt").string();
+    const auto t0 = Clock::now();
+    auto id = Process::start_detached(g_helper, {"sleep", "700"}, d);
+    REQUIRE(id.has_value());
+    CHECK(since(t0) < 500ms);                       // returns without waiting for the child
+    CHECK(probe_identity(*id) == AttachState::Alive);
+    std::this_thread::sleep_for(1200ms);            // nothing in this process waits for it
+    CHECK(probe_identity(*id) == AttachState::Gone);
+}
+
+TEST(detached_output_goes_to_the_named_file) {
+    const fs::path out = temp_dir() / "detached-echo.txt";
+    fs::remove(out);
+    DetachOptions d;
+    d.stdout_file = out.string();
+    auto id = Process::start_detached(g_helper, {"echo", "hello", "detached"}, d);
+    REQUIRE(id.has_value());
+    std::string text;
+    for (int i = 0; i < 300 && text.find("detached") == std::string::npos; ++i) {
+        std::this_thread::sleep_for(10ms);
+        std::ifstream in(out);
+        std::ostringstream buf;
+        buf << in.rdbuf();
+        text = buf.str();
+    }
+    CHECK(text.find("hello") != std::string::npos);
+    CHECK(text.find("detached") != std::string::npos);
+}
+
+TEST(detached_start_reports_exec_failure) {
+    auto id = Process::start_detached("/nonexistent/tk4cpp-no-such-program", {}, DetachOptions{});
+    CHECK(!id.has_value());
+}
+
+TEST(detached_start_rejects_bad_arguments) {
+    auto empty = Process::start_detached("", {}, DetachOptions{});
+    CHECK(!empty.has_value());
+    CHECK(empty.error().code == ErrorCode::InvalidArgument);
+    DetachOptions d;
+    d.working_directory = "/nonexistent-tk4cpp-directory";
+    auto wd = Process::start_detached(g_helper, {"echo", "x"}, d);
+    CHECK(!wd.has_value());
+    CHECK(wd.error().code == ErrorCode::WorkingDirectoryFailed);
 }
 
 TEST(cpu_limit_is_enforced) {
