@@ -7,6 +7,25 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-10
+
+### Added
+
+- **Process 0.5.0 (Windows):** `Process::start_detached()` is implemented. The child starts with `DETACHED_PROCESS`, has no Job Object of the caller's making, and inherits only the handles it is given. Its identity is read from the process handle before the call returns.
+- **Process 0.3.0, 0.4.0 (Linux):** `Options::measure_tree_memory`, `ResourceUsage::tree_peak_memory_bytes` (`memory.peak` of the child's cgroup v2), `ExitStatus::oom_killed`, and `start_detached()` with a double fork and a new session.
+- **Process 0.5.0 (Windows):** `ResourceUsage::tree_peak_memory_bytes` from the Job Object's `PeakJobMemoryUsed`, when `measure_tree_memory` is set and the tree is owned.
+
+### Changed
+
+- **Process 0.3.0, 0.4.0 (ABI changed):** `Options` and `ExitStatus` gained members, with defaults. Relink dependent code. Source compatibility is kept.
+- **Process 0.5.0:** no ABI change over 0.4.0. Documentation of the tree-memory options now describes both platforms.
+
+### Verified
+
+- **Process 0.5.0, Windows:** MinGW-w64 cross-build, Debug, `-Werror`, shared and static. 0 errors, 0 warnings. **Not run:** Wine aborts on this host, so no Windows test has executed.
+- **Process 0.5.0, Linux:** GCC 13.3, Debug, `-Werror`, shared and static. `process_tests` and `process_tests_forkpath`: 52 checks, 0 failed, 4 skipped (cgroup v2 tests) in each.
+- **Not verified:** cgroup v2 paths (tree peak, OOM classification), Clang, MSVC, C++20.
+
 ## [1.6.0] - 2026-12-09
 
 ### Added
