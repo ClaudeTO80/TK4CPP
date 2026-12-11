@@ -1,6 +1,6 @@
 tk4cpp_add_tests(
     MODULE  JWT
-    SOURCES JWTHandlerTest.cpp JWTTimingTest.cpp
+    SOURCES JWTHandlerTest.cpp JWTTimingTest.cpp TokenTest.cpp LoginTest.cpp
 )
 
 # The timing test includes the module's private ConstantTime.h, which lives in src/.

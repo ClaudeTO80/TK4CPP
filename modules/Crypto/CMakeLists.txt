@@ -8,8 +8,8 @@ find_package(OpenSSL 3.0 REQUIRED)
 
 tk4cpp_add_module(
     NAME             Crypto
-    DESCRIPTION      "Cryptographic primitives: SHA-256, HMAC-SHA256, HKDF-SHA256, random bytes, constant-time comparison and secure wipe (OpenSSL 3, private)"
-    SOURCES          src/Error.cpp src/Hash.cpp src/Mac.cpp src/Kdf.cpp src/Random.cpp src/Secure.cpp
+    DESCRIPTION      "Cryptographic primitives: SHA-256, HMAC-SHA256, HKDF-SHA256, random bytes, constant-time comparison, secure wipe, Ed25519/ECDSA P-256/RSA signatures and PBKDF2 password hashing (OpenSSL 3, private)"
+    SOURCES          src/Error.cpp src/Hash.cpp src/Mac.cpp src/Kdf.cpp src/Random.cpp src/Secure.cpp src/Signature.cpp src/Password.cpp
     PRIVATE_LINK     OpenSSL::Crypto
     PRIVATE_PACKAGES OpenSSL
 )

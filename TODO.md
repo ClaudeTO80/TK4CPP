@@ -104,3 +104,24 @@ Still open:
 
 22. **RecordIO and documents outside GCC/Linux.** Clang with libc++, MSVC, Windows and macOS have not
     run the DB record tests. *Closing criterion:* the DB suite passes on at least one non-GCC configuration.
+
+## Asymmetric JWT and operator login
+
+23. **Asymmetric signatures, operator login and password hashing.** Added to `Crypto`: Ed25519, ECDSA P-256 and RSA
+    2048 bits or more (PKCS#1 v1.5 and PSS, SHA-256), and PBKDF2-SHA256 password hashing. Added to `JWT`: `Signer` and
+    `Verifier` for EdDSA, ES256, RS256 and PS256, `RevocationList`, and `OperatorLogin` with `OperatorDirectory`.
+    The algorithm is bound to each key, so the header `alg` cannot select the verifier.
+    Checked 2026-12-11: GCC 13.3, Debug, `-Werror`, static, `ctest` 139 of 143 entries pass and 4 are skipped (the
+    memory-lock and timing tests, which skip as root and were skipped before too). The Crypto suite alone is 54 of 54
+    and the JWT suite 85 of 89, with 4 skipped. The README examples were compiled and run against the built libraries.
+    Open, each with its closing criterion:
+    - *Interoperability:* tokens issued by `Signer` checked by Python `cryptography`, and the reverse. *Closing:* both
+      directions pass for EdDSA, ES256, RS256 and PS256.
+    - *Sanitizers:* no ASan or UBSan run on the new code (`Crypto` Signature and Password, `JWT` Token and Login).
+      *Closing:* `ctest` passes under ASan + UBSan.
+    - *Other configurations:* shared-library builds, Clang, MSVC, Windows, macOS and a `find_package` install check of
+      `Crypto` and `JWT` have not been run.
+    - *Lockout bound:* `OperatorLogin` tracks at most 10 000 usernames and then evicts unlocked entries, so the bound
+      is not strict. *Closing:* a strict bound, or a documented decision to keep this one.
+    - *Peacock:* its design document (`docs/Peacock-riepilogo-decisioni.md`, section 2) still describes HS256 only.
+      Update it when Peacock moves to this TK4CPP version.
