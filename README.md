@@ -44,8 +44,8 @@ independently, and is built as a shared library, a static library, or both.
 | `Utility` | `TK4CPP_BUILD_UTILITY`   | `TK4CPP::Utility`  | Typed `Value` / `Properties`, file and folder helpers, `Version`, UUID v4/v6/v7 (random octets from `Crypto` when it is built, otherwise `std::random_device`), system information |
 | `JSON`    | `TK4CPP_BUILD_JSON`      | `TK4CPP::JSON`     | Backend-independent JSON value, parser and serializer; backend chosen with `TK4CPP_JSON_BACKEND` (`JSONCPP` default, `PICOJSON` or `NLOHMANN`) |
 | `CSV`     | `TK4CPP_BUILD_CSV`       | `TK4CPP::CSV`      | CSV table with optional header: parse, write, cell access by index or column name; parsing by rapidcsv (`3rdParty/rapidcsv`), writing by the module |
-| `JWT`     | `TK4CPP_BUILD_JWT`       | `TK4CPP::JWT`      | JSON Web Token creation and validation (HS256) on top of jwt-cpp |
-| `Crypto`  | `TK4CPP_BUILD_CRYPTO`    | `TK4CPP::Crypto`   | SHA-256 (one-shot and streaming), HMAC-SHA256, HKDF-SHA256, random bytes, constant-time comparison and secure wipe; OpenSSL 3, private |
+| `JWT`     | `TK4CPP_BUILD_JWT`       | `TK4CPP::JWT`      | JSON Web Tokens on top of jwt-cpp: HS256 (`JWTHandler`, shared secret); asymmetric EdDSA, ES256, RS256 and PS256 with key ids, rotation and revocation (`Signer`, `Verifier`, `RevocationList`); operator login with username and password (`OperatorDirectory`, `OperatorLogin`) |
+| `Crypto`  | `TK4CPP_BUILD_CRYPTO`    | `TK4CPP::Crypto`   | SHA-256 (one-shot and streaming), HMAC-SHA256, HKDF-SHA256, random bytes, constant-time comparison and secure wipe; signatures with Ed25519, ECDSA P-256 and RSA 2048 bits or more (PKCS#1 v1.5 and PSS, SHA-256); PBKDF2-SHA256 password hashing; OpenSSL 3 is not exposed in the headers |
 | `XML`     | `TK4CPP_BUILD_XML`       | `TK4CPP::XML`      | XML documents: abstract interfaces plus a backend chosen with `TK4CPP_XML_BACKEND` (`LIBXML2` default or `TINYXML2`) |
 | `Encode`  | `TK4CPP_BUILD_ENCODE`    | `TK4CPP::Encode`   | Base64 and URL percent-encoding codecs with incremental, stream, file and folder support |
 | `DB`      | `TK4CPP_BUILD_DB`        | `TK4CPP::DB`       | Backend-independent database access: connections, named parameters, result sets and transactions; record exchange with CSV, JSON and XML: `RecordDocument` (base, text, files and copy between formats), `CsvDocument` (`Formats/CsvDocument.h`), `JsonDocument` (`Formats/JsonDocument.h`), `XmlDocument` (`Formats/XmlDocument.h`, needs the libxml2 backend of XML); each format is built only when its module is built (`TK4CPP_BUILD_CSV`, `_JSON`, `_XML`), and `TK4CPP/DB/Features.h` reports which ones are present; the insert and select helpers in `RecordIO.h` need no format; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`, SQLite3 driver) |
@@ -56,7 +56,7 @@ independently, and is built as a shared library, a static library, or both.
 | `Scheduler` | `TK4CPP_BUILD_SCHEDULER` | `TK4CPP::Scheduler` | Quartz-style job scheduler (cron, interval and one-shot triggers, UTC) with SQLite persistence and a ThreadPool executor; execution-id nonce from `Crypto` when it is built |
 
 Reserved but **not present in the tree yet**: `DataLayer`, `Chart`, `ArgsParse`, `Lua` (off by
-default when it arrives), `Crypto`. They are already listed in the root `CMakeLists.txt`; a module is
+default when it arrives). They are already listed in the root `CMakeLists.txt`; a module is
 only configured when its directory exists under `modules/`.
 
 Hard dependencies between modules (declared in the root `CMakeLists.txt`; configuration fails with a
@@ -202,8 +202,9 @@ Known limitations:
   archives need an installed libzip built with OpenSSL, see [Zip](#zip).
 - The `docs` target is defined in `docs/CMakeLists.txt` and needs Doxygen and Graphviz. The Doxygen
   build has not been run in the verification described above, so it is unverified.
-- `JWT` needs a signing key set with `JWTHandler::setSecretKey()` before use; without one, tokens cannot be
-  created or validated. See [JWT](#jwt).
+- `JWT` (HS256, `JWTHandler`) needs a signing key set with `JWTHandler::setSecretKey()` before use; without one,
+  tokens cannot be created or validated. The asymmetric API (`Token.h`, `Login.h`) needs no shared secret. It is
+  verified on Linux with GCC 13.3 only, see [JWT](#jwt) and [Crypto](#crypto).
 - The `TINYXML2` backend writes UTF-8 only; `setEncoding()` changes the encoding name in the XML
   declaration and nothing else.
 
@@ -329,7 +330,93 @@ bool locked = JWTHandler::isSigningKeyLocked();
 > legacy key from `setSecretKey()` has the empty id: tokens it signs have no `kid` header, and it stays
 > valid until `removeSigningKey("")` is called. The key can also come from a file that only its owner can read (POSIX). The module needs OpenSSL 3.0 or newer and C++23.
 
+#### Asymmetric tokens and operator login
+
+Headers `TK4CPP/JWT/Token.h` and `TK4CPP/JWT/Login.h`. The issuer holds the private key. Each service that checks
+tokens holds only the public key, so it cannot issue them. The algorithm is bound to each key when the key is
+registered: a token whose `alg` header names another algorithm is refused, including `none` and HS256 with a
+public key as the secret. Every token carries `iss`, `sub`, `aud`, `jti`, `iat`, `nbf`, `exp` and `roles`;
+`Verifier` requires all of them and checks the issuer, the audience and the times, with a clock skew of at most
+300 s. The longest lifetime is 24 h.
+
+```cpp
+#include <TK4CPP/JWT/Token.h>
+#include <TK4CPP/Crypto/Crypto.h>
+namespace jwt = TK4CPP::JWT;
+namespace crypto = TK4CPP::Crypto;
+
+// Issuer: error handling omitted; every call returns std::expected.
+auto priv   = crypto::generatePrivateKey(crypto::KeyType::EcP256).value();
+auto signer = jwt::Signer::create("https://auth.example.com").value();
+signer.addKey("2026-12", priv, jwt::Algorithm::ES256);
+signer.setActiveKey("2026-12");
+
+jwt::Claims claims;
+claims.subject  = "alice";
+claims.audience = {"peacock-agent"};
+claims.roles    = {"operator"};
+auto token = signer.issue(claims, std::chrono::minutes(15), std::chrono::system_clock::now()).value();
+
+// Service: public key only.
+jwt::VerifierOptions opts;
+opts.issuer   = "https://auth.example.com";
+opts.audience = "peacock-agent";
+auto verifier = jwt::Verifier::create(opts).value();
+verifier.addKey("2026-12", priv.publicKey().value(), jwt::Algorithm::ES256);
+auto checked = verifier.verify(token, std::chrono::system_clock::now());   // Claims on success
+```
+
+Revocation: `RevocationList::revoke(jti, exp)` marks one token until its expiry, and
+`Verifier::setRevocationList()` makes `verify()` refuse it. The list is shared and thread-safe.
+
+Operator login exchanges a username and a password for a token. Passwords are stored as PBKDF2-SHA256 hashes
+(600 000 iterations by default), in the PHC string format. An unknown user and a wrong password give the same
+error, and the time spent is the same, because a decoy hash is checked for unknown names.
+
+```cpp
+auto dir = std::make_shared<jwt::OperatorDirectory>();
+dir->addOperator("alice", "correct horse battery", {"operator"});   // error when the name is invalid or taken
+
+jwt::LoginPolicy policy;            // 15-minute tokens; 5 failures lock the name out for 15 minutes
+policy.audience = "peacock-agent";
+auto login = jwt::OperatorLogin::create(dir, signer, policy).value();
+auto token2 = login->login("alice", "correct horse battery", std::chrono::system_clock::now());
+```
+
+`OperatorDirectory::serialize()` and `OperatorDirectory::parse()` read and write the account list as text. The
+lockout is per username, including names that do not exist. Tracked names are capped at 10 000; past that limit
+the oldest unlocked entries are evicted, so the cap is not strict.
+
 jwt-cpp is an implementation detail: none of its headers is part of the public API.
+
+### Crypto
+
+Namespace `TK4CPP::Crypto`, headers `TK4CPP/Crypto/Signature.h` (signatures and keys) and
+`TK4CPP/Crypto/Password.h` (password hashing); `TK4CPP/Crypto/Crypto.h` includes both and the earlier hashing
+and random-byte functions. Every function returns `Result<T>`, which is `std::expected<T, Error>`.
+
+- Keys: `generatePrivateKey(KeyType, rsaBits)`, `loadPrivateKeyPem()`, `loadPublicKeyPem()`,
+  `PrivateKey::publicKey()`. PEM files with a passphrase are refused; RSA below 2048 bits and EC curves other
+  than P-256 are refused.
+- Signatures: `sign(scheme, key, data)` and `verify(scheme, key, data, signature)`. ECDSA signatures are the
+  raw `r || s` form of 64 bytes, as JOSE requires; `verify()` returns `false` for a signature of the wrong
+  length. A scheme that does not match the key type returns `InvalidKey`.
+- Passwords: `hashPassword()`, `verifyPassword()` and `passwordNeedsRehash()` use PBKDF2-SHA256 in the PHC
+  string format `$pbkdf2-sha256$i=<n>$<salt>$<hash>`.
+
+```cpp
+#include <TK4CPP/Crypto/Crypto.h>
+#include <vector>
+namespace crypto = TK4CPP::Crypto;
+
+std::vector<std::byte> data{std::byte{'h'}, std::byte{'i'}};   // any bytes
+auto key = crypto::generatePrivateKey(crypto::KeyType::Ed25519).value();
+auto sig = crypto::sign(crypto::SignatureScheme::Ed25519, key, data).value();
+bool ok  = crypto::verify(crypto::SignatureScheme::Ed25519, key.publicKey().value(), data, sig).value();
+
+auto hash  = crypto::hashPassword("secret").value();   // 600 000 iterations by default
+bool match = crypto::verifyPassword("secret", hash).value();
+```
 
 ### XML
 

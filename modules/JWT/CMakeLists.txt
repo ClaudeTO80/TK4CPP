@@ -12,7 +12,7 @@ find_package(OpenSSL 3.0 REQUIRED)
 tk4cpp_add_module(
     NAME            JWT
     DESCRIPTION     "JSON Web Token creation and validation"
-    SOURCES         src/JWTHandler.cpp
+    SOURCES         src/JWTHandler.cpp src/Token.cpp src/Login.cpp
     MODULE_DEPENDS  Crypto
     PRIVATE_LINK    OpenSSL::Crypto
     PRIVATE_PACKAGES OpenSSL

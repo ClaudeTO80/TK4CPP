@@ -15,9 +15,12 @@ namespace TK4CPP::Crypto {
  */
 std::string_view toString(ErrorCode code) noexcept {
     switch (code) {
-        case ErrorCode::OpenSslFailure: return "OpenSslFailure";
-        case ErrorCode::InvalidLength:  return "InvalidLength";
-        case ErrorCode::InvalidState:   return "InvalidState";
+        case ErrorCode::OpenSslFailure:    return "OpenSslFailure";
+        case ErrorCode::InvalidLength:     return "InvalidLength";
+        case ErrorCode::InvalidState:      return "InvalidState";
+        case ErrorCode::InvalidKey:        return "InvalidKey";
+        case ErrorCode::InvalidFormat:     return "InvalidFormat";
+        case ErrorCode::UnsupportedScheme: return "UnsupportedScheme";
     }
     return "Unknown";
 }

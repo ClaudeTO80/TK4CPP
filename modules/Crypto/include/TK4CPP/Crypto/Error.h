@@ -21,9 +21,9 @@
 
 /**
  * @namespace TK4CPP::Crypto
- * @brief Cryptographic primitives: SHA-256, HMAC-SHA256, HKDF-SHA256, random bytes,
- *        constant-time comparison and secure wipe. OpenSSL is used internally and is never
- *        exposed in the public headers.
+ * @brief Cryptographic primitives: hashes, MACs, KDFs, random bytes, constant-time comparison,
+ *        secure wipe, asymmetric signatures (Ed25519, ECDSA P-256, RSA) and password hashing.
+ *        OpenSSL is used internally and is never exposed in the public headers.
  */
 namespace TK4CPP::Crypto {
 
@@ -34,9 +34,12 @@ namespace TK4CPP::Crypto {
  * @see toString(ErrorCode)
  */
 enum class ErrorCode {
-    OpenSslFailure, ///< An OpenSSL call failed (for example, the library could not allocate a context).
-    InvalidLength,  ///< A length is outside the range allowed by the primitive (see each function).
-    InvalidState,   ///< A stream was used after finish() or after being moved from.
+    OpenSslFailure,    ///< An OpenSSL call failed (for example, the library could not allocate a context).
+    InvalidLength,     ///< A length is outside the range allowed by the primitive (see each function).
+    InvalidState,      ///< A stream was used after finish() or after being moved from.
+    InvalidKey,        ///< A key is malformed, encrypted, too weak, or does not match the scheme used with it.
+    InvalidFormat,     ///< An encoded input (PEM text, PHC password hash) does not follow its format.
+    UnsupportedScheme, ///< The scheme or key type is not supported by this build.
 };
 
 /**
