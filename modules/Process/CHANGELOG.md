@@ -8,6 +8,9 @@
   ignored SIGTERM because it still had the caller's signal handlers. The intermediate and the grandchild now drop
   their copy of the gate's write end, so the grandchild sees end-of-file and exits. Stress test: a caller SIGKILLed at
   a random moment left a stuck child in 74 of 120 runs before the fix and in 0 of 120 after it.
+- Regression test `process_detach_gate_test` (Linux): 200 rounds that SIGKILL a `start_detached()` caller at varying
+  delays and count grandchildren still blocked before exec. Before the fix: 104, 109 and 115 stuck in three runs. After
+  the fix: 0 in every run.
 
 ## 0.5.0
 

@@ -221,6 +221,16 @@ if(TK4CPP_PROCESS_BUILD_TESTS)
         add_test(NAME process_tests_forkpath COMMAND process_tests_forkpath $<TARGET_FILE:process_test_helper>)
         set_tests_properties(process_tests_forkpath PROPERTIES TIMEOUT 300)
     endif()
+
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # Races Process::start_detached() against SIGKILL of its caller; scans /proc, hence Linux only.
+        add_executable(process_detach_gate_test tests/detach_gate_test.cpp)
+        target_link_libraries(process_detach_gate_test PRIVATE TK4CPP::Process)
+        set_target_properties(process_detach_gate_test PROPERTIES CXX_EXTENSIONS OFF FOLDER "TK4CPP/Process")
+        target_compile_features(process_detach_gate_test PRIVATE cxx_std_${TK4CPP_CXX_STANDARD})
+        add_test(NAME process_detach_gate_test COMMAND process_detach_gate_test)
+        set_tests_properties(process_detach_gate_test PROPERTIES TIMEOUT 120)
+    endif()
 endif()
 
 # ── Install / find_package support ──────────────────────────────────────────
