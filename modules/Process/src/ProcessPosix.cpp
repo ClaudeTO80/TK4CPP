@@ -1464,6 +1464,10 @@ Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
 
     const pid_t intermediate = fork();
     if (intermediate == 0) {
+        // Only the caller writes the go byte. Dropping this copy before the second fork keeps the gate's
+        // write end out of the grandchild, so if the caller dies before writing, fork_child reads
+        // end-of-file and exits instead of waiting forever on a pipe that it keeps open itself.
+        gate_w.reset();
         const pid_t child = fork();
         if (child == 0) fork_child(req, path->c_str(), ep_w.get(), max_fd, &empty);
         if (child > 0) {
