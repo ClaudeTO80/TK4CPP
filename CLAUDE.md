@@ -128,7 +128,7 @@ and say so.
 | ------ | --------- | -------------- | ------------ | ----- |
 | Utility | `TK4CPP::Utility` | `TK4CPP/Utility/*.h, *.hpp` | Thread; Crypto (optional: when `TK4CPP_BUILD_CRYPTO` is ON, UUID random octets come from `randomBytes()` and `TK4CPP_UTILITY_WITH_CRYPTO` is defined) | `Properties.hpp` and `FolderEntry.hpp` are header-only; `wip/` is not built |
 | Crypto | `TK4CPP::Crypto` | `TK4CPP/Crypto/{Crypto,Hash,Mac,Kdf,Random,Secure,Error}.h` | OpenSSL 3.0 (private) | SHA-256, HMAC-SHA256, HKDF-SHA256, random bytes, constant-time compare, secure wipe; no OpenSSL types in the public headers |
-| JWT | `TK4CPP::JWT` | `TK4CPP/JWT/JWTHandler.h` | Crypto (module, public link); OpenSSL 3.0 (private, for jwt-cpp); jwt-cpp (vendored, private) | HS256 only; HMAC, HKDF, random bytes, compare and wipe come from Crypto |
+| JWT | `TK4CPP::JWT` | `TK4CPP/JWT/{JWTHandler,Token,Login}.h` | Crypto (module, public link); OpenSSL 3.0 (private, for jwt-cpp); jwt-cpp (vendored, private) | Two APIs. `JWTHandler.h`: HS256 only. `Token.h`: asymmetric `Signer`/`Verifier` (EdDSA, ES256, RS256, PS256; the algorithm is bound to each key), `RevocationList` (in memory), `OperatorLogin`. Interoperability with Python cryptography: `-DTK4CPP_JWT_INTEROP_TESTS=ON` |
 | XML | `TK4CPP::XML` | `TK4CPP/XML/{XML,XmlLibxml2,doc}.h` | Utility; libxml2 (private) | `doc.h` is not installed; `old/` is not built |
 | Encode | `TK4CPP::Encode` | `TK4CPP/Encode/{Base64,UrlEncoding,Io,Error}.h` | none | `StreamCodec<T>` CRTP base in `Io.h` |
 | Logging | `TK4CPP::Logging` | `TK4CPP/Logging/*.h` | spdlog, Threads | `src/NotificationSink.{h,cpp}` is private; `LogLayer.h` is the umbrella header |
