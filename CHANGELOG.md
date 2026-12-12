@@ -14,6 +14,7 @@ in the root `CMakeLists.txt`.
   `cryptography`). Verified 2026-12-12, GCC 13.3, Debug: 4 of 4 `JWTInterop_*` entries pass.
 - **JWT:** test `RevocationSurvivesARestartOnlyWhenReplayed`: the revocation list is in memory, and a caller's record
   replayed after a restart restores the revocation.
+- **JWT:** the Python interop check also refuses a token with one altered signature byte, for each algorithm.
 
 ### Verified
 

@@ -58,6 +58,15 @@ def py_verify_cpp(d):
         else:
             print(f"FAIL py rejects C++ {alg}")
             failures += 1
+            continue
+        # Negative control: flip one signature byte; the signature must no longer verify.
+        sig = bytearray(b64url_dec(s))
+        sig[0] ^= 0x01
+        if verify_sig(alg, pub, f"{h}.{p}".encode(), bytes(sig)):
+            print(f"FAIL py accepts a tampered {alg} signature")
+            failures += 1
+        else:
+            print(f"OK   py refuses a tampered {alg} signature")
     return 1 if failures else 0
 
 

@@ -117,8 +117,8 @@ Still open:
     Open, each with its closing criterion:
     - ~~*Interoperability:* tokens issued by `Signer` checked by Python `cryptography`, and the reverse.~~ Closed 2026-12-12:
       `ctest -R JWTInterop` (option `TK4CPP_JWT_INTEROP_TESTS=ON`, Python 3 with `cryptography` 50.0.1) passes 4 of 4 on
-      GCC 13.3, Debug, `-Werror`. Both directions pass for EdDSA, ES256, RS256 and PS256, and a token with one altered
-      signature character is refused on the C++ side. The Python side has no tampered-token check yet.
+      GCC 13.3, Debug, `-Werror`. Both directions pass for EdDSA, ES256, RS256 and PS256. A token with one altered
+      signature byte is refused on both sides (the Python side from 2026-12-12).
     - ~~*Sanitizers:* no ASan or UBSan run on the new code.~~ Closed 2026-12-12: `ctest` under ASan + UBSan (GCC 13.3,
       Debug, `-Werror`, static) passes 148 of 148 entries, 5 of them skipped: 3 memory-lock tests (they skip as root) and
       2 timing tests (they need `TK4CPP_JWT_TIMING=1`). Those 5 were not run under sanitizers.
@@ -137,7 +137,9 @@ Still open:
 
 24. **Tree peak memory, OOM classification and memory caps on cgroup v2.** `Options::measure_tree_memory`,
     `ResourceUsage::tree_peak_memory_bytes`, `ExitStatus::oom_killed` and `Options::limits` (Process 0.3.0 to 0.4.0)
-    need a host with cgroup v2 delegated and Linux 5.19 or later. *Closing criterion:* on such a host, tests show the
-    tree peak equals the child's `memory.peak`, a child over `memory_max_bytes` is classified `oom_killed`, and the
-    `LimitsStatus` reports `enforced` for both caps. Not run: the 4 cgroup v2 tests in `process_tests` skip without
-    cgroup v2. Blocked here: the build host of 2026-12-12 mounts `/sys/fs/cgroup` as tmpfs with no controllers.
+    need cgroup v2 with the `memory` and `cpu` controllers, and Linux 5.19 or later. *Closing criterion:* on such a host,
+    tests show the tree peak equals the child's `memory.peak`, a child over `memory_max_bytes` is classified `oom_killed`,
+    and the `LimitsStatus` reports `enforced` for both caps. Status 2026-12-12: the host has a cgroup v2 hierarchy at
+    `/sys/fs/cgroup/unified`, but its only controller is `hugetlb`. `memory` and `cpu` are bound to cgroup v1, so
+    `process_tests` runs 52 checks, 0 failed, and skips the 4 cgroup tests. Still open: run them on a host where
+    `memory` and `cpu` are on cgroup v2.
