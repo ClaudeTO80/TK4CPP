@@ -1,0 +1,9 @@
+<map id="TK4CPP::DB::RecordDocument" name="TK4CPP::DB::RecordDocument">
+<area shape="rect" id="Node000001" title="Abstract document of records, specialised per text format." alt="" coords="219,5,438,31"/>
+<area shape="rect" id="Node000002" href="$classTK4CPP_1_1DB_1_1CsvDocument.html" title="A RecordDocument read from and written to CSV text." alt="" coords="5,79,204,104"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="281,37,142,81,140,76,279,32"/>
+<area shape="rect" id="Node000003" href="$classTK4CPP_1_1DB_1_1JsonDocument.html" title="A RecordDocument read from and written to JSON text." alt="" coords="228,79,429,104"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="331,44,331,79,326,79,326,44"/>
+<area shape="rect" id="Node000004" href="$classTK4CPP_1_1DB_1_1XmlDocument.html" title="A RecordDocument read from and written to XML text." alt="" coords="454,79,654,104"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="379,32,518,76,517,81,377,37"/>
+</map>

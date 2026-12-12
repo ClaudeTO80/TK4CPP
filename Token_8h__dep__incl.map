@@ -1,0 +1,5 @@
+<map id="modules/JWT/include/TK4CPP/JWT/Token.h" name="modules/JWT/include/TK4CPP/JWT/Token.h">
+<area shape="rect" id="Node000001" title="Asymmetric JSON Web Tokens: issuing with a private key, verifying with a public key." alt="" coords="5,5,164,45"/>
+<area shape="rect" id="Node000002" href="$Login_8h.html" title="Operator login: a directory of password hashes and a login service that issues asymmetric tokens." alt="" coords="5,93,164,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="87,59,87,93,82,93,82,59"/>
+</map>

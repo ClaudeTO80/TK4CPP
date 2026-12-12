@@ -1,0 +1,15 @@
+<map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
+<area shape="rect" id="Node000000" href="$structTK4CPP_1_1TP_1_1TaskEvent.html" title="Base of all task related events." alt="" coords="5,163,176,189"/>
+<area shape="rect" id="Node000001" href="$structTK4CPP_1_1TP_1_1TaskCancelledEvent.html" title="The task was cancelled before it started, by cancel() or by shutdownNow()." alt="" coords="234,5,431,45"/>
+<area shape="poly" id="edge23_Node000000_Node000001" title=" " alt="" coords="110,151,158,103,189,77,223,55,249,43,251,48,225,60,192,81,162,107,114,155"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1TP_1_1TaskCompletedEvent.html" title="The task finished without throwing." alt="" coords="231,69,435,109"/>
+<area shape="poly" id="edge24_Node000000_Node000002" title=" " alt="" coords="132,155,223,119,259,107,261,112,225,124,134,160"/>
+<area shape="rect" id="Node000003" href="$structTK4CPP_1_1TP_1_1TaskFailedEvent.html" title="The task threw." alt="" coords="229,134,437,159"/>
+<area shape="poly" id="edge25_Node000000_Node000003" title=" " alt="" coords="189,161,228,157,229,162,190,167"/>
+<area shape="rect" id="Node000004" href="$structTK4CPP_1_1TP_1_1TaskRejectedEvent.html" title="submit() failed after TaskSubmittedEvent had been emitted." alt="" coords="237,184,428,224"/>
+<area shape="poly" id="edge26_Node000000_Node000004" title=" " alt="" coords="190,185,238,190,237,196,189,190"/>
+<area shape="rect" id="Node000005" href="$structTK4CPP_1_1TP_1_1TaskStartedEvent.html" title="A worker is about to run the task." alt="" coords="224,249,441,274"/>
+<area shape="poly" id="edge27_Node000000_Node000005" title=" " alt="" coords="129,192,174,214,225,233,269,246,268,251,223,239,172,218,127,197"/>
+<area shape="rect" id="Node000006" href="$structTK4CPP_1_1TP_1_1TaskSubmittedEvent.html" title="A submit() call passed validation; the task is about to be queued." alt="" coords="233,299,433,339"/>
+<area shape="poly" id="edge28_Node000000_Node000006" title=" " alt="" coords="115,196,163,240,193,263,225,283,255,296,253,301,223,288,190,267,160,244,111,200"/>
+</map>

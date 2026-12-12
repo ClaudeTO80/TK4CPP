@@ -1,0 +1,16 @@
+<map id="modules/Thread/include/TK4CPP/ThreadPool/Signal.h" name="modules/Thread/include/TK4CPP/ThreadPool/Signal.h">
+<area shape="rect" id="Node000001" title="Minimal thread&#45;safe, typed signal/slot primitive (replacement for Poco::BasicEvent)." alt="" coords="345,5,554,45"/>
+<area shape="rect" id="Node000002" href="$Events_8h.html" title="Event payloads and the per&#45;pool EventBus." alt="" coords="343,93,556,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="452,59,452,93,447,93,447,59"/>
+<area shape="rect" id="Node000003" href="$Task_8h.html" title="Task abstraction executed by the ThreadPool." alt="" coords="267,181,466,221"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="423,145,387,183,383,179,419,142"/>
+<area shape="rect" id="Node000005" href="$ThreadPool_8h.html" title="Dynamic, prioritised thread pool with event notifications." alt="" coords="244,357,487,397"/>
+<area shape="poly" id="edge8_Node000002_Node000005" title=" " alt="" coords="494,139,540,173,582,215,597,239,605,263,604,287,593,311,574,326,545,339,472,360,470,355,543,334,571,321,589,308,599,286,599,264,592,241,577,219,536,177,491,143"/>
+<area shape="rect" id="Node000004" href="$TaskQueue_8h.html" title="Thread&#45;safe priority queue feeding the workers." alt="" coords="5,269,245,309"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="302,228,179,272,177,267,300,223"/>
+<area shape="poly" id="edge5_Node000003_Node000005" title=" " alt="" coords="335,233,321,251,310,270,306,289,310,308,325,334,344,355,340,359,321,337,306,310,301,289,306,268,317,248,331,230"/>
+<area shape="rect" id="Node000009" href="$WorkerThread_8h.html" title="Pool worker." alt="" coords="320,269,579,309"/>
+<area shape="poly" id="edge6_Node000003_Node000009" title=" " alt="" coords="397,230,433,267,429,271,393,233"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="192,311,314,355,312,360,190,316"/>
+<area shape="poly" id="edge7_Node000009_Node000005" title=" " alt="" coords="423,321,386,359,382,355,419,317"/>
+</map>

@@ -1,0 +1,20 @@
+var searchData=
+[
+  ['file_0',['File',['../classZip_1_1File.html',1,'Zip']]],
+  ['fileartifact_1',['FileArtifact',['../classTK4CPP_1_1Utility_1_1FileArtifact.html',1,'TK4CPP::Utility']]],
+  ['fileerror_2',['FileError',['../structTK4CPP_1_1Utility_1_1FileError.html',1,'TK4CPP::Utility']]],
+  ['filehandler_3',['FileHandler',['../classTK4CPP_1_1Utility_1_1FileHandler.html',1,'TK4CPP::Utility']]],
+  ['fileinfo_4',['FileInfo',['../structTK4CPP_1_1Utility_1_1FileHandler_1_1FileInfo.html',1,'TK4CPP::Utility::FileHandler']]],
+  ['filelogger_5',['FileLogger',['../classTK4CPP_1_1TP_1_1FileLogger.html',1,'TK4CPP::TP']]],
+  ['fileoptions_6',['FileOptions',['../structTK4CPP_1_1Encode_1_1FileOptions.html',1,'TK4CPP::Encode']]],
+  ['filestat_7',['FileStat',['../structTK4CPP_1_1Utility_1_1FileStat.html',1,'TK4CPP::Utility']]],
+  ['folderdiff_8',['FolderDiff',['../structTK4CPP_1_1Utility_1_1FolderDiff.html',1,'TK4CPP::Utility']]],
+  ['folderentry_9',['folderentry',['../structTK4CPP_1_1Encode_1_1FolderEntry.html',1,'TK4CPP::Encode::FolderEntry'],['../structTK4CPP_1_1Utility_1_1FolderEntry.html',1,'TK4CPP::Utility::FolderEntry']]],
+  ['folderfilter_10',['FolderFilter',['../structTK4CPP_1_1Utility_1_1FolderFilter.html',1,'TK4CPP::Utility']]],
+  ['folderhandler_11',['FolderHandler',['../classTK4CPP_1_1Utility_1_1FolderHandler.html',1,'TK4CPP::Utility']]],
+  ['folderinfo_12',['FolderInfo',['../structTK4CPP_1_1Utility_1_1FileHandler_1_1FolderInfo.html',1,'TK4CPP::Utility::FileHandler']]],
+  ['folderoptions_13',['FolderOptions',['../structTK4CPP_1_1Encode_1_1FolderOptions.html',1,'TK4CPP::Encode']]],
+  ['folderreport_14',['FolderReport',['../structTK4CPP_1_1Encode_1_1FolderReport.html',1,'TK4CPP::Encode']]],
+  ['folderstats_15',['FolderStats',['../structTK4CPP_1_1Utility_1_1FolderStats.html',1,'TK4CPP::Utility']]],
+  ['functiontask_16',['FunctionTask',['../classTK4CPP_1_1TP_1_1FunctionTask.html',1,'TK4CPP::TP']]]
+];

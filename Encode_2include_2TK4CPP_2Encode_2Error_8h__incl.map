@@ -1,0 +1,9 @@
+<map id="modules/Encode/include/TK4CPP/Encode/Error.h" name="modules/Encode/include/TK4CPP/Encode/Error.h">
+<area shape="rect" id="Node000001" title="Error type shared by all TK4CPP::Encode codecs." alt="" coords="40,5,220,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,93,76,119"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="110,48,66,86,62,82,107,44"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="101,93,159,119"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="133,46,133,79,127,79,127,46"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="184,93,281,119"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="156,43,208,83,205,87,153,48"/>
+</map>

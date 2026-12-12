@@ -1,0 +1,5 @@
+<map id="TK4CPP::TP::TaskSubmittedEvent" name="TK4CPP::TP::TaskSubmittedEvent">
+<area shape="rect" id="Node000001" title="A submit() call passed validation; the task is about to be queued." alt="" coords="5,79,205,119"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1TP_1_1TaskEvent.html" title="Base of all task related events." alt="" coords="20,5,191,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="108,44,108,79,103,79,103,44"/>
+</map>

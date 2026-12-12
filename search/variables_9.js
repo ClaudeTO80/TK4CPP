@@ -1,0 +1,19 @@
+var searchData=
+[
+  ['kdefaultpassworditerations_0',['kDefaultPasswordIterations',['../namespaceTK4CPP_1_1Crypto.html#a31ac554f5aa40133509e4c386d2f812a',1,'TK4CPP::Crypto']]],
+  ['kecdsap256signaturesize_1',['kEcdsaP256SignatureSize',['../namespaceTK4CPP_1_1Crypto.html#a7b1e6517cfecc6ca27efd3c58c6ea774',1,'TK4CPP::Crypto']]],
+  ['ked25519signaturesize_2',['kEd25519SignatureSize',['../namespaceTK4CPP_1_1Crypto.html#aa025128f8f06c3f03c7fa707560a2e7c',1,'TK4CPP::Crypto']]],
+  ['khkdfsha256maxlength_3',['kHkdfSha256MaxLength',['../namespaceTK4CPP_1_1Crypto.html#ac1df97161a9cfc7fb4b939c0afb68000',1,'TK4CPP::Crypto']]],
+  ['kill_5ftree_5fon_5fexit_4',['kill_tree_on_exit',['../structTK4CPP_1_1Process_1_1Options.html#ab663c3e4115baa948a10bff34298d85b',1,'TK4CPP::Process::Options']]],
+  ['killed_5fby_5frequest_5',['killed_by_request',['../structTK4CPP_1_1Process_1_1ExitStatus.html#a70c85417651ba78be9b83f4d55d4499a',1,'TK4CPP::Process::ExitStatus']]],
+  ['kind_6',['kind',['../structTK4CPP_1_1Utility_1_1FolderFilter.html#aa95ee05555c8d1bc83b020c8968052fe',1,'TK4CPP::Utility::FolderFilter::kind'],['../structTK4CPP_1_1Process_1_1ExitStatus.html#a34e9291fe7a303c455d60d4411497f5f',1,'TK4CPP::Process::ExitStatus::kind']]],
+  ['kmaxpasswordbytes_7',['kMaxPasswordBytes',['../namespaceTK4CPP_1_1Crypto.html#a5103f4f53ee1dfd8aa9231f38432dece',1,'TK4CPP::Crypto']]],
+  ['kmaxpassworditerations_8',['kMaxPasswordIterations',['../namespaceTK4CPP_1_1Crypto.html#a7d981bc1e33c97a555dba37600f9e2d5',1,'TK4CPP::Crypto']]],
+  ['kmaxtokenlifetime_9',['kMaxTokenLifetime',['../namespaceTK4CPP_1_1JWT.html#a93ae91de003e31a79a5742c9e2e4bd38',1,'TK4CPP::JWT']]],
+  ['kminpassworditerationstohash_10',['kMinPasswordIterationsToHash',['../namespaceTK4CPP_1_1Crypto.html#ac5020aa10449cc9bbd4ec5b1e3fc248e',1,'TK4CPP::Crypto']]],
+  ['kminpassworditerationstoverify_11',['kMinPasswordIterationsToVerify',['../namespaceTK4CPP_1_1Crypto.html#ad3e4092725cde8067195f6dbb49e84ff',1,'TK4CPP::Crypto']]],
+  ['kminrsabits_12',['kMinRsaBits',['../namespaceTK4CPP_1_1Crypto.html#ac9370bd3a366a87ac0fdec4358b1768a',1,'TK4CPP::Crypto']]],
+  ['knotimestamp_13',['kNoTimestamp',['../namespaceTK4CPP_1_1Utility.html#a0e424e2ae4ff2bb53c41c5d8ac5a4137',1,'TK4CPP::Utility']]],
+  ['krandombytesmaxcount_14',['kRandomBytesMaxCount',['../namespaceTK4CPP_1_1Crypto.html#aad0ee83731236b2a8b78f5b266360f28',1,'TK4CPP::Crypto']]],
+  ['ksha256digestsize_15',['kSha256DigestSize',['../namespaceTK4CPP_1_1Crypto.html#af0ae463ce109f906de1787861689a806',1,'TK4CPP::Crypto']]]
+];

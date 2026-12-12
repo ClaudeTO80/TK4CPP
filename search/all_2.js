@@ -1,0 +1,25 @@
+var searchData=
+[
+  ['backend_0',['backend',['../namespaceTK4CPP_1_1DB.html#a2282d6c21f1307edc110de6bdbeaefec',1,'TK4CPP::DB::backend()'],['../namespaceTK4CPP_1_1JSON.html#a25c56d52c12c4fdc7b1231f20e1d3605',1,'TK4CPP::JSON::backend()']]],
+  ['base64_1',['base64',['../classTK4CPP_1_1Encode_1_1Base64.html#a1b1a5fb98c0954962762d55cdcb0ab52',1,'TK4CPP::Encode::Base64::Base64() noexcept=default'],['../classTK4CPP_1_1Encode_1_1Base64.html#ae9cb9d6b4e3ec405f098ccafd57db02d',1,'TK4CPP::Encode::Base64::Base64(Options options) noexcept'],['../classTK4CPP_1_1Encode_1_1Base64.html',1,'TK4CPP::Encode::Base64']]],
+  ['base64_2eh_2',['Base64.h',['../Base64_8h.html',1,'']]],
+  ['bassa_3',['Priorità bassa',['../md_docs_2project_2ROADMAP.html#autotoc_md49',1,'']]],
+  ['begin_4',['begin',['../classTK4CPP_1_1Utility_1_1Properties.html#a35b020a0c78c56f8c9838e0309bff7c5',1,'TK4CPP::Utility::Properties::begin() noexcept'],['../classTK4CPP_1_1Utility_1_1Properties.html#abb4e3f4c20875ceb4c7025ec72c5b5c3',1,'TK4CPP::Utility::Properties::begin() const noexcept'],['../classTK4CPP_1_1DB_1_1Transaction.html#a52f77b07248216a723727398a24bdef3',1,'TK4CPP::DB::Transaction::begin()'],['../classZip_1_1Archive.html#a9ee9878b3010b3c2a95e37afeb1c483b',1,'Zip::Archive::begin()']]],
+  ['beginfire_5',['beginfire',['../classTK4CPP_1_1Scheduler_1_1IJobStore.html#a0e0e417df03729252b948c19371c31ca',1,'TK4CPP::Scheduler::IJobStore::beginFire()'],['../classTK4CPP_1_1Scheduler_1_1RamJobStore.html#aaf992e6670ffcdfecd37095162e82aba',1,'TK4CPP::Scheduler::RamJobStore::beginFire()'],['../classTK4CPP_1_1Scheduler_1_1SqliteJobStore.html#a8b798e57093248911253253c110ce894',1,'TK4CPP::Scheduler::SqliteJobStore::beginFire()']]],
+  ['begintransaction_6',['beginTransaction',['../classTK4CPP_1_1DB_1_1IConnection.html#a6302228df83bed6f7117556f33e54aba',1,'TK4CPP::DB::IConnection']]],
+  ['behaviour_7',['behaviour',['../classTK4CPP_1_1Scheduler_1_1ThreadPoolAdapter.html#autotoc_md55',1,'Behaviour'],['../group__xml.html#xml_errors_sec',1,'Error behaviour']]],
+  ['besteffort_8',['besteffort',['../namespaceTK4CPP_1_1Process.html#a82cd4d2c4264d785aad65b45cc49fa2dab4ee632ee2b420e4c4954189eafa9230',1,'TK4CPP::Process::BestEffort'],['../namespaceTK4CPP_1_1JWT.html#afc59dfe94c3a628380c4c52fc6012b81ab4ee632ee2b420e4c4954189eafa9230',1,'TK4CPP::JWT::BestEffort']]],
+  ['between_9',['between',['../classTK4CPP_1_1DB_1_1Column.html#afd3499eba72dd9846b8992903a50289a',1,'TK4CPP::DB::Column']]],
+  ['binary_10',['Binary',['../namespaceTK4CPP_1_1Utility.html#a817ed4b0c30df29af2bd0b3b3aa3dc03a6ce976e8f061b2b5cfe4d0c50c3405dd',1,'TK4CPP::Utility']]],
+  ['blob_11',['Blob',['../namespaceTK4CPP_1_1DB.html#a80fce01ab63bc5d4140854f8a9bd457c',1,'TK4CPP::DB']]],
+  ['block_12',['Block',['../namespaceTK4CPP_1_1TP.html#a5df300d8f2be9b25bbb2730b3b029ca1ae1e4c8c9ccd9fc39c391da4bcd093fb2',1,'TK4CPP::TP']]],
+  ['bool_13',['Bool',['../classTK4CPP_1_1JSON_1_1Value.html#a20671ad2330728376cca16a8526c3e8dac26f15e86e3de4c398a8273272aba034',1,'TK4CPP::JSON::Value']]],
+  ['boolean_14',['Boolean',['../namespaceTK4CPP_1_1DB.html#a9b580669d69800809ca2f65c5a983d03a27226c864bac7454a8504f8edb15d95b',1,'TK4CPP::DB']]],
+  ['branch_20tt_20feature_20db_20io_20tt_15',['DB record documents (branch &lt;tt&gt;feature/db-io&lt;/tt&gt;)',['../md_TODO.html#autotoc_md39',1,'']]],
+  ['buffer_16',['buffer',['../classTK4CPP_1_1Utility_1_1FileArtifact.html#a451beadca018f2184421b91a4b19394e',1,'TK4CPP::Utility::FileArtifact::Buffer'],['../classTK4CPP_1_1Utility_1_1FileArtifact.html#af7505474f50f1c41c3bae7dc148c0ec7',1,'TK4CPP::Utility::FileArtifact::buffer() const']]],
+  ['build_17',['build',['../classTK4CPP_1_1DB_1_1Delete.html#a12506efeb9937782ecf543d04f7aa3d6',1,'TK4CPP::DB::Delete::build()'],['../classTK4CPP_1_1DB_1_1Select.html#ab2f8ee416d3f5f1e5796a78b9e73601c',1,'TK4CPP::DB::Select::build()'],['../md_README.html#autotoc_md9',1,'Build'],['../classTK4CPP_1_1DB_1_1Update.html#acdfe52a2e2e9b2f203ee62943e6f5f3b',1,'TK4CPP::DB::Update::build()'],['../classTK4CPP_1_1DB_1_1Insert.html#ac766d2623a43cd8cd1297d74c0ec2719',1,'TK4CPP::DB::Insert::build()']]],
+  ['build_20status_18',['Build status',['../md_README.html#autotoc_md11',1,'']]],
+  ['building_19',['Building',['../index.html#autotoc_md2',1,'']]],
+  ['bytes_20',['bytes',['../classTK4CPP_1_1Utility_1_1FileArtifact.html#aa68c4fad4eff71b1f5060f3244f55312',1,'TK4CPP::Utility::FileArtifact']]],
+  ['bzip2_21',['BZip2',['../namespaceZip.html#ae462d16107e7e3c0dfacc3fee73da700a652d26c712105f25a0d571b419a0d2fb',1,'Zip']]]
+];

@@ -1,0 +1,15 @@
+<map id="modules/Utility/include/TK4CPP/Utility/Glob.hpp" name="modules/Utility/include/TK4CPP/Utility/Glob.hpp">
+<area shape="rect" id="Node000001" title="Shell&#45;style wildcard matching for file names (header&#45;only)." alt="" coords="37,5,220,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,167,76,192"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="120,47,57,156,52,153,115,44"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="100,167,197,192"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="134,45,148,153,143,153,129,46"/>
+<area shape="rect" id="Node000004" href="$Utf8_8hpp.html" title="UTF&#45;8 helpers for file names and paths (header&#45;only)." alt="" coords="166,93,342,119"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="160,43,226,84,223,88,158,48"/>
+<area shape="poly" id="edge4_Node000004_Node000002" title=" " alt="" coords="221,121,89,165,87,160,219,116"/>
+<area shape="poly" id="edge7_Node000004_Node000003" title=" " alt="" coords="239,121,178,161,176,157,236,116"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="222,167,313,192"/>
+<area shape="poly" id="edge5_Node000004_Node000005" title=" " alt="" coords="259,119,265,153,260,154,254,119"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="337,167,395,192"/>
+<area shape="poly" id="edge6_Node000004_Node000006" title=" " alt="" coords="273,116,337,157,334,161,271,121"/>
+</map>

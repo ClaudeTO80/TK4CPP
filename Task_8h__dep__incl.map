@@ -1,0 +1,18 @@
+<map id="modules/Thread/include/TK4CPP/ThreadPool/Task.h" name="modules/Thread/include/TK4CPP/ThreadPool/Task.h">
+<area shape="rect" id="Node000001" title="Task abstraction executed by the ThreadPool." alt="" coords="226,5,425,45"/>
+<area shape="rect" id="Node000002" href="$TaskQueue_8h.html" title="Thread&#45;safe priority queue feeding the workers." alt="" coords="48,93,288,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="280,54,204,96,201,91,278,50"/>
+<area shape="rect" id="Node000003" href="$ThreadPool_8h.html" title="Dynamic, prioritised thread pool with event notifications." alt="" coords="204,181,447,221"/>
+<area shape="poly" id="edge7_Node000001_Node000003" title=" " alt="" coords="328,59,328,181,323,181,323,59"/>
+<area shape="rect" id="Node000007" href="$WorkerThread_8h.html" title="Pool worker." alt="" coords="363,93,621,133"/>
+<area shape="poly" id="edge8_Node000001_Node000007" title=" " alt="" coords="375,49,457,91,454,96,373,54"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="216,138,292,179,290,184,213,142"/>
+<area shape="rect" id="Node000004" href="$ThreadPoolAdapter_8h.html" title="IExecutor implementation that runs scheduler jobs on a TK4CPP::TP::ThreadPool." alt="" coords="5,269,288,309"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="275,230,187,272,185,267,273,225"/>
+<area shape="rect" id="Node000005" href="$Observers_8h.html" title="Ready&#45;made observers: MetricsCollector, RetryHandler, FileLogger." alt="" coords="287,357,521,397"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="332,235,340,271,353,308,369,334,387,355,383,359,365,337,348,311,334,273,327,236"/>
+<area shape="rect" id="Node000006" href="$PoolLogger_8h.html" title="Observer that prints pool events to streams or to a user supplied sink." alt="" coords="363,269,603,309"/>
+<area shape="poly" id="edge5_Node000003_Node000006" title=" " alt="" coords="373,226,449,267,447,272,371,230"/>
+<area shape="poly" id="edge6_Node000006_Node000005" title=" " alt="" coords="458,321,423,359,419,355,454,318"/>
+<area shape="poly" id="edge9_Node000007_Node000003" title=" " alt="" coords="445,142,363,184,361,179,442,137"/>
+</map>

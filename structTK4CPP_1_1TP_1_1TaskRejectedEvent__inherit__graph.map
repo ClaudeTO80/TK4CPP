@@ -1,0 +1,5 @@
+<map id="TK4CPP::TP::TaskRejectedEvent" name="TK4CPP::TP::TaskRejectedEvent">
+<area shape="rect" id="Node000001" title="submit() failed after TaskSubmittedEvent had been emitted." alt="" coords="5,79,196,119"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1TP_1_1TaskEvent.html" title="Base of all task related events." alt="" coords="15,5,186,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="103,44,103,79,98,79,98,44"/>
+</map>

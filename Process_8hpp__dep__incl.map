@@ -1,0 +1,5 @@
+<map id="modules/Process/include/TK4CPP/Process.hpp" name="modules/Process/include/TK4CPP/Process.hpp">
+<area shape="rect" id="Node000001" title="Cross&#45;platform child process execution for the TK4CPP framework." alt="" coords="14,5,197,45"/>
+<area shape="rect" id="Node000002" href="$ProcessAttach_8hpp.html" title="Read&#45;only probe that tells whether a process identity is still alive and still the same process." alt="" coords="5,93,205,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="108,59,108,93,103,93,103,59"/>
+</map>

@@ -1,0 +1,19 @@
+var searchData=
+[
+  ['cancelled_0',['Cancelled',['../namespaceTK4CPP_1_1TP.html#a47d3899f11bacaca4d393defb2ff8201aa149e85a44aeec9140e92733d9ed694e',1,'TK4CPP::TP']]],
+  ['catchup_1',['CatchUp',['../namespaceTK4CPP_1_1Scheduler.html#afa98180a14794450c5693634499be781ae929fc3358390873b9d778c59372f205',1,'TK4CPP::Scheduler']]],
+  ['checkcons_2',['CheckCons',['../namespaceZip.html#a3daf76933ca137cf44d591538f6283beac20fb31b72807fa1c50fb6eb196a40c0',1,'Zip']]],
+  ['columncountmismatch_3',['ColumnCountMismatch',['../namespaceTK4CPP_1_1CSV.html#aa19fee8c779c8007dbbd5e7fdd22214ea2cef6fd7d2706121e07ef105140c7df6',1,'TK4CPP::CSV']]],
+  ['columnnotfound_4',['ColumnNotFound',['../namespaceTK4CPP_1_1CSV.html#aa19fee8c779c8007dbbd5e7fdd22214eaea0bd475091c0d00815c9414ce8d1e9a',1,'TK4CPP::CSV']]],
+  ['columnoutofrange_5',['ColumnOutOfRange',['../namespaceTK4CPP_1_1CSV.html#aa19fee8c779c8007dbbd5e7fdd22214eac0038242cb5fb8905c61b29060778a09',1,'TK4CPP::CSV']]],
+  ['complete_6',['Complete',['../namespaceTK4CPP_1_1Scheduler.html#a205f67b7cbcd06def0665743a9da4033aae94f80b3ce82062a5dd7815daa04f9d',1,'TK4CPP::Scheduler']]],
+  ['completed_7',['Completed',['../namespaceTK4CPP_1_1TP.html#a47d3899f11bacaca4d393defb2ff8201a07ca5050e697392c9ed47e6453f1453f',1,'TK4CPP::TP']]],
+  ['component_8',['Component',['../classTK4CPP_1_1Encode_1_1UrlEncoding.html#a60f3ad5b5d2fd1f26b824cd37f60efd9a2cb05e4bb7830be982f0922fed86b4cd',1,'TK4CPP::Encode::UrlEncoding']]],
+  ['connectionfailed_9',['ConnectionFailed',['../namespaceTK4CPP_1_1DB.html#a3092fa21aca242481efcc95f4dd86067aaf98071f760be899f4fcf1d53a29ba17',1,'TK4CPP::DB']]],
+  ['console_10',['Console',['../structTK4CPP_1_1Logging_1_1SinkConfig.html#af4682c28f04eccf9fbeb45f7d436ae24abccaa4aa80831b76c11240a16447975f',1,'TK4CPP::Logging::SinkConfig']]],
+  ['conversionerror_11',['conversionerror',['../namespaceTK4CPP_1_1CSV.html#aa19fee8c779c8007dbbd5e7fdd22214ea33f8a28d3c790e00d94cc848895dfb51',1,'TK4CPP::CSV::ConversionError'],['../namespaceTK4CPP_1_1DB.html#a3092fa21aca242481efcc95f4dd86067a33f8a28d3c790e00d94cc848895dfb51',1,'TK4CPP::DB::ConversionError']]],
+  ['create_12',['Create',['../namespaceZip.html#a3daf76933ca137cf44d591538f6283bea686e697538050e4664636337cc3b834f',1,'Zip']]],
+  ['critical_13',['Critical',['../namespaceTK4CPP_1_1Logging.html#ad3a5d3e0901124fb87aac4b896dd5ce9a278d01e5af56273bae1bb99a98b370cd',1,'TK4CPP::Logging']]],
+  ['crlf_14',['CrLf',['../namespaceTK4CPP_1_1CSV.html#a8bd333d610993756bce1c0bddf405daea679da5b2f3660100766910b51d3938c2',1,'TK4CPP::CSV']]],
+  ['custom_15',['Custom',['../structTK4CPP_1_1Logging_1_1SinkConfig.html#af4682c28f04eccf9fbeb45f7d436ae24a90589c47f06eb971d548591f23c285af',1,'TK4CPP::Logging::SinkConfig']]]
+];

@@ -1,0 +1,25 @@
+var searchData=
+[
+  ['target_0',['target',['../structTK4CPP_1_1Encode_1_1FolderEntry.html#ad982687485d54e66a7a876004d37cd95',1,'TK4CPP::Encode::FolderEntry']]],
+  ['task_1',['task',['../structTK4CPP_1_1TP_1_1TaskEvent.html#a7294383ba32843f0f027dc2767a239e0',1,'TK4CPP::TP::TaskEvent::task'],['../structTK4CPP_1_1TP_1_1TaskQueue_1_1PopResult.html#ade825e852ee9dd9f30e4c1b28bf0c467',1,'TK4CPP::TP::TaskQueue::PopResult::task']]],
+  ['taskscompleted_2',['taskscompleted',['../structTK4CPP_1_1TP_1_1WorkerIdleEvent.html#a03d6ea7bbe8fbe221d704370414e5f39',1,'TK4CPP::TP::WorkerIdleEvent::tasksCompleted'],['../structTK4CPP_1_1TP_1_1WorkerStoppedEvent.html#a47349f9ea079cb431cca348619cb2b64',1,'TK4CPP::TP::WorkerStoppedEvent::tasksCompleted']]],
+  ['terminate_5fgrace_3',['terminate_grace',['../structTK4CPP_1_1Process_1_1Options.html#a2ae4b11f0439dd5cab1a9584fa4c6f85',1,'TK4CPP::Process::Options']]],
+  ['timed_5fout_4',['timed_out',['../structTK4CPP_1_1Process_1_1Result.html#a486f22e6137c912cbd566a2ec1294d74',1,'TK4CPP::Process::Result']]],
+  ['timestamps_5',['timestamps',['../structTK4CPP_1_1TP_1_1PoolLogger_1_1Options.html#a6d675d9fb22b0fe7a6329f9c0760fcc6',1,'TK4CPP::TP::PoolLogger::Options']]],
+  ['tokenid_6',['tokenId',['../structTK4CPP_1_1JWT_1_1Claims.html#adf0f7ebd3a0b25decac41090e6cdafbc',1,'TK4CPP::JWT::Claims']]],
+  ['tokenlifetime_7',['tokenLifetime',['../structTK4CPP_1_1JWT_1_1LoginPolicy.html#a2a570eabdd20f3d558f02ab5c1fbbeb2',1,'TK4CPP::JWT::LoginPolicy']]],
+  ['totalcancelled_8',['totalcancelled',['../structTK4CPP_1_1TP_1_1MetricsCollector_1_1Metrics.html#afa8fa18c51282c8686fb4d966d536b07',1,'TK4CPP::TP::MetricsCollector::Metrics::totalCancelled'],['../structTK4CPP_1_1TP_1_1PoolStats.html#aeb197db9d0e1119c65231a9eec2ab09e',1,'TK4CPP::TP::PoolStats::totalCancelled']]],
+  ['totalcompleted_9',['totalcompleted',['../structTK4CPP_1_1TP_1_1MetricsCollector_1_1Metrics.html#af93e9d3525916c625359cb89c8b3ae52',1,'TK4CPP::TP::MetricsCollector::Metrics::totalCompleted'],['../structTK4CPP_1_1TP_1_1PoolStats.html#a823a796a34965b18a2bc00758f872142',1,'TK4CPP::TP::PoolStats::totalCompleted']]],
+  ['totalexecutiontime_10',['totalExecutionTime',['../structTK4CPP_1_1TP_1_1MetricsCollector_1_1Metrics.html#a37712df27e5f1e3838d5248a0e531563',1,'TK4CPP::TP::MetricsCollector::Metrics']]],
+  ['totalfailed_11',['totalfailed',['../structTK4CPP_1_1TP_1_1PoolStats.html#a49de8058efe9381270c71868687ad813',1,'TK4CPP::TP::PoolStats::totalFailed'],['../structTK4CPP_1_1TP_1_1MetricsCollector_1_1Metrics.html#af1d00e60eb87a3ceae39478ac24e777f',1,'TK4CPP::TP::MetricsCollector::Metrics::totalFailed']]],
+  ['totalrejected_12',['totalrejected',['../structTK4CPP_1_1TP_1_1MetricsCollector_1_1Metrics.html#acca31b7b21c265816d30a021375e1721',1,'TK4CPP::TP::MetricsCollector::Metrics::totalRejected'],['../structTK4CPP_1_1TP_1_1PoolStats.html#ae1ef563334ca7d663dc00486e41de2ac',1,'TK4CPP::TP::PoolStats::totalRejected']]],
+  ['totalsize_13',['totalsize',['../structTK4CPP_1_1Utility_1_1FileHandler_1_1FolderInfo.html#a97d49f4c96a233b2860a16c702c58f84',1,'TK4CPP::Utility::FileHandler::FolderInfo::totalSize'],['../structTK4CPP_1_1Utility_1_1FolderStats.html#afb4171df85aaa2666d0a2288d64f3837',1,'TK4CPP::Utility::FolderStats::totalSize'],['../structZip_1_1ArchiveSummary.html#a9edda8edaad4cfc92b819b64b42dd4f9',1,'Zip::ArchiveSummary::totalSize']]],
+  ['totalsubmitted_14',['totalSubmitted',['../structTK4CPP_1_1TP_1_1MetricsCollector_1_1Metrics.html#a00bc0d5959d01c70699dcad15835f5d1',1,'TK4CPP::TP::MetricsCollector::Metrics']]],
+  ['tree_5fpeak_5fmemory_5fbytes_15',['tree_peak_memory_bytes',['../structTK4CPP_1_1Process_1_1ResourceUsage.html#ae5af3865d9ec030887125be43d1084b5',1,'TK4CPP::Process::ResourceUsage']]],
+  ['tree_5fpolicy_16',['tree_policy',['../structTK4CPP_1_1Process_1_1Options.html#a03dbe6f92b3cace79df5d404c5d78251',1,'TK4CPP::Process::Options']]],
+  ['triggerid_17',['triggerid',['../structTK4CPP_1_1Scheduler_1_1JobContext.html#a0a874ce9a354247f9d99654b09b6cc4f',1,'TK4CPP::Scheduler::JobContext::triggerId'],['../structTK4CPP_1_1Scheduler_1_1InflightFire.html#ab0bf686b85bb45ae1373854cd3e35a7c',1,'TK4CPP::Scheduler::InflightFire::triggerId']]],
+  ['triggers_18',['triggers',['../structTK4CPP_1_1Scheduler_1_1StoreSnapshot.html#a9ff376b9c9026da6cc5001669bddb58c',1,'TK4CPP::Scheduler::StoreSnapshot']]],
+  ['trimspaces_19',['trimSpaces',['../structTK4CPP_1_1CSV_1_1ParseOptions.html#a005dd1dac7dc67916cf5f7854bc69ab9',1,'TK4CPP::CSV::ParseOptions']]],
+  ['type_20',['type',['../structTK4CPP_1_1Logging_1_1SinkConfig.html#aeff1bad9006ecafe0293ad24de773f1c',1,'TK4CPP::Logging::SinkConfig::type'],['../structTK4CPP_1_1Utility_1_1FileStat.html#ab8944b64b2943d23955e5b652c79679d',1,'TK4CPP::Utility::FileStat::type'],['../structTK4CPP_1_1Scheduler_1_1JobDetail.html#afaff25754f3629429423a79daacc43af',1,'TK4CPP::Scheduler::JobDetail::type']]],
+  ['types_21',['types',['../structTK4CPP_1_1DB_1_1ImportOptions.html#a0026c642e9ca0d755d7d5af8a2e1d5fc',1,'TK4CPP::DB::ImportOptions']]]
+];

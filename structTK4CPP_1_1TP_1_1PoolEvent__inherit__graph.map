@@ -1,0 +1,13 @@
+<map id="TK4CPP::TP::PoolEvent" name="TK4CPP::TP::PoolEvent">
+<area shape="rect" id="Node000001" title="Base of pool events." alt="" coords="5,141,175,166"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1TP_1_1PoolQueueFullEvent.html" title="A task was rejected because the bounded queue was full." alt="" coords="232,5,429,45"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="114,130,162,92,221,55,250,43,252,48,224,60,165,96,117,134"/>
+<area shape="rect" id="Node000003" href="$structTK4CPP_1_1TP_1_1PoolScaledDownEvent.html" title="Idle workers above minThreads were retired." alt="" coords="225,69,437,109"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="151,134,254,107,255,112,153,140"/>
+<area shape="rect" id="Node000004" href="$structTK4CPP_1_1TP_1_1PoolScaledUpEvent.html" title="A worker was added because the load exceeded the idle capacity." alt="" coords="234,133,427,173"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="188,151,234,151,234,156,188,156"/>
+<area shape="rect" id="Node000005" href="$structTK4CPP_1_1TP_1_1PoolShutdownEvent.html" title="shutdown() completed (all workers joined)." alt="" coords="233,197,429,237"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="153,167,255,195,254,200,151,172"/>
+<area shape="rect" id="Node000006" href="$structTK4CPP_1_1TP_1_1PoolStartedEvent.html" title="start() completed: the pool is Running." alt="" coords="223,262,439,287"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="117,173,164,211,224,247,259,259,257,264,222,252,161,216,113,177"/>
+</map>

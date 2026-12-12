@@ -1,0 +1,7 @@
+<map id="modules/Scheduler/include/TK4CPP/Scheduler/JobStore.h" name="modules/Scheduler/include/TK4CPP/Scheduler/JobStore.h">
+<area shape="rect" id="Node000001" title="Persistence interface and the in&#45;memory implementation." alt="" coords="154,5,369,45"/>
+<area shape="rect" id="Node000002" href="$JobScheduler_8h.html" title="Quartz&#45;style scheduler: jobs, triggers, misfire handling and crash recovery." alt="" coords="5,93,248,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="221,55,158,95,155,91,218,51"/>
+<area shape="rect" id="Node000003" href="$SqliteJobStore_8h.html" title="Durable SQLite implementation of IJobStore." alt="" coords="272,93,523,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="304,51,369,91,366,96,302,55"/>
+</map>

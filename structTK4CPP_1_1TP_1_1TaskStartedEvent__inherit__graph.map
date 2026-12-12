@@ -1,0 +1,5 @@
+<map id="TK4CPP::TP::TaskStartedEvent" name="TK4CPP::TP::TaskStartedEvent">
+<area shape="rect" id="Node000001" title="A worker is about to run the task." alt="" coords="5,79,223,104"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1TP_1_1TaskEvent.html" title="Base of all task related events." alt="" coords="29,5,199,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="117,44,117,79,111,79,111,44"/>
+</map>

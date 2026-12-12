@@ -1,0 +1,57 @@
+var namespaceTK4CPP_1_1Crypto =
+[
+    [ "Error", "structTK4CPP_1_1Crypto_1_1Error.html", "structTK4CPP_1_1Crypto_1_1Error" ],
+    [ "PasswordHashParams", "structTK4CPP_1_1Crypto_1_1PasswordHashParams.html", "structTK4CPP_1_1Crypto_1_1PasswordHashParams" ],
+    [ "PrivateKey", "classTK4CPP_1_1Crypto_1_1PrivateKey.html", "classTK4CPP_1_1Crypto_1_1PrivateKey" ],
+    [ "PublicKey", "classTK4CPP_1_1Crypto_1_1PublicKey.html", "classTK4CPP_1_1Crypto_1_1PublicKey" ],
+    [ "Sha256Stream", "classTK4CPP_1_1Crypto_1_1Sha256Stream.html", "classTK4CPP_1_1Crypto_1_1Sha256Stream" ],
+    [ "Digest", "namespaceTK4CPP_1_1Crypto.html#a67d503a9971025833b63d555848ca7a4", null ],
+    [ "Result", "namespaceTK4CPP_1_1Crypto.html#a099cbe9e87767a9e38c7041b1c0a86ed", null ],
+    [ "ErrorCode", "namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56", [
+      [ "OpenSslFailure", "namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56aec1936d115c863c5028ab2d78cb5ec05", null ],
+      [ "InvalidLength", "namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56a7410e53743c7518114372aa891b76615", null ],
+      [ "InvalidState", "namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56aedf260198e4d75d1cb3c7588f7380120", null ],
+      [ "InvalidKey", "namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56a0011e5adf86cf2b7dbc981fa5124af1b", null ],
+      [ "InvalidFormat", "namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56ade236a235b4e8ffc9141676624753b2d", null ],
+      [ "UnsupportedScheme", "namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56a3eedf91edc26f49b34de7f62573a2a80", null ]
+    ] ],
+    [ "KeyType", "namespaceTK4CPP_1_1Crypto.html#a86f04f21ca40ab0329e1b97ff05a45e5", [
+      [ "Ed25519", "namespaceTK4CPP_1_1Crypto.html#a86f04f21ca40ab0329e1b97ff05a45e5a9edc4d6ff3705483204dc56bd8c92447", null ],
+      [ "EcP256", "namespaceTK4CPP_1_1Crypto.html#a86f04f21ca40ab0329e1b97ff05a45e5ad16105bb0fcff6fc0801f3594eb23780", null ],
+      [ "Rsa", "namespaceTK4CPP_1_1Crypto.html#a86f04f21ca40ab0329e1b97ff05a45e5abab7c9595b5f7dcb108104b3bcd6d4a1", null ]
+    ] ],
+    [ "SignatureScheme", "namespaceTK4CPP_1_1Crypto.html#ab45ef530f8e19794ed81fe00aae110ba", [
+      [ "Ed25519", "namespaceTK4CPP_1_1Crypto.html#ab45ef530f8e19794ed81fe00aae110baa9edc4d6ff3705483204dc56bd8c92447", null ],
+      [ "EcdsaP256Sha256", "namespaceTK4CPP_1_1Crypto.html#ab45ef530f8e19794ed81fe00aae110baa3becdaa87953e2b2e7cb77106bd7b67e", null ],
+      [ "RsaPkcs1v15Sha256", "namespaceTK4CPP_1_1Crypto.html#ab45ef530f8e19794ed81fe00aae110baaa27a75610f1244ca440e592de3c77a13", null ],
+      [ "RsaPssSha256", "namespaceTK4CPP_1_1Crypto.html#ab45ef530f8e19794ed81fe00aae110baaf29d0e0004a2dbaae70f2d8a7ddb8f27", null ]
+    ] ],
+    [ "constantTimeEqual", "namespaceTK4CPP_1_1Crypto.html#aafc5d8b95f15b0db86bd8bc4cecdd65e", null ],
+    [ "generatePrivateKey", "namespaceTK4CPP_1_1Crypto.html#a06990b653c9732bf23a23c0f8bf0ceea", null ],
+    [ "hashPassword", "namespaceTK4CPP_1_1Crypto.html#ad3620ecab48c225e5f504d5ce7d132b0", null ],
+    [ "hkdfSha256", "namespaceTK4CPP_1_1Crypto.html#a571c4913fad72469c07d83004c3b49c1", null ],
+    [ "hmacSha256", "namespaceTK4CPP_1_1Crypto.html#a039cb9d842439b38e3a4cab0da1df48f", null ],
+    [ "isCompatible", "namespaceTK4CPP_1_1Crypto.html#a981b8e81bed2ff182f246c455a2bd8b2", null ],
+    [ "loadPrivateKeyPem", "namespaceTK4CPP_1_1Crypto.html#ae381e084f394e2d88642373c0f2f5bc8", null ],
+    [ "loadPublicKeyPem", "namespaceTK4CPP_1_1Crypto.html#a52b8222ce1ccc7c03fbaa404a3c879fd", null ],
+    [ "passwordNeedsRehash", "namespaceTK4CPP_1_1Crypto.html#a16dba9f20ce599568bf6c77b83336417", null ],
+    [ "randomBytes", "namespaceTK4CPP_1_1Crypto.html#a81cc0e706e3da887d9cc504527d736c4", null ],
+    [ "secureWipe", "namespaceTK4CPP_1_1Crypto.html#af01acfc16c9043c6c7f3f53eb930d5a6", null ],
+    [ "sha256", "namespaceTK4CPP_1_1Crypto.html#adc37a2b5ec5f2463e9bd0a259f77e635", null ],
+    [ "sign", "namespaceTK4CPP_1_1Crypto.html#a2fbc12459cf2d6fe743fd0c0188c6c57", null ],
+    [ "toString", "namespaceTK4CPP_1_1Crypto.html#ab8c36f67715291e5cb48f33c7b052c07", null ],
+    [ "toString", "namespaceTK4CPP_1_1Crypto.html#a4b8babf42fa8a9d93469594299c5bee8", null ],
+    [ "verify", "namespaceTK4CPP_1_1Crypto.html#a3fe9f622671b90f80a66e361b227f112", null ],
+    [ "verifyPassword", "namespaceTK4CPP_1_1Crypto.html#a3011436f14acb5de7bd569fb4ac38000", null ],
+    [ "kDefaultPasswordIterations", "namespaceTK4CPP_1_1Crypto.html#a31ac554f5aa40133509e4c386d2f812a", null ],
+    [ "kEcdsaP256SignatureSize", "namespaceTK4CPP_1_1Crypto.html#a7b1e6517cfecc6ca27efd3c58c6ea774", null ],
+    [ "kEd25519SignatureSize", "namespaceTK4CPP_1_1Crypto.html#aa025128f8f06c3f03c7fa707560a2e7c", null ],
+    [ "kHkdfSha256MaxLength", "namespaceTK4CPP_1_1Crypto.html#ac1df97161a9cfc7fb4b939c0afb68000", null ],
+    [ "kMaxPasswordBytes", "namespaceTK4CPP_1_1Crypto.html#a5103f4f53ee1dfd8aa9231f38432dece", null ],
+    [ "kMaxPasswordIterations", "namespaceTK4CPP_1_1Crypto.html#a7d981bc1e33c97a555dba37600f9e2d5", null ],
+    [ "kMinPasswordIterationsToHash", "namespaceTK4CPP_1_1Crypto.html#ac5020aa10449cc9bbd4ec5b1e3fc248e", null ],
+    [ "kMinPasswordIterationsToVerify", "namespaceTK4CPP_1_1Crypto.html#ad3e4092725cde8067195f6dbb49e84ff", null ],
+    [ "kMinRsaBits", "namespaceTK4CPP_1_1Crypto.html#ac9370bd3a366a87ac0fdec4358b1768a", null ],
+    [ "kRandomBytesMaxCount", "namespaceTK4CPP_1_1Crypto.html#aad0ee83731236b2a8b78f5b266360f28", null ],
+    [ "kSha256DigestSize", "namespaceTK4CPP_1_1Crypto.html#af0ae463ce109f906de1787861689a806", null ]
+];

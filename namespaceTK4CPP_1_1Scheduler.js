@@ -1,0 +1,56 @@
+var namespaceTK4CPP_1_1Scheduler =
+[
+    [ "CronExpression", "classTK4CPP_1_1Scheduler_1_1CronExpression.html", "classTK4CPP_1_1Scheduler_1_1CronExpression" ],
+    [ "CronSpec", "structTK4CPP_1_1Scheduler_1_1CronSpec.html", "structTK4CPP_1_1Scheduler_1_1CronSpec" ],
+    [ "Error", "structTK4CPP_1_1Scheduler_1_1Error.html", "structTK4CPP_1_1Scheduler_1_1Error" ],
+    [ "IExecutor", "classTK4CPP_1_1Scheduler_1_1IExecutor.html", "classTK4CPP_1_1Scheduler_1_1IExecutor" ],
+    [ "IJobStore", "classTK4CPP_1_1Scheduler_1_1IJobStore.html", "classTK4CPP_1_1Scheduler_1_1IJobStore" ],
+    [ "InflightFire", "structTK4CPP_1_1Scheduler_1_1InflightFire.html", "structTK4CPP_1_1Scheduler_1_1InflightFire" ],
+    [ "IntervalSpec", "structTK4CPP_1_1Scheduler_1_1IntervalSpec.html", "structTK4CPP_1_1Scheduler_1_1IntervalSpec" ],
+    [ "ISchedulerListener", "classTK4CPP_1_1Scheduler_1_1ISchedulerListener.html", "classTK4CPP_1_1Scheduler_1_1ISchedulerListener" ],
+    [ "JobContext", "structTK4CPP_1_1Scheduler_1_1JobContext.html", "structTK4CPP_1_1Scheduler_1_1JobContext" ],
+    [ "JobDetail", "structTK4CPP_1_1Scheduler_1_1JobDetail.html", "structTK4CPP_1_1Scheduler_1_1JobDetail" ],
+    [ "JobScheduler", "classTK4CPP_1_1Scheduler_1_1JobScheduler.html", "classTK4CPP_1_1Scheduler_1_1JobScheduler" ],
+    [ "OnceSpec", "structTK4CPP_1_1Scheduler_1_1OnceSpec.html", "structTK4CPP_1_1Scheduler_1_1OnceSpec" ],
+    [ "RamJobStore", "classTK4CPP_1_1Scheduler_1_1RamJobStore.html", "classTK4CPP_1_1Scheduler_1_1RamJobStore" ],
+    [ "SqliteJobStore", "classTK4CPP_1_1Scheduler_1_1SqliteJobStore.html", "classTK4CPP_1_1Scheduler_1_1SqliteJobStore" ],
+    [ "StoreSnapshot", "structTK4CPP_1_1Scheduler_1_1StoreSnapshot.html", "structTK4CPP_1_1Scheduler_1_1StoreSnapshot" ],
+    [ "ThreadPoolAdapter", "classTK4CPP_1_1Scheduler_1_1ThreadPoolAdapter.html", "classTK4CPP_1_1Scheduler_1_1ThreadPoolAdapter" ],
+    [ "ThreadPoolExecutor", "classTK4CPP_1_1Scheduler_1_1ThreadPoolExecutor.html", "classTK4CPP_1_1Scheduler_1_1ThreadPoolExecutor" ],
+    [ "Trigger", "structTK4CPP_1_1Scheduler_1_1Trigger.html", "structTK4CPP_1_1Scheduler_1_1Trigger" ],
+    [ "Clock", "namespaceTK4CPP_1_1Scheduler.html#a84720268df6f969d2cd0d2063be522a4", null ],
+    [ "JobData", "namespaceTK4CPP_1_1Scheduler.html#a5d0ad07235de7d742381b9515371813d", null ],
+    [ "JobHandler", "namespaceTK4CPP_1_1Scheduler.html#aecd6ed25fc1c80149d1f3791270b43fa", null ],
+    [ "Millis", "namespaceTK4CPP_1_1Scheduler.html#a1e2a9d13ce9417e2aca2c24ae22566ea", null ],
+    [ "Result", "namespaceTK4CPP_1_1Scheduler.html#a6b9711aa3ad57d750a2462ff08718411", null ],
+    [ "TimePoint", "namespaceTK4CPP_1_1Scheduler.html#a5b22ae975445308afc366c5c6cfa74e1", null ],
+    [ "TriggerSpec", "namespaceTK4CPP_1_1Scheduler.html#acccfe32ea263958ee4555888f2e1e029", null ],
+    [ "ErrorCode", "namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8", [
+      [ "InvalidArgument", "namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8a253ca7dd096ee0956cccee4d376cab8b", null ],
+      [ "InvalidCron", "namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8ad8aee6484badb1725d5f020f553a9556", null ],
+      [ "NotFound", "namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8a38c300f4fc9ce8a77aad4a30de05cad8", null ],
+      [ "AlreadyExists", "namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8a89b69484680b18e9179e826c6e023805", null ],
+      [ "UnknownJobType", "namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8a368ebbf2d9746e445a0672eb86449464", null ],
+      [ "InvalidState", "namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8aedf260198e4d75d1cb3c7588f7380120", null ],
+      [ "StoreFailure", "namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8a5a0e20c10d3cad34ec6c9865dc61f2fb", null ],
+      [ "ExecutorRejected", "namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8a7cdf4699cde71eb6ba0f885cf46136aa", null ]
+    ] ],
+    [ "MisfirePolicy", "namespaceTK4CPP_1_1Scheduler.html#afa98180a14794450c5693634499be781", [
+      [ "FireNow", "namespaceTK4CPP_1_1Scheduler.html#afa98180a14794450c5693634499be781a4cb0f4e3cd4b5bf1fc6b7961e75fe25c", null ],
+      [ "SkipToNext", "namespaceTK4CPP_1_1Scheduler.html#afa98180a14794450c5693634499be781a11ae1cd95f4da4ed87983856513eb9ff", null ],
+      [ "CatchUp", "namespaceTK4CPP_1_1Scheduler.html#afa98180a14794450c5693634499be781ae929fc3358390873b9d778c59372f205", null ]
+    ] ],
+    [ "TriggerState", "namespaceTK4CPP_1_1Scheduler.html#a205f67b7cbcd06def0665743a9da4033", [
+      [ "Normal", "namespaceTK4CPP_1_1Scheduler.html#a205f67b7cbcd06def0665743a9da4033a960b44c579bc2f6818d2daaf9e4c16f0", null ],
+      [ "Paused", "namespaceTK4CPP_1_1Scheduler.html#a205f67b7cbcd06def0665743a9da4033ae99180abf47a8b3a856e0bcb2656990a", null ],
+      [ "Complete", "namespaceTK4CPP_1_1Scheduler.html#a205f67b7cbcd06def0665743a9da4033aae94f80b3ce82062a5dd7815daa04f9d", null ]
+    ] ],
+    [ "decodeSpec", "namespaceTK4CPP_1_1Scheduler.html#a8ea75f0fdd235f94a7207a7fb6c1d72e", null ],
+    [ "encodeSpec", "namespaceTK4CPP_1_1Scheduler.html#a6563578859aee5aafd1aea4ae493fe0e", null ],
+    [ "firstFire", "namespaceTK4CPP_1_1Scheduler.html#aca91f71ed7d67e46dad493e41ed0439e", null ],
+    [ "fromEpochMillis", "namespaceTK4CPP_1_1Scheduler.html#a91449d59fbc03226e6a8d0dcc947e8b7", null ],
+    [ "makeError", "namespaceTK4CPP_1_1Scheduler.html#a9ab213a80ff11a098ad0342c23b495d7", null ],
+    [ "nextFireAfter", "namespaceTK4CPP_1_1Scheduler.html#af6747fd157b399acc0d67f8a7fd75d16", null ],
+    [ "toEpochMillis", "namespaceTK4CPP_1_1Scheduler.html#aa4e868038d7960d5e183240740832563", null ],
+    [ "toString", "namespaceTK4CPP_1_1Scheduler.html#aab37aef93f2b959b6991bfd494575d9e", null ]
+];
