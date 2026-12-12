@@ -120,7 +120,7 @@ Still open:
       GCC 13.3, Debug, `-Werror`. Both directions pass for EdDSA, ES256, RS256 and PS256, and a token with one altered
       signature character is refused on the C++ side. The Python side has no tampered-token check yet.
     - ~~*Sanitizers:* no ASan or UBSan run on the new code.~~ Closed 2026-12-12: `ctest` under ASan + UBSan (GCC 13.3,
-      Debug, `-Werror`, static) passes 147 of 147 entries, 5 of them skipped: 3 memory-lock tests (they skip as root) and
+      Debug, `-Werror`, static) passes 148 of 148 entries, 5 of them skipped: 3 memory-lock tests (they skip as root) and
       2 timing tests (they need `TK4CPP_JWT_TIMING=1`). Those 5 were not run under sanitizers.
     - *Other configurations:* shared-library builds, Clang, MSVC, Windows, macOS and a `find_package` install check of
       `Crypto` and `JWT` have not been run.
@@ -130,7 +130,8 @@ Still open:
       Update it when Peacock moves to this TK4CPP version.
     - *RevocationList persistence (Peacock):* the list is in memory by design (`Token.h`). It has no way to enumerate
       its entries, so a caller that needs revocations across restarts must keep its own record and replay `revoke()`.
-      Not tested. *Closing:* a test that replays a persisted record after a restart, or an API that exports the entries.
+      ~~Not tested.~~ Closed 2026-12-12: `TokenSuite.RevocationSurvivesARestartOnlyWhenReplayed` writes a record,
+      restarts the verifier and list, shows the token is accepted without replay and refused after it. No export API added.
 
 ## Process: cgroup v2 measurement (Peacock)
 

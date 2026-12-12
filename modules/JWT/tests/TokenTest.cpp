@@ -15,6 +15,8 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -24,6 +26,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <unistd.h>
 
 #include "TK4CPP/Crypto/Crypto.h"
 #include "TK4CPP/JWT/Token.h"
@@ -451,6 +455,52 @@ TEST_F(TokenSuite, RevokedTokenIsRefusedUntilItsExpiry) {
     EXPECT_EQ(list->purgeExpired(kNow + 5min), 0u);       // still needed
     EXPECT_EQ(list->purgeExpired(kNow + 11min), 1u);      // no longer needed: the token has expired
     EXPECT_EQ(list->size(), 0u);
+}
+
+TEST_F(TokenSuite, RevocationSurvivesARestartOnlyWhenReplayed) {
+    // RevocationList lives in memory. A caller that needs revocations across restarts keeps its own record
+    // (one line per revoked token: jti and expiry in epoch seconds) and replays it into the new list.
+    const auto recordPath = std::filesystem::temp_directory_path() /
+                            ("tk4cpp-jwt-revocations-" + std::to_string(::getpid()) + ".txt");
+    auto signer = makeSigner();
+
+    auto claims = sampleClaims();
+    claims.tokenId = "restart-1";
+    const std::string token = expectOk(signer.issue(claims, 10min, kNow));
+    const auto expiry = kNow + 10min;
+
+    {   // Before the restart: the token is revoked, and the caller records it.
+        auto verifier = makeVerifier();
+        auto list = std::make_shared<jwtns::RevocationList>();
+        verifier.setRevocationList(list);
+        list->revoke("restart-1", expiry);
+        EXPECT_EQ(verifier.verify(token, kNow).error().code, jwtns::TokenErrorCode::Revoked);
+
+        std::ofstream record(recordPath, std::ios::trunc);
+        record << "restart-1 " << std::chrono::duration_cast<std::chrono::seconds>(expiry.time_since_epoch()).count()
+               << "\n";
+    }
+
+    {   // After the restart without replay: the list is empty, so the revoked token is accepted again.
+        auto verifier = makeVerifier();
+        verifier.setRevocationList(std::make_shared<jwtns::RevocationList>());
+        EXPECT_TRUE(verifier.verify(token, kNow).has_value());
+    }
+
+    {   // After the restart with replay: the recorded revocation is restored and the token is refused.
+        auto verifier = makeVerifier();
+        auto list = std::make_shared<jwtns::RevocationList>();
+        verifier.setRevocationList(list);
+        std::ifstream record(recordPath);
+        std::string jti;
+        long long expirySeconds = 0;
+        ASSERT_TRUE(static_cast<bool>(record >> jti >> expirySeconds));
+        list->revoke(jti, jwtns::TimePoint(std::chrono::seconds(expirySeconds)));
+        EXPECT_EQ(verifier.verify(token, kNow).error().code, jwtns::TokenErrorCode::Revoked);
+    }
+
+    std::error_code ignored;
+    std::filesystem::remove(recordPath, ignored);
 }
 
 TEST_F(TokenSuite, RevocationOnlyAffectsTheListedToken) {
