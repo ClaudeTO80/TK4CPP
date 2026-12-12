@@ -7,6 +7,17 @@ in the root `CMakeLists.txt`.
 
 ## [Unreleased]
 
+### Added
+
+- **JWT:** interoperability tests with Python cryptography, in both directions for EdDSA, ES256, RS256 and PS256
+  (`modules/JWT/tests/interop/`). Off by default: enable with `-DTK4CPP_JWT_INTEROP_TESTS=ON` (needs python3 with
+  `cryptography`). Verified 2026-12-12, GCC 13.3, Debug: 4 of 4 `JWTInterop_*` entries pass.
+
+### Verified
+
+- **JWT, Crypto:** ctest under AddressSanitizer and UndefinedBehaviorSanitizer passes 147 of 147 entries (GCC 13.3, Debug,
+  `-Werror`); 5 skipped (memory-lock as root, timing tests without `TK4CPP_JWT_TIMING=1`).
+
 ## [1.7.0] - 2026-12-10
 
 ### Added

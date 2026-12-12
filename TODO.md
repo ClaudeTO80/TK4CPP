@@ -115,13 +115,28 @@ Still open:
     memory-lock and timing tests, which skip as root and were skipped before too). The Crypto suite alone is 54 of 54
     and the JWT suite 85 of 89, with 4 skipped. The README examples were compiled and run against the built libraries.
     Open, each with its closing criterion:
-    - *Interoperability:* tokens issued by `Signer` checked by Python `cryptography`, and the reverse. *Closing:* both
-      directions pass for EdDSA, ES256, RS256 and PS256.
-    - *Sanitizers:* no ASan or UBSan run on the new code (`Crypto` Signature and Password, `JWT` Token and Login).
-      *Closing:* `ctest` passes under ASan + UBSan.
+    - ~~*Interoperability:* tokens issued by `Signer` checked by Python `cryptography`, and the reverse.~~ Closed 2026-12-12:
+      `ctest -R JWTInterop` (option `TK4CPP_JWT_INTEROP_TESTS=ON`, Python 3 with `cryptography` 50.0.1) passes 4 of 4 on
+      GCC 13.3, Debug, `-Werror`. Both directions pass for EdDSA, ES256, RS256 and PS256, and a token with one altered
+      signature character is refused on the C++ side. The Python side has no tampered-token check yet.
+    - ~~*Sanitizers:* no ASan or UBSan run on the new code.~~ Closed 2026-12-12: `ctest` under ASan + UBSan (GCC 13.3,
+      Debug, `-Werror`, static) passes 147 of 147 entries, 5 of them skipped: 3 memory-lock tests (they skip as root) and
+      2 timing tests (they need `TK4CPP_JWT_TIMING=1`). Those 5 were not run under sanitizers.
     - *Other configurations:* shared-library builds, Clang, MSVC, Windows, macOS and a `find_package` install check of
       `Crypto` and `JWT` have not been run.
     - *Lockout bound:* `OperatorLogin` tracks at most 10 000 usernames and then evicts unlocked entries, so the bound
       is not strict. *Closing:* a strict bound, or a documented decision to keep this one.
     - *Peacock:* its design document (`docs/Peacock-riepilogo-decisioni.md`, section 2) still describes HS256 only.
       Update it when Peacock moves to this TK4CPP version.
+    - *RevocationList persistence (Peacock):* the list is in memory by design (`Token.h`). It has no way to enumerate
+      its entries, so a caller that needs revocations across restarts must keep its own record and replay `revoke()`.
+      Not tested. *Closing:* a test that replays a persisted record after a restart, or an API that exports the entries.
+
+## Process: cgroup v2 measurement (Peacock)
+
+24. **Tree peak memory, OOM classification and memory caps on cgroup v2.** `Options::measure_tree_memory`,
+    `ResourceUsage::tree_peak_memory_bytes`, `ExitStatus::oom_killed` and `Options::limits` (Process 0.3.0 to 0.4.0)
+    need a host with cgroup v2 delegated and Linux 5.19 or later. *Closing criterion:* on such a host, tests show the
+    tree peak equals the child's `memory.peak`, a child over `memory_max_bytes` is classified `oom_killed`, and the
+    `LimitsStatus` reports `enforced` for both caps. Not run: the 4 cgroup v2 tests in `process_tests` skip without
+    cgroup v2. Blocked here: the build host of 2026-12-12 mounts `/sys/fs/cgroup` as tmpfs with no controllers.
