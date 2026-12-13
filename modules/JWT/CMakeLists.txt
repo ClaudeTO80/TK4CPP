@@ -1,3 +1,4 @@
+# nlohmann-json (MIT) is the JSON library behind the jwt-cpp traits, so picojson is not used here.
 # jwt-cpp (header-only, MIT) is vendored in ${TK4CPP_THIRD_PARTY_FOLDER}/jwt-cpp and only used by the implementation,
 # so it never shows up in the public interface of this module. It needs OpenSSL.
 set(_jwtcpp_include "${TK4CPP_THIRD_PARTY_FOLDER}/jwt-cpp/include")
@@ -16,5 +17,5 @@ tk4cpp_add_module(
     MODULE_DEPENDS  Crypto
     PRIVATE_LINK    OpenSSL::Crypto
     PRIVATE_PACKAGES OpenSSL
-    PRIVATE_SYSTEM_INCLUDES "${_jwtcpp_include}"
+    PRIVATE_SYSTEM_INCLUDES "${_jwtcpp_include};${TK4CPP_THIRD_PARTY_FOLDER}/nlohmann-json/include"
 )

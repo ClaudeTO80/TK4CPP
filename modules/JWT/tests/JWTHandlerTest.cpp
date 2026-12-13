@@ -16,7 +16,11 @@
 #include <sstream>
 #include <utility>
 
+// The test binary links the module, so it must see jwt-cpp with the same traits as the module: a second set of
+// default overloads (picojson) would clash with the nlohmann ones, which is an ODR violation.
+#define JWT_DISABLE_PICOJSON
 #include "jwt-cpp/jwt.h"
+#include "jwt-cpp/traits/nlohmann-json/defaults.h"
 #include "TK4CPP/JWT/JWTHandler.h"
 
 #if defined(__linux__)

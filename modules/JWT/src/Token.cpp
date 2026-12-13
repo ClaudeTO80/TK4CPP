@@ -22,7 +22,13 @@
 #include <vector>
 
 #include "TK4CPP/Crypto/Crypto.h"
+// picojson must stay out of this module. jwt.h defines PICOJSON_USE_INT64 before including its copy of picojson,
+// while the TK4CPP::JSON picojson backend does not, so the two definitions of picojson::value differ in layout
+// (an ODR violation that makes token signing throw when a program also uses TK4CPP::JSON). JWT_DISABLE_PICOJSON
+// keeps that copy out, and the nlohmann-json traits, which are vendored, replace it.
+#define JWT_DISABLE_PICOJSON
 #include "jwt-cpp/jwt.h"
+#include "jwt-cpp/traits/nlohmann-json/defaults.h"
 
 namespace TK4CPP::JWT {
 
@@ -395,7 +401,7 @@ TokenResult<Claims> Verifier::verify(std::string_view token, TimePoint now) cons
 
         if (decoded.has_payload_claim("roles")) {
             for (const auto& role : decoded.get_payload_claim("roles").as_array()) {
-                claims.roles.push_back(jwt::basic_claim<jwt::traits::kazuho_picojson>(role).as_string());
+                claims.roles.push_back(jwt::basic_claim<jwt::traits::nlohmann_json>(role).as_string());
             }
         }
         return claims;

@@ -61,7 +61,13 @@
 
 #include "TK4CPP/Crypto/Crypto.h"
 
+// picojson must stay out of this module. jwt.h defines PICOJSON_USE_INT64 before including its copy of picojson,
+// while the TK4CPP::JSON picojson backend does not, so the two definitions of picojson::value differ in layout
+// (an ODR violation that makes token signing throw when a program also uses TK4CPP::JSON). JWT_DISABLE_PICOJSON
+// keeps that copy out, and the nlohmann-json traits, which are vendored, replace it.
+#define JWT_DISABLE_PICOJSON
 #include "jwt-cpp/jwt.h"
+#include "jwt-cpp/traits/nlohmann-json/defaults.h"
 
 #include "ConstantTime.h"
 

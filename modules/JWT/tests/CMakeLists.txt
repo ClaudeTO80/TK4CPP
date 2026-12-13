@@ -7,6 +7,7 @@ tk4cpp_add_tests(
 target_include_directories(TK4CPP_JWT_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
 # The interoperability tests use jwt-cpp directly, so the test target needs its headers.
 target_include_directories(TK4CPP_JWT_tests PRIVATE "${TK4CPP_THIRD_PARTY_FOLDER}/jwt-cpp/include")
+target_include_directories(TK4CPP_JWT_tests PRIVATE "${TK4CPP_THIRD_PARTY_FOLDER}/nlohmann-json/include")
 # jwt-cpp code inlined into the test calls OpenSSL directly, and the module links OpenSSL privately.
 target_link_libraries(TK4CPP_JWT_tests PRIVATE OpenSSL::Crypto)
 
