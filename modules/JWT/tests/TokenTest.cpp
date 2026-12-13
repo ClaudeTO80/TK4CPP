@@ -26,6 +26,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <atomic>
+#include <thread>
 
 #include <unistd.h>
 
@@ -510,3 +512,64 @@ TEST_F(TokenSuite, RevocationOnlyAffectsTheListedToken) {
     EXPECT_FALSE(list.isRevoked("b", kNow));
     EXPECT_FALSE(list.isRevoked("a", kNow + 2h));
 }
+
+// ---- Key removal -----------------------------------------------------------------------------------
+
+TEST_F(TokenSuite, RemovedKeyRefusesItsTokensAndOnlyThem) {
+    auto signer = makeSigner();     // ed-1 is active
+    auto verifier = makeVerifier();
+    const std::string byEd = expectOk(signer.issue(sampleClaims(), 5min, kNow));
+    ASSERT_TRUE(signer.setActiveKey("ec-1").has_value());
+    const std::string byEc = expectOk(signer.issue(sampleClaims(), 5min, kNow));
+    ASSERT_TRUE(verifier.verify(byEd, kNow).has_value());
+    ASSERT_TRUE(verifier.verify(byEc, kNow).has_value());
+
+    EXPECT_TRUE(verifier.removeKey("ed-1"));
+    EXPECT_FALSE(verifier.removeKey("ed-1"));       // already gone
+    EXPECT_FALSE(verifier.removeKey("missing"));    // never registered
+
+    auto refused = verifier.verify(byEd, kNow);
+    ASSERT_FALSE(refused.has_value());
+    EXPECT_EQ(refused.error().code, jwtns::TokenErrorCode::UnknownKeyId);
+    EXPECT_TRUE(verifier.verify(byEc, kNow).has_value());
+}
+
+TEST_F(TokenSuite, RemovedKeyCanBeRegisteredAgainOnlyExplicitly) {
+    auto signer = makeSigner();
+    auto verifier = makeVerifier();
+    const std::string token = expectOk(signer.issue(sampleClaims(), 5min, kNow));
+    ASSERT_TRUE(verifier.removeKey("ed-1"));
+    ASSERT_FALSE(verifier.verify(token, kNow).has_value());
+
+    auto edPub = expectOk(ed->publicKey());
+    EXPECT_TRUE(verifier.addKey("ed-1", edPub, jwtns::Algorithm::EdDSA).has_value());
+    EXPECT_TRUE(verifier.verify(token, kNow).has_value());
+}
+
+TEST_F(TokenSuite, RemoveKeyIsSafeWhileOtherThreadsVerify) {
+    // Readers must only ever see success or UnknownKeyId; any other error means a torn read of keys_.
+    auto signer = makeSigner();     // ed-1 active
+    auto verifier = makeVerifier();
+    const std::string token = expectOk(signer.issue(sampleClaims(), 5min, kNow));
+    auto edPub = expectOk(ed->publicKey());
+
+    std::atomic<int> unexpected{0};
+    std::atomic<bool> stop{false};
+    std::vector<std::thread> readers;
+    for (int t = 0; t < 4; ++t) {
+        readers.emplace_back([&] {
+            while (!stop.load()) {
+                auto r = verifier.verify(token, kNow);
+                if (!r.has_value() && r.error().code != jwtns::TokenErrorCode::UnknownKeyId) ++unexpected;
+            }
+        });
+    }
+    for (int i = 0; i < 300; ++i) {
+        EXPECT_TRUE(verifier.removeKey("ed-1"));      // EXPECT, not ASSERT: readers must be joined
+        EXPECT_TRUE(verifier.addKey("ed-1", edPub, jwtns::Algorithm::EdDSA).has_value());
+    }
+    stop = true;
+    for (auto& th : readers) th.join();
+    EXPECT_EQ(unexpected.load(), 0);
+}
+

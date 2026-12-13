@@ -261,11 +261,12 @@ TokenResult<Verifier> Verifier::create(VerifierOptions options) {
 }
 
 TokenResult<void> Verifier::addKey(std::string kid, Crypto::PublicKey key, Algorithm alg) {
+    std::lock_guard keysLock(*keysMutex_);
     if (!validKid(kid)) {
         return std::unexpected(tokenError(TokenErrorCode::InvalidConfiguration,
                                           "kid must be 1 to 64 letters, digits, '-', '_' or '.'"));
     }
-    if (keys_.contains(kid)) {
+    if (keys_->contains(kid)) {
         return std::unexpected(tokenError(TokenErrorCode::InvalidConfiguration, "kid is already registered"));
     }
     if (key.empty()) {
@@ -276,8 +277,19 @@ TokenResult<void> Verifier::addKey(std::string kid, Crypto::PublicKey key, Algor
                                           std::string("a ") + std::string(Crypto::toString(key.type())) +
                                               " key cannot be used with " + std::string(toString(alg))));
     }
-    keys_.emplace(std::move(kid), Entry{std::move(key), alg});
+    auto next = std::make_shared<KeyMap>(*keys_);
+    next->emplace(std::move(kid), Entry{std::move(key), alg});
+    keys_ = std::move(next);
     return {};
+}
+
+bool Verifier::removeKey(std::string_view kid) {
+    std::lock_guard keysLock(*keysMutex_);
+    if (!keys_->contains(kid)) return false;
+    auto next = std::make_shared<KeyMap>(*keys_);
+    next->erase(next->find(kid));
+    keys_ = std::move(next);
+    return true;
 }
 
 void Verifier::setRevocationList(std::shared_ptr<RevocationList> list) {
@@ -285,6 +297,12 @@ void Verifier::setRevocationList(std::shared_ptr<RevocationList> list) {
 }
 
 TokenResult<Claims> Verifier::verify(std::string_view token, TimePoint now) const {
+    // The lock is held only to copy the snapshot, so a removeKey() waiting for it is never starved by verifications.
+    std::shared_ptr<const KeyMap> keys;
+    {
+        std::lock_guard keysLock(*keysMutex_);
+        keys = keys_;
+    }
     // Exactly two dots: header, payload, signature.
     const std::size_t firstDot = token.find('.');
     const std::size_t secondDot = firstDot == std::string_view::npos ? std::string_view::npos
@@ -304,8 +322,8 @@ TokenResult<Claims> Verifier::verify(std::string_view token, TimePoint now) cons
             return std::unexpected(tokenError(TokenErrorCode::UnknownKeyId, "token has no kid header"));
         }
         const std::string kid = decoded.get_key_id();
-        const auto found = keys_.find(kid);
-        if (found == keys_.end()) {
+        const auto found = keys->find(kid);
+        if (found == keys->end()) {
             return std::unexpected(tokenError(TokenErrorCode::UnknownKeyId, "no key is registered under this kid"));
         }
         if (!decoded.has_algorithm()) {

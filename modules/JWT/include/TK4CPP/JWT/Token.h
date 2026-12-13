@@ -223,8 +223,8 @@ struct TK4CPP_JWT_EXPORT VerifierOptions {
  * @brief Checks tokens against registered public keys.
  *
  * @details
- * Configure a Verifier fully (addKey, setRevocationList) before sharing it between threads: after that, verify()
- * only reads and is safe to call concurrently.
+ * Keys can be added and removed at any time. verify(), addKey() and removeKey() are safe to call from
+ * different threads at once. setRevocationList() must be called before the Verifier is shared.
  */
 class TK4CPP_JWT_EXPORT Verifier {
 public:
@@ -244,6 +244,17 @@ public:
      * @return Success, or `InvalidConfiguration` for a bad or duplicate kid, or `InvalidKey` for a key of the wrong type.
      */
     TokenResult<void> addKey(std::string kid, TK4CPP::Crypto::PublicKey key, Algorithm alg);
+
+    /**
+     * @brief Removes the public key registered under a key id.
+     *
+     * @details Tokens signed with that key are refused from the next verify() call on. Verifications already in
+     * progress on other threads finish with the key they started with.
+     *
+     * @param kid Key id to remove.
+     * @return `true` when a key was removed, `false` when no key had that id.
+     */
+    bool removeKey(std::string_view kid);
 
     /**
      * @brief Attaches a revocation list. Tokens whose `jti` is listed are refused.
@@ -273,9 +284,14 @@ private:
 
     Verifier(VerifierOptions options) : options_(std::move(options)) {}
 
+    using KeyMap = std::map<std::string, Entry, std::less<>>;
+
     VerifierOptions options_;
-    std::map<std::string, Entry, std::less<>> keys_;
+    /// Immutable snapshot of the keys. addKey() and removeKey() publish a new map; verify() reads one snapshot.
+    std::shared_ptr<const KeyMap> keys_ = std::make_shared<const KeyMap>();
     std::shared_ptr<RevocationList> revoked_;
+    /// Serialises writers and the snapshot copy in verify(). Behind a pointer so that Verifier stays movable.
+    std::unique_ptr<std::mutex> keysMutex_ = std::make_unique<std::mutex>();
 };
 
 /**
