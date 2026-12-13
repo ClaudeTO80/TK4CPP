@@ -28,6 +28,10 @@
 #  include <fcntl.h>
 #  include <unistd.h>
 #endif
+#if defined(__linux__)
+#  include <sys/wait.h>
+#  include "../src/ProcessImpl.hpp"
+#endif
 
 using namespace TK4CPP::Process;
 using namespace std::chrono_literals;
@@ -942,6 +946,76 @@ TEST(child_exited_precedes_output_drain) {
 }
 
 } // namespace
+
+#if defined(__linux__)
+// Regression tests for the gate between fork and go in start_detached(). They stop the caller at the
+// exact point where the child is blocked on the gate, using the internal test seam in ProcessImpl.hpp.
+namespace {
+
+std::string g_hook_path;   ///< File where the caller-death hook records the job child's pid.
+
+/** @brief True while the pid names a live process, not a zombie (reads /proc/<pid>/stat). */
+bool proc_running(long long pid) {
+    std::ifstream st("/proc/" + std::to_string(pid) + "/stat");
+    if (!st) return false;
+    std::string line;
+    std::getline(st, line);
+    const auto close_paren = line.rfind(')');
+    if (close_paren == std::string::npos || close_paren + 2 >= line.size()) return false;
+    const char state = line[close_paren + 2];
+    return state != 'Z' && state != 'X';
+}
+
+} // namespace
+
+TEST(detached_child_exits_when_caller_dies_before_go) {
+    // Before the fix the child kept the gate's write end open, so the read in the child never returned
+    // EOF after the caller died, and the child stayed blocked forever.
+    g_hook_path = (temp_dir() / "detached-child-pid.txt").string();
+    fs::remove(g_hook_path);
+    const pid_t caller = fork();
+    if (caller == 0) {
+        TK4CPP::Process::detail::g_detach_before_go_hook = [](long long pid) {
+            std::ofstream(g_hook_path) << pid << '\n';
+            _exit(0);   // the caller dies before it writes the go byte
+        };
+        Process::start_detached(g_helper, {"sleep", "700"}, DetachOptions{});
+        _exit(3);       // not reached when the hook runs
+    }
+    int status = 0;
+    waitpid(caller, &status, 0);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+
+    long long child = 0;
+    std::ifstream(g_hook_path) >> child;
+    REQUIRE(child > 0);
+    bool exited = false;
+    for (int i = 0; i < 100 && !exited; ++i) {   // up to 5 s
+        if (!proc_running(child)) exited = true;
+        else std::this_thread::sleep_for(50ms);
+    }
+    if (!exited) ::kill(static_cast<pid_t>(child), SIGKILL);   // do not leave the job behind
+    CHECK(exited);
+}
+
+TEST(detached_caller_survives_child_death_before_go) {
+    // The child dies while the caller still waits for the go byte. Before the fix, writing go raised
+    // SIGPIPE in the caller and killed it; the caller must now get an error back.
+    const pid_t caller = fork();
+    if (caller == 0) {
+        TK4CPP::Process::detail::g_detach_before_go_hook = [](long long pid) {
+            ::kill(static_cast<pid_t>(pid), SIGKILL);
+            for (int i = 0; i < 200 && proc_running(pid); ++i)   // wait until the gate's read end is closed
+                std::this_thread::sleep_for(10ms);
+        };
+        auto r = Process::start_detached(g_helper, {"sleep", "700"}, DetachOptions{});
+        _exit(r.has_value() ? 2 : 1);
+    }
+    int status = 0;
+    waitpid(caller, &status, 0);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 1);
+}
+#endif
 
 int main(int argc, char** argv) {
     if (argc < 2) { std::fprintf(stderr, "usage: %s HELPER [filter]\n", argv[0]); return 2; }

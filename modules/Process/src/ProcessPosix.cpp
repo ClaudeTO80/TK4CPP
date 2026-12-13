@@ -1395,6 +1395,8 @@ namespace detail {
  * The child is not a child of the caller, so the caller never waits for it and it leaves no zombie behind.
  * @note If the identity cannot be read, the child is killed before the go byte is written.
  */
+void (*g_detach_before_go_hook)(long long) = nullptr;
+
 Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
                                                   const std::vector<std::string>& arguments,
                                                   const DetachOptions& options) {
@@ -1506,10 +1508,23 @@ Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
         return fail(ErrorCode::Unsupported, e, "identity of '" + executable + "' cannot be read from /proc");
     }
 
+    if (g_detach_before_go_hook) g_detach_before_go_hook(static_cast<long long>(child));
+    // If the child died while waiting, the write fails with EPIPE and the kernel raises SIGPIPE in this
+    // process, which would kill the caller. Block SIGPIPE around the write and drain it if it was raised,
+    // so the caller gets the error below instead of its own death.
     const char go = 'g';
+    sigset_t pipe_set, pipe_old;
+    sigemptyset(&pipe_set);
+    sigaddset(&pipe_set, SIGPIPE);
+    pthread_sigmask(SIG_BLOCK, &pipe_set, &pipe_old);
     ssize_t w;
     do { w = write(gate_w.get(), &go, 1); } while (w < 0 && errno == EINTR);
     const int go_errno = errno;
+    if (w != 1) {
+        const timespec none{0, 0};
+        while (sigtimedwait(&pipe_set, nullptr, &none) == SIGPIPE) {}
+    }
+    pthread_sigmask(SIG_SETMASK, &pipe_old, nullptr);
     gate_w.reset();
     if (w != 1) {
         ::kill(child, SIGKILL);

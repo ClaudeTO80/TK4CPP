@@ -290,6 +290,15 @@ Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
                                                   const std::vector<std::string>& arguments,
                                                   const DetachOptions& options);
 
+/**
+ * @brief Test seam: called by the Linux start_detached() back-end after the child's identity is read and
+ *        before the go byte is written. The child is blocked on the gate at that point.
+ * @details Null in production. Tests set it to stop the caller at exactly that point, for example to make it
+ *          die or to kill the child before the go byte.
+ * @param child_pid Pid of the job child.
+ */
+extern void (*g_detach_before_go_hook)(long long child_pid);
+
 } // namespace detail
 
 /**
