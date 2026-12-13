@@ -1,0 +1,5 @@
+<map id="TK4CPP::TP::PoolQueueFullEvent" name="TK4CPP::TP::PoolQueueFullEvent">
+<area shape="rect" id="Node000001" title="A task was rejected because the bounded queue was full." alt="" coords="5,79,203,119"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1TP_1_1PoolEvent.html" title="Base of pool events." alt="" coords="19,5,189,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="107,44,107,79,101,79,101,44"/>
+</map>

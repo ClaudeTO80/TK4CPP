@@ -1,0 +1,7 @@
+<map id="modules/DB/include/TK4CPP/DB/ImportOptions.h" name="modules/DB/include/TK4CPP/DB/ImportOptions.h">
+<area shape="rect" id="Node000001" title="Column type hints and import options shared by the record documents." alt="" coords="177,5,385,45"/>
+<area shape="rect" id="Node000002" href="$CsvDocument_8h.html" title="Record document in CSV: a header row names the columns, every cell is text, and the hints of ImportOp..." alt="" coords="5,93,268,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="239,55,170,96,167,91,236,50"/>
+<area shape="rect" id="Node000003" href="$XmlDocument_8h.html" title="Record document in XML: a root element with one child element per record, and each child element of a..." alt="" coords="292,93,557,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="325,50,394,91,392,96,323,55"/>
+</map>

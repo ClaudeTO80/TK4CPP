@@ -1,0 +1,21 @@
+<map id="modules/Scheduler/include/TK4CPP/Scheduler/Executor.h" name="modules/Scheduler/include/TK4CPP/Scheduler/Executor.h">
+<area shape="rect" id="Node000001" title="Execution back&#45;end abstraction and a minimal thread pool." alt="" coords="512,5,727,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,93,204,119"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="512,46,193,94,192,89,511,40"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="228,93,371,119"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="543,48,360,93,359,87,542,43"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="395,93,465,119"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="575,48,472,90,470,85,573,43"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="489,93,552,119"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="597,48,548,87,545,82,594,43"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="576,93,663,119"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="622,46,622,79,617,79,617,46"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="687,93,751,119"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="645,43,695,82,692,87,642,48"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="776,93,873,119"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="669,43,782,86,781,91,668,48"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="898,93,962,119"/>
+<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="695,43,886,90,884,96,694,48"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="987,93,1049,119"/>
+<area shape="poly" id="edge9_Node000001_Node000010" title=" " alt="" coords="727,42,974,91,972,96,726,48"/>
+</map>

@@ -1,0 +1,20 @@
+<map id="modules/Scheduler/include/TK4CPP/Scheduler/Error.h" name="modules/Scheduler/include/TK4CPP/Scheduler/Error.h">
+<area shape="rect" id="Node000001" title="Error type and result alias used by the whole scheduler module." alt="" coords="363,5,560,45"/>
+<area shape="rect" id="Node000002" href="$CronExpression_8h.html" title="UTC cron expression parser and next&#45;occurrence calculator." alt="" coords="263,181,524,221"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="441,58,421,94,406,141,398,182,393,181,401,140,416,92,437,55"/>
+<area shape="rect" id="Node000003" href="$JobScheduler_8h.html" title="Quartz&#45;style scheduler: jobs, triggers, misfire handling and crash recovery." alt="" coords="511,269,753,309"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="574,38,641,56,711,84,743,102,774,124,801,150,824,180,831,197,830,212,823,226,811,238,776,257,733,272,732,267,774,253,808,234,819,223,825,211,825,198,819,183,797,154,771,128,741,107,708,88,640,61,573,44"/>
+<area shape="rect" id="Node000004" href="$JobStore_8h.html" title="Persistence interface and the in&#45;memory implementation." alt="" coords="23,181,238,221"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="415,54,168,184,165,179,412,49"/>
+<area shape="rect" id="Node000006" href="$Scheduler_2include_2TK4CPP_2Scheduler_2Types_8h.html" title="Core value types: time aliases, job details, triggers and fire contexts." alt="" coords="431,93,628,133"/>
+<area shape="poly" id="edge6_Node000001_Node000006" title=" " alt="" coords="487,55,516,91,512,95,483,58"/>
+<area shape="poly" id="edge4_Node000004_Node000003" title=" " alt="" coords="252,221,522,267,522,272,251,226"/>
+<area shape="rect" id="Node000005" href="$SqliteJobStore_8h.html" title="Durable SQLite implementation of IJobStore." alt="" coords="5,269,256,309"/>
+<area shape="poly" id="edge5_Node000004_Node000005" title=" " alt="" coords="133,235,133,269,128,269,128,235"/>
+<area shape="poly" id="edge7_Node000006_Node000002" title=" " alt="" coords="489,143,425,184,422,179,486,139"/>
+<area shape="poly" id="edge8_Node000006_Node000003" title=" " alt="" coords="547,145,589,220,621,268,616,271,584,223,543,147"/>
+<area shape="poly" id="edge9_Node000006_Node000004" title=" " alt="" coords="429,139,219,184,217,179,428,134"/>
+<area shape="rect" id="Node000007" href="$Listener_8h.html" title="Observer interface for scheduler events." alt="" coords="599,181,809,221"/>
+<area shape="poly" id="edge10_Node000006_Node000007" title=" " alt="" coords="581,137,667,179,665,184,579,142"/>
+<area shape="poly" id="edge11_Node000007_Node000003" title=" " alt="" coords="681,234,650,271,646,267,677,230"/>
+</map>

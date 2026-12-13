@@ -1,0 +1,11 @@
+<map id="TK4CPP::TP::WorkerEvent" name="TK4CPP::TP::WorkerEvent">
+<area shape="rect" id="Node000001" title="Base of all worker related events." alt="" coords="5,84,192,109"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1TP_1_1WorkerBusyEvent.html" title="A worker picked up a task." alt="" coords="240,5,459,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="140,76,239,39,282,28,284,33,241,45,142,81"/>
+<area shape="rect" id="Node000003" href="$structTK4CPP_1_1TP_1_1WorkerIdleEvent.html" title="A worker finished a task and is waiting for the next one." alt="" coords="244,55,455,80"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="206,81,244,77,244,82,206,87"/>
+<area shape="rect" id="Node000004" href="$structTK4CPP_1_1TP_1_1WorkerStartedEvent.html" title="A worker thread was created and its loop has begun." alt="" coords="251,105,447,145"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="206,106,251,111,251,116,206,111"/>
+<area shape="rect" id="Node000005" href="$structTK4CPP_1_1TP_1_1WorkerStoppedEvent.html" title="A worker thread is exiting, because of an idle timeout or a pool shutdown." alt="" coords="248,169,451,209"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="140,113,241,154,277,166,275,171,239,159,138,117"/>
+</map>

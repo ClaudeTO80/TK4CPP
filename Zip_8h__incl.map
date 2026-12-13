@@ -1,0 +1,39 @@
+<map id="modules/Zip/include/ZipWrapper/Zip.h" name="modules/Zip/include/ZipWrapper/Zip.h">
+<area shape="rect" id="Node000001" title="Core layer: C++23 RAII wrapper around libzip." alt="" coords="876,5,1031,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,93,59,119"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="876,30,729,33,531,43,305,63,188,78,73,96,72,91,187,73,304,58,530,38,729,28,876,24"/>
+<area shape="rect" id="Node000003" href="$Zip_2include_2ZipWrapper_2Export_8h.html" title="Symbol visibility for the static and the shared library." alt="" coords="83,93,239,119"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="876,36,605,60,253,96,253,91,605,55,876,31"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="264,93,320,119"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="876,33,637,53,488,71,334,96,333,91,487,66,637,48,875,28"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="345,93,415,119"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="876,37,678,59,429,96,429,91,677,54,876,31"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="440,93,507,119"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="876,39,716,62,521,96,520,91,715,56,875,34"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="531,93,618,119"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="876,45,632,96,631,90,875,40"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="643,93,733,119"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="891,48,741,92,739,87,889,43"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="758,93,845,119"/>
+<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="918,48,838,89,835,84,916,43"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="869,93,939,119"/>
+<area shape="poly" id="edge9_Node000001_Node000010" title=" " alt="" coords="944,47,921,83,916,80,939,44"/>
+<area shape="rect" id="Node000011" title=" " alt="" coords="964,93,1041,119"/>
+<area shape="poly" id="edge10_Node000001_Node000011" title=" " alt="" coords="968,44,990,80,986,83,963,47"/>
+<area shape="rect" id="Node000012" title=" " alt="" coords="1065,93,1140,119"/>
+<area shape="poly" id="edge11_Node000001_Node000012" title=" " alt="" coords="990,43,1070,84,1067,89,988,48"/>
+<area shape="rect" id="Node000013" title=" " alt="" coords="1164,93,1217,119"/>
+<area shape="poly" id="edge12_Node000001_Node000013" title=" " alt="" coords="1011,43,1152,89,1150,94,1009,48"/>
+<area shape="rect" id="Node000014" title=" " alt="" coords="1242,93,1329,119"/>
+<area shape="poly" id="edge13_Node000001_Node000014" title=" " alt="" coords="1031,42,1229,89,1228,94,1030,47"/>
+<area shape="rect" id="Node000015" title=" " alt="" coords="1353,93,1412,119"/>
+<area shape="poly" id="edge14_Node000001_Node000015" title=" " alt="" coords="1031,35,1171,58,1340,91,1339,96,1170,63,1030,40"/>
+<area shape="rect" id="Node000016" title=" " alt="" coords="1437,93,1534,119"/>
+<area shape="poly" id="edge15_Node000001_Node000016" title=" " alt="" coords="1031,34,1424,91,1423,96,1031,39"/>
+<area shape="rect" id="Node000017" title=" " alt="" coords="1558,93,1666,119"/>
+<area shape="poly" id="edge16_Node000001_Node000017" title=" " alt="" coords="1031,31,1258,55,1545,90,1544,96,1257,60,1031,37"/>
+<area shape="rect" id="Node000018" title=" " alt="" coords="1690,93,1750,119"/>
+<area shape="poly" id="edge17_Node000001_Node000018" title=" " alt="" coords="1031,27,1312,45,1492,63,1677,91,1676,96,1492,69,1312,50,1031,32"/>
+<area shape="rect" id="Node000019" title=" " alt="" coords="1774,93,1837,119"/>
+<area shape="poly" id="edge18_Node000001_Node000019" title=" " alt="" coords="1031,26,1167,31,1347,42,1551,62,1761,91,1760,96,1550,67,1346,48,1166,37,1031,31"/>
+</map>

@@ -1,0 +1,14 @@
+var searchData=
+[
+  ['name_0',['name',['../classTK4CPP_1_1XML_1_1IXmlAttribute.html#a56b8fb75b01872ec94f43ddb9b6ff6eb',1,'TK4CPP::XML::IXmlAttribute::name()'],['../classTK4CPP_1_1XML_1_1IXmlElement.html#a0c14112b0ea706ad305fea4eeff5e171',1,'TK4CPP::XML::IXmlElement::name()'],['../classTK4CPP_1_1XML_1_1LibXml2Attribute.html#a08135e860e28c2056c24c16b92331e4e',1,'TK4CPP::XML::LibXml2Attribute::name()'],['../classTK4CPP_1_1XML_1_1LibXml2Element.html#a3887b0c962a99513fa48033c32b63e9c',1,'TK4CPP::XML::LibXml2Element::name()'],['../classTK4CPP_1_1XML_1_1TinyXml2Attribute.html#a9d56cab8b4d51a91147b9066efefc3ce',1,'TK4CPP::XML::TinyXml2Attribute::name()'],['../classTK4CPP_1_1XML_1_1TinyXml2Element.html#ac65a3a3cdfc3a933ab0c9eeb556de8c6',1,'TK4CPP::XML::TinyXml2Element::name()'],['../classTK4CPP_1_1DB_1_1Column.html#a305628d330e42e15340abcf705ae42bd',1,'TK4CPP::DB::Column::name()'],['../classTK4CPP_1_1DB_1_1Table.html#a2d568a88358fc36e8a873cb7e670745d',1,'TK4CPP::DB::Table::name()'],['../classZip_1_1Entry.html#a1fc7d8ecb6eb5f76206311f63ca4038a',1,'Zip::Entry::name()'],['../classTK4CPP_1_1TP_1_1ITask.html#a6dcf86ab31cc32bed6a5ce53181a734c',1,'TK4CPP::TP::ITask::name()']]],
+  ['native_1',['native',['../classZip_1_1Archive.html#ad23c66d1254736d914fbcfd5367534a0',1,'Zip::Archive::native()'],['../classZip_1_1Source.html#a2d8d2836b841668f038e0eb9436fa152',1,'Zip::Source::native()']]],
+  ['nativeopenflags_2',['nativeOpenFlags',['../namespaceZip.html#afd02d0794548a120e1881117fc2ddd19',1,'Zip']]],
+  ['needsmetadata_3',['needsMetadata',['../structTK4CPP_1_1Utility_1_1FolderFilter.html#a70c3237ea431af9ffe07ae392adf0e26',1,'TK4CPP::Utility::FolderFilter']]],
+  ['needspassword_4',['needsPassword',['../structZip_1_1ArchiveSummary.html#a62fa34c024abf72faeed5e7fd8caa99e',1,'Zip::ArchiveSummary']]],
+  ['neutralizeformula_5',['neutralizeFormula',['../namespaceTK4CPP_1_1CSV.html#aa2559b63bc69ef4ab5343ffd5dd25eb1',1,'TK4CPP::CSV']]],
+  ['next_6',['next',['../classTK4CPP_1_1Scheduler_1_1CronExpression.html#a01756fdf52ad5e86d5e26f145065095d',1,'TK4CPP::Scheduler::CronExpression']]],
+  ['nextfireafter_7',['nextFireAfter',['../namespaceTK4CPP_1_1Scheduler.html#af6747fd157b399acc0d67f8a7fd75d16',1,'TK4CPP::Scheduler']]],
+  ['normalize_8',['normalize',['../classTK4CPP_1_1Utility_1_1FolderHandler.html#a7f7a97ce18bbeff8f8f35ad7a6d4aefe',1,'TK4CPP::Utility::FolderHandler']]],
+  ['notify_9',['notify',['../classTK4CPP_1_1Logging_1_1LogManager.html#a74cbf70578b53e9f93af9f5899d9d92f',1,'TK4CPP::Logging::LogManager']]],
+  ['notin_10',['notin',['../classTK4CPP_1_1DB_1_1Column.html#a71f3907d2ec0443e0bd3ca76989716bb',1,'TK4CPP::DB::Column::notIn(std::initializer_list&lt; T &gt; values) const'],['../classTK4CPP_1_1DB_1_1Column.html#a9e1fde295bd554dce154e6a9f009722d',1,'TK4CPP::DB::Column::notIn(const Select &amp;sub) const']]]
+];

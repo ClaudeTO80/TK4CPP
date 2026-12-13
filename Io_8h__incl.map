@@ -1,0 +1,36 @@
+<map id="modules/Encode/include/TK4CPP/Encode/Io.h" name="modules/Encode/include/TK4CPP/Encode/Io.h">
+<area shape="rect" id="Node000001" title="Stream, file and folder support shared by all TK4CPP::Encode codecs." alt="" coords="612,5,792,45"/>
+<area shape="rect" id="Node000002" href="$Encode_2include_2TK4CPP_2Encode_2Error_8h.html" title="Error type shared by all TK4CPP::Encode codecs." alt="" coords="88,93,257,119"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="612,43,264,94,263,89,611,37"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="5,167,76,192"/>
+<area shape="poly" id="edge6_Node000001_Node000003" title=" " alt="" coords="612,33,462,42,291,55,144,73,94,84,66,95,56,107,49,122,43,153,38,152,44,120,52,105,63,91,92,79,144,67,291,49,462,36,611,28"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="122,167,181,192"/>
+<area shape="poly" id="edge15_Node000001_Node000004" title=" " alt="" coords="612,32,464,40,295,52,151,70,103,82,77,95,73,103,72,111,79,127,96,143,118,158,115,162,93,147,75,130,66,111,67,101,74,91,101,77,150,65,295,47,463,34,612,27"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="225,167,323,192"/>
+<area shape="poly" id="edge16_Node000001_Node000005" title=" " alt="" coords="612,36,532,45,447,57,372,74,343,84,322,96,309,108,298,123,284,154,279,152,294,120,305,104,319,91,341,79,371,69,446,52,531,39,612,31"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="333,93,413,119"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="624,48,427,95,426,89,623,43"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="437,93,519,119"/>
+<area shape="poly" id="edge7_Node000001_Node000007" title=" " alt="" coords="649,48,525,91,523,86,647,43"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="543,93,634,119"/>
+<area shape="poly" id="edge8_Node000001_Node000008" title=" " alt="" coords="676,48,618,87,615,83,673,43"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="659,93,745,119"/>
+<area shape="poly" id="edge9_Node000001_Node000009" title=" " alt="" coords="705,46,705,79,699,79,699,46"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="770,93,834,119"/>
+<area shape="poly" id="edge10_Node000001_Node000010" title=" " alt="" coords="728,43,778,82,775,87,725,48"/>
+<area shape="rect" id="Node000011" title=" " alt="" coords="858,93,935,119"/>
+<area shape="poly" id="edge11_Node000001_Node000011" title=" " alt="" coords="750,43,856,86,854,91,748,48"/>
+<area shape="rect" id="Node000012" title=" " alt="" coords="959,93,1034,119"/>
+<area shape="poly" id="edge12_Node000001_Node000012" title=" " alt="" coords="773,43,946,89,945,94,772,48"/>
+<area shape="rect" id="Node000013" title=" " alt="" coords="1058,93,1125,119"/>
+<area shape="poly" id="edge13_Node000001_Node000013" title=" " alt="" coords="793,40,1045,91,1044,96,792,45"/>
+<area shape="rect" id="Node000014" title=" " alt="" coords="1149,93,1202,119"/>
+<area shape="poly" id="edge14_Node000001_Node000014" title=" " alt="" coords="793,34,949,56,1136,91,1135,96,948,61,792,40"/>
+<area shape="rect" id="Node000015" title=" " alt="" coords="1227,93,1319,119"/>
+<area shape="poly" id="edge17_Node000001_Node000015" title=" " alt="" coords="793,34,982,57,1213,91,1213,96,981,63,792,39"/>
+<area shape="rect" id="Node000016" title=" " alt="" coords="1343,93,1405,119"/>
+<area shape="poly" id="edge18_Node000001_Node000016" title=" " alt="" coords="792,29,1032,49,1179,67,1329,91,1328,96,1178,72,1031,55,792,34"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="153,121,75,162,73,158,150,116"/>
+<area shape="poly" id="edge3_Node000002_Node000004" title=" " alt="" coords="172,120,161,154,156,153,167,118"/>
+<area shape="poly" id="edge4_Node000002_Node000005" title=" " alt="" coords="190,116,248,156,245,161,187,121"/>
+</map>

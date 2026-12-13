@@ -1,0 +1,32 @@
+<map id="modules/DB/include/TK4CPP/DB/Connection.h" name="modules/DB/include/TK4CPP/DB/Connection.h">
+<area shape="rect" id="Node000001" title="Abstract database connection, the interface every backend implements." alt="" coords="255,5,443,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="495,167,562,192"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="373,43,506,156,503,160,369,48"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="5,167,103,192"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="277,48,218,68,159,96,114,127,77,159,73,155,111,123,157,91,216,63,276,43"/>
+<area shape="rect" id="Node000004" href="$DB_2include_2TK4CPP_2DB_2Error_8h.html" title="Error type and result alias shared by the TK4CPP::DB module." alt="" coords="170,93,311,119"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="324,48,270,87,267,83,321,43"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="235,167,388,192"/>
+<area shape="poly" id="edge8_Node000001_Node000007" title=" " alt="" coords="347,46,320,154,315,152,341,45"/>
+<area shape="rect" id="Node000008" href="$DB_2include_2TK4CPP_2DB_2Value_8h.html" title="Backend&#45;independent cell values, named statement parameters and result sets." alt="" coords="549,93,695,119"/>
+<area shape="poly" id="edge9_Node000001_Node000008" title=" " alt="" coords="415,43,570,87,568,92,413,48"/>
+<area shape="poly" id="edge6_Node000004_Node000003" title=" " alt="" coords="212,121,98,164,96,159,210,116"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="127,167,210,192"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="231,121,192,159,188,155,227,117"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="413,167,471,192"/>
+<area shape="poly" id="edge5_Node000004_Node000006" title=" " alt="" coords="274,116,401,161,399,166,272,121"/>
+<area shape="poly" id="edge7_Node000004_Node000007" title=" " alt="" coords="254,117,292,155,288,159,250,121"/>
+<area shape="poly" id="edge11_Node000008_Node000002" title=" " alt="" coords="609,121,556,160,553,156,605,117"/>
+<area shape="poly" id="edge14_Node000008_Node000006" title=" " alt="" coords="594,121,485,164,483,159,592,116"/>
+<area shape="poly" id="edge17_Node000008_Node000007" title=" " alt="" coords="573,121,375,166,374,161,571,116"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="587,167,657,192"/>
+<area shape="poly" id="edge10_Node000008_Node000009" title=" " alt="" coords="625,119,625,153,619,153,619,119"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="681,167,768,192"/>
+<area shape="poly" id="edge12_Node000008_Node000010" title=" " alt="" coords="640,116,698,156,695,161,637,121"/>
+<area shape="rect" id="Node000011" title=" " alt="" coords="793,167,843,192"/>
+<area shape="poly" id="edge13_Node000008_Node000011" title=" " alt="" coords="654,116,780,162,779,167,653,121"/>
+<area shape="rect" id="Node000012" title=" " alt="" coords="868,167,936,192"/>
+<area shape="poly" id="edge15_Node000008_Node000012" title=" " alt="" coords="668,116,855,163,854,169,666,121"/>
+<area shape="rect" id="Node000013" title=" " alt="" coords="960,167,1023,192"/>
+<area shape="poly" id="edge16_Node000008_Node000013" title=" " alt="" coords="695,116,810,136,947,164,946,169,809,141,694,121"/>
+</map>

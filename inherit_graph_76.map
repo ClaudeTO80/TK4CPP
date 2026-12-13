@@ -1,0 +1,7 @@
+<map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
+<area shape="rect" id="Node000000" href="$classTK4CPP_1_1Scheduler_1_1IExecutor.html" title="Runs job executions off the dispatcher thread." alt="" coords="5,37,157,77"/>
+<area shape="rect" id="Node000001" href="$classTK4CPP_1_1Scheduler_1_1ThreadPoolAdapter.html" title="Runs job executions as tasks of a TK4CPP::TP::ThreadPool." alt="" coords="205,5,357,45"/>
+<area shape="poly" id="edge14_Node000000_Node000001" title=" " alt="" coords="171,40,205,35,205,40,171,46"/>
+<area shape="rect" id="Node000002" href="$classTK4CPP_1_1Scheduler_1_1ThreadPoolExecutor.html" title="Fixed&#45;size FIFO thread pool, the default executor of JobScheduler." alt="" coords="205,69,357,109"/>
+<area shape="poly" id="edge15_Node000000_Node000002" title=" " alt="" coords="171,69,205,75,205,80,171,74"/>
+</map>

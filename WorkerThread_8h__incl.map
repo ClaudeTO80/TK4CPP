@@ -1,0 +1,66 @@
+<map id="modules/Thread/include/TK4CPP/ThreadPool/WorkerThread.h" name="modules/Thread/include/TK4CPP/ThreadPool/WorkerThread.h">
+<area shape="rect" id="Node000001" title="Pool worker." alt="" coords="1043,5,1302,45"/>
+<area shape="rect" id="Node000002" href="$Thread_2include_2TK4CPP_2ThreadPool_2Export_8h.html" title="Symbol visibility macro of the TK4CPP::ThreadPool library." alt="" coords="5,313,81,339"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="1043,32,922,38,778,50,624,68,472,96,412,111,367,125,266,169,196,201,132,242,95,274,64,305,60,301,91,270,128,238,193,196,264,164,365,121,411,106,471,91,623,63,777,44,921,33,1043,27"/>
+<area shape="rect" id="Node000003" href="$Task_8h.html" title="Task abstraction executed by the ThreadPool." alt="" coords="709,93,772,119"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="1070,48,786,99,785,94,1069,43"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="106,313,173,339"/>
+<area shape="poly" id="edge36_Node000001_Node000007" title=" " alt="" coords="1043,34,894,46,713,69,616,87,519,109,422,136,330,169,267,199,213,242,182,273,158,304,153,300,178,269,210,238,265,195,328,164,421,131,517,104,615,82,712,64,893,40,1043,29"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="940,313,1011,339"/>
+<area shape="poly" id="edge38_Node000001_Node000009" title=" " alt="" coords="1185,45,1204,88,1220,147,1224,178,1223,210,1215,240,1200,267,1188,277,1171,286,1126,302,1025,321,1024,316,1125,296,1169,282,1185,273,1196,264,1210,238,1218,209,1219,178,1215,148,1199,90,1180,47"/>
+<area shape="rect" id="Node000012" title=" " alt="" coords="1225,313,1289,339"/>
+<area shape="poly" id="edge39_Node000001_Node000012" title=" " alt="" coords="1202,43,1226,65,1244,92,1262,148,1268,206,1268,258,1263,300,1258,299,1262,258,1263,206,1257,149,1240,95,1222,68,1199,47"/>
+<area shape="rect" id="Node000017" title=" " alt="" coords="973,240,1039,265"/>
+<area shape="poly" id="edge37_Node000001_Node000017" title=" " alt="" coords="1161,47,1025,230,1021,227,1157,44"/>
+<area shape="rect" id="Node000024" title=" " alt="" coords="1311,93,1375,119"/>
+<area shape="poly" id="edge40_Node000001_Node000024" title=" " alt="" coords="1215,43,1307,85,1305,90,1212,48"/>
+<area shape="poly" id="edge25_Node000003_Node000002" title=" " alt="" coords="709,111,640,114,544,124,436,141,330,169,253,200,181,238,72,308,69,303,178,234,251,196,328,164,435,136,544,118,639,109,709,105"/>
+<area shape="rect" id="Node000004" href="$Events_8h.html" title="Event payloads and the per&#45;pool EventBus." alt="" coords="701,167,780,192"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="743,119,743,153,738,153,738,119"/>
+<area shape="poly" id="edge27_Node000003_Node000007" title=" " alt="" coords="709,111,648,115,566,125,475,142,386,169,320,200,258,238,165,307,161,302,255,233,317,196,384,164,474,137,565,119,647,110,709,106"/>
+<area shape="poly" id="edge29_Node000003_Node000009" title=" " alt="" coords="773,107,835,117,914,138,954,155,992,177,1026,205,1054,239,1058,259,1050,278,1033,295,1013,308,1010,304,1029,291,1045,275,1053,258,1049,241,1022,209,989,182,952,160,912,143,834,122,772,112"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="197,313,284,339"/>
+<area shape="poly" id="edge31_Node000003_Node000010" title=" " alt="" coords="710,112,632,121,527,142,470,159,413,181,359,208,309,242,279,272,257,303,253,300,275,268,306,238,356,204,411,176,469,154,526,137,631,116,709,107"/>
+<area shape="rect" id="Node000011" title=" " alt="" coords="755,313,833,339"/>
+<area shape="poly" id="edge32_Node000003_Node000011" title=" " alt="" coords="709,112,650,118,578,129,514,146,490,156,475,168,472,179,475,191,486,233,495,248,512,263,540,282,566,294,592,300,617,303,673,304,742,311,742,316,672,309,617,308,591,305,565,299,538,287,508,267,491,251,481,235,470,193,466,178,470,165,487,152,512,141,577,124,649,113,709,107"/>
+<area shape="rect" id="Node000015" href="$Thread_2include_2TK4CPP_2ThreadPool_2Types_8h.html" title="Small value types shared by the whole ThreadPool module." alt="" coords="1115,240,1185,265"/>
+<area shape="poly" id="edge26_Node000003_Node000015" title=" " alt="" coords="772,107,940,125,1029,142,1065,152,1091,164,1108,178,1122,194,1142,226,1137,229,1118,197,1104,181,1089,169,1063,157,1028,147,939,130,772,112"/>
+<area shape="poly" id="edge28_Node000003_Node000017" title=" " alt="" coords="763,117,974,231,972,236,761,121"/>
+<area shape="rect" id="Node000018" title=" " alt="" coords="779,240,865,265"/>
+<area shape="poly" id="edge30_Node000003_Node000018" title=" " alt="" coords="755,117,774,139,794,165,808,196,818,226,813,228,803,198,789,168,770,142,751,121"/>
+<area shape="rect" id="Node000019" title=" " alt="" coords="890,240,949,265"/>
+<area shape="poly" id="edge35_Node000003_Node000019" title=" " alt="" coords="758,117,818,165,897,229,893,233,815,169,754,121"/>
+<area shape="rect" id="Node000022" title=" " alt="" coords="485,167,559,192"/>
+<area shape="poly" id="edge33_Node000003_Node000022" title=" " alt="" coords="710,120,571,165,569,160,708,115"/>
+<area shape="rect" id="Node000023" title=" " alt="" coords="583,167,677,192"/>
+<area shape="poly" id="edge34_Node000003_Node000023" title=" " alt="" coords="724,121,661,161,658,157,721,116"/>
+<area shape="rect" id="Node000005" href="$Signal_8h.html" title="Minimal thread&#45;safe, typed signal/slot primitive (replacement for Poco::BasicEvent)." alt="" coords="331,240,406,265"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="701,192,689,195,420,245,419,240,688,189,700,187"/>
+<area shape="poly" id="edge18_Node000004_Node000009" title=" " alt="" coords="726,194,708,209,692,227,684,246,685,255,689,264,700,270,721,277,784,292,927,315,926,321,783,297,719,282,698,275,685,267,680,257,679,246,688,225,704,205,722,190"/>
+<area shape="poly" id="edge20_Node000004_Node000011" title=" " alt="" coords="701,193,590,220,521,242,517,253,522,264,544,286,567,300,590,307,615,309,672,306,705,307,742,311,742,316,705,312,672,312,615,314,589,312,564,305,541,291,517,267,511,253,518,238,588,215,700,187"/>
+<area shape="rect" id="Node000013" title=" " alt="" coords="308,313,368,339"/>
+<area shape="poly" id="edge24_Node000004_Node000013" title=" " alt="" coords="701,192,689,195,604,199,494,201,439,204,389,211,349,223,321,242,315,255,315,270,326,301,321,303,309,271,310,254,317,238,346,218,388,206,438,199,494,195,604,194,688,189,700,187"/>
+<area shape="poly" id="edge15_Node000004_Node000015" title=" " alt="" coords="781,185,1102,240,1101,246,780,190"/>
+<area shape="poly" id="edge17_Node000004_Node000017" title=" " alt="" coords="781,189,960,236,958,241,780,194"/>
+<area shape="poly" id="edge19_Node000004_Node000018" title=" " alt="" coords="755,190,800,229,797,233,752,194"/>
+<area shape="poly" id="edge21_Node000004_Node000019" title=" " alt="" coords="770,190,879,232,877,237,768,195"/>
+<area shape="rect" id="Node000020" title=" " alt="" coords="700,240,755,265"/>
+<area shape="poly" id="edge22_Node000004_Node000020" title=" " alt="" coords="741,193,735,227,729,226,736,192"/>
+<area shape="rect" id="Node000021" title=" " alt="" coords="532,240,624,265"/>
+<area shape="poly" id="edge23_Node000004_Node000021" title=" " alt="" coords="716,194,618,237,616,232,713,190"/>
+<area shape="poly" id="edge5_Node000005_Node000002" title=" " alt="" coords="332,265,95,316,94,311,331,259"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="646,313,731,339"/>
+<area shape="poly" id="edge6_Node000005_Node000006" title=" " alt="" coords="407,260,633,310,632,315,405,265"/>
+<area shape="poly" id="edge7_Node000005_Node000007" title=" " alt="" coords="333,268,187,313,185,308,331,263"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="392,313,535,339"/>
+<area shape="poly" id="edge8_Node000005_Node000008" title=" " alt="" coords="385,263,438,303,435,307,382,267"/>
+<area shape="poly" id="edge9_Node000005_Node000009" title=" " alt="" coords="406,256,926,316,926,322,406,261"/>
+<area shape="poly" id="edge10_Node000005_Node000010" title=" " alt="" coords="349,268,275,309,273,304,347,263"/>
+<area shape="poly" id="edge11_Node000005_Node000011" title=" " alt="" coords="407,259,425,263,582,286,743,311,742,316,581,291,424,268,406,265"/>
+<area shape="poly" id="edge12_Node000005_Node000012" title=" " alt="" coords="407,254,520,263,710,274,858,281,1006,290,1196,311,1211,313,1210,318,1195,316,1006,296,858,286,710,279,519,268,406,260"/>
+<area shape="poly" id="edge13_Node000005_Node000013" title=" " alt="" coords="366,267,351,302,346,300,361,265"/>
+<area shape="rect" id="Node000014" title=" " alt="" coords="559,313,621,339"/>
+<area shape="poly" id="edge14_Node000005_Node000014" title=" " alt="" coords="405,263,547,308,545,313,403,268"/>
+<area shape="rect" id="Node000016" title=" " alt="" coords="1117,313,1183,339"/>
+<area shape="poly" id="edge16_Node000015_Node000016" title=" " alt="" coords="1153,266,1153,300,1147,300,1147,266"/>
+</map>
