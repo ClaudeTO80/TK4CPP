@@ -143,3 +143,27 @@ Still open:
     `/sys/fs/cgroup/unified`, but its only controller is `hugetlb`. `memory` and `cpu` are bound to cgroup v1, so
     `process_tests` runs 52 checks, 0 failed, and skips the 4 cgroup tests. Still open: run them on a host where
     `memory` and `cpu` are on cgroup v2.
+
+## JWT, JSON and Process fixes (2026-12-13)
+
+25. ~~**Program using `TK4CPP::JSON` (picojson) and `TK4CPP::JWT` threw on token issue.**~~ Closed in `main` (`6304d81`):
+    `jwt.h` defined `PICOJSON_USE_INT64` before its copy of picojson, while the picojson backend of `TK4CPP::JSON`
+    does not, so the two definitions of `picojson::value` differed (ODR violation). The module now defines
+    `JWT_DISABLE_PICOJSON` and uses the nlohmann-json traits; the test target uses the same traits. Verified: JWT suite
+    89 passed, 4 skipped, 0 failed (Debug, GCC 13.3, Ninja); `ctest` over JWT, Crypto, JSON and Thread 102 of 102;
+    a program that parses JSON and signs and verifies a token in the same binary now works (Peacock `ctest` 17 of 17).
+    The earlier hypothesis (an empty `roles` claim) was checked and rejected.
+26. ~~**`start_detached` SIGPIPE on the go write.**~~ Closed in `main` (merge commit `b0393e2`, branch
+    `fix/start-detached-sigpipe-guard`, commit `5acd609`): the caller no longer dies with SIGPIPE when the child exits
+    before the go byte is written, and the test pair `detached_child_exits_when_caller_dies_before_go` and
+    `detached_caller_survives_child_death_before_go` pass. Verified: `process_tests` and `process_tests_forkpath`,
+    54 tests with 0 failed checks each (4 skipped: cgroup and absolute-helper tests), Debug, GCC 13.3. The mutation with
+    the drain removed makes the caller test fail.
+27. **Regression test for JWT with the picojson JSON backend.** Item 24 has no permanent test: the reproduction is in
+    a scratch program outside the repository, and the JWT test binary does not link `TK4CPP::JSON`. *Closing criterion:*
+    a test executable in the JWT or cross-module tests that links `TK4CPP::JSON` with `TK4CPP_JSON_BACKEND=PICOJSON`
+    and signs and verifies a token; it must fail when `JWT_DISABLE_PICOJSON` is removed from `Token.cpp`.
+28. **`PICOJSON_USE_INT64` consistency.** The picojson backend of `TK4CPP::JSON` does not define `PICOJSON_USE_INT64`,
+    while jwt-cpp's picojson does (it is defined by `jwt.h`). The module no longer includes it, so no conflict is known
+    today, but any other program that includes jwt-cpp's picojson together with the JSON backend has the same hazard.
+    *Closing criterion:* either a single picojson definition shared by both, or a documented rule and a check in CMake.
