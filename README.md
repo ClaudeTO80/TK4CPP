@@ -81,6 +81,7 @@ git submodule update --init --recursive
 | Submodule             | Used by   | Needed |
 | --------------------- | --------- | ------ |
 | `3rdParty/jwt-cpp`    | `JWT`     | always when `JWT` is built (header-only) |
+| `3rdParty/nlohmann-json` | `JWT`  | always when `JWT` is built (header-only): the JSON traits that jwt-cpp uses in this module |
 | `3rdParty/spdlog`     | `Logging` | unless `TK4CPP_LOGGING_USE_SYSTEM_SPDLOG=ON` (header-only) |
 | `3rdParty/libxml2`    | `XML`     | only when no suitable system libxml2 ≥ 2.9 is found (see [XML](#xml)) |
 | `3rdParty/tinyxml2`   | `XML`     | only with `TK4CPP_XML_BACKEND=TINYXML2`, when no system tinyxml2 is found (see [XML](#xml)) |
@@ -284,6 +285,11 @@ Namespace `TK4CPP::JWT`, header `TK4CPP/JWT/JWTHandler.h`. A static-only `JWTHan
 validates HS256 tokens: `setSecretKey(key)`, `hasSecretKey()`, `clearSecretKey()`,
 `create(user, roles[, duration])`, `validate(token[, issuer][, claims])`, `getUser(token)`,
 `setTokenDuration(...)`.
+
+The module builds jwt-cpp with the nlohmann-json traits and `JWT_DISABLE_PICOJSON`, so it does not include
+picojson. Before 2026-12-13 it included jwt-cpp's picojson, which defines `PICOJSON_USE_INT64`; a program that
+also used the picojson backend of `TK4CPP::JSON` then had two incompatible definitions of `picojson::value`,
+and `Signer::issue` threw `std::runtime_error` (`"0"`). The fix is in `main` (commit `6304d81`).
 
 ```cpp
 #include <TK4CPP/JWT/JWTHandler.h>
