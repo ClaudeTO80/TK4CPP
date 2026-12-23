@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Fixed
+- Test `process_tests` (both variants): the helper path given on the command line is made absolute. With
+  `Options::working_directory` set, a relative path containing `/` is resolved from that directory, so `working_directory`
+  failed when the helper was passed as `./process_test_helper`. `ctest` passes an absolute path and was not affected.
+  Verified: GCC 13.3, Debug, `-Werror`, run with the relative path: 54 tests, 0 failed checks, 4 skipped (cgroup v2).
 - POSIX `Process::start_detached`: the grandchild kept the write end of the launch gate open until `exec`. When the
   caller died between the fork and the go byte, the grandchild waited forever on a pipe it held open itself, and it
   ignored SIGTERM because it still had the caller's signal handlers. The intermediate and the grandchild now drop
