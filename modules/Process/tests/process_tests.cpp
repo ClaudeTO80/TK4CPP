@@ -1019,7 +1019,9 @@ TEST(detached_caller_survives_child_death_before_go) {
 
 int main(int argc, char** argv) {
     if (argc < 2) { std::fprintf(stderr, "usage: %s HELPER [filter]\n", argv[0]); return 2; }
-    g_helper = argv[1];
+    // Absolute path: with Options::working_directory set, a relative helper path containing '/'
+    // is resolved from that directory (documented behaviour), so "./helper" would not be found.
+    g_helper = fs::absolute(argv[1]).string();
     const std::string filter = argc > 2 ? argv[2] : "";
     int ran = 0;
     for (const auto& t : registry()) {

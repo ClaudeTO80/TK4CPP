@@ -230,6 +230,7 @@ by building and running as described under *Working rules*.
 
 | Check | Result |
 | ----- | ------ |
+| Process, JSON, Scheduler, Thread: static, tests ON, Debug `-Werror`, GCC 13.3 (2026-12-23) | build OK; ctest 87 of 87 pass; `process_tests` 54 tests, 0 failed, 4 skipped (cgroup v2) |
 | Static, tests ON, XML/Zip OFF (2026-11-19, `ccedb3d`) | build OK (67 of 67 steps); ctest 88 of 88 pass |
 | Shared, tests ON, XML/Zip OFF (2026-11-19, `ccedb3d`) | build OK; ctest 88 of 88 pass |
 | XML + static, tests ON, Zip OFF (2026-11-19, `ccedb3d`) | build OK, 0 errors; ctest 116 of 116 pass |

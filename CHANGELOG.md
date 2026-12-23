@@ -20,6 +20,12 @@ in the root `CMakeLists.txt`.
 
 - **JWT, Crypto:** ctest under AddressSanitizer and UndefinedBehaviorSanitizer passes 148 of 148 entries (GCC 13.3, Debug,
   `-Werror`); 5 skipped (memory-lock as root, timing tests without `TK4CPP_JWT_TIMING=1`).
+- **Process, JSON, Scheduler (evaluation, 2026-12-23):** GCC 13.3, Debug, `-Werror`, static, tests ON, other modules OFF.
+  Configure and build pass; ctest 87 of 87 pass (Thread, JSON, Process, Scheduler). `process_tests` and
+  `process_tests_forkpath`: 54 tests, 0 failed checks, 4 skipped (cgroup v2 not available on this host).
+  JSON round-trip of finite doubles (`Value{d}` → `serialize` → `parse`, 1,999,562 values): JSONCPP and NLOHMANN are
+  bit-exact; PICOJSON turns `-0.0` into `0`. Default backend stays JSONCPP. Scheduler is not needed for the Phase 3
+  process pool: its jobs have no execution timeout (see `modules/Scheduler/README.md`).
 
 ## [1.7.0] - 2026-12-10
 
