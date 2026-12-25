@@ -12,9 +12,11 @@
 #include <functional>
 #include <future>
 #include <iostream>
+#include <memory>
 #include <latch>
 #include <mutex>
 #include <sstream>
+#include <type_traits>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -281,6 +283,30 @@ TEST(double_submit_is_rejected) {
     pool.waitForAll();
     CHECK(t->status() == TaskStatus::Completed);
     pool.shutdown();
+}
+
+TEST(function_task_func_accepts_move_only_and_throws_when_empty) {
+    // A move-only callable (it owns a unique_ptr) is accepted and runs.
+    auto payload = std::make_unique<int>(7);
+    int seen = 0;
+    FunctionTask::Func f([p = std::move(payload), &seen] { seen = *p; });
+    CHECK(static_cast<bool>(f));
+    f();
+    CHECK(seen == 7);
+
+    // An empty wrapper throws std::bad_function_call when called.
+    FunctionTask::Func empty;
+    CHECK(!static_cast<bool>(empty));
+    bool threw = false;
+    try {
+        empty();
+    } catch (const std::bad_function_call&) {
+        threw = true;
+    }
+    CHECK(threw);
+
+    // Copies are not allowed.
+    static_assert(!std::is_copy_constructible_v<FunctionTask::Func>);
 }
 
 TEST(shutdown_now_discards_queue_and_stops_running) {

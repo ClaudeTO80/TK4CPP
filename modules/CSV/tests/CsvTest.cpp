@@ -718,7 +718,7 @@ TEST(CsvTable, Windows1252WriteFailsForCharactersWithoutACode) {
     options.encoding = csv::TextEncoding::Windows1252;
     auto table = csv::Table::parse("a\nx\n", options);
     ASSERT_TRUE(table.has_value()) << table.error().message;
-    table->setCell(0, 0, "\xE4\xB8\xAD");  // U+4E2D, not in Windows-1252
+    ASSERT_TRUE(table->setCell(0, 0, "\xE4\xB8\xAD").has_value());  // U+4E2D, not in Windows-1252
     auto text = table->toString();
     ASSERT_FALSE(text.has_value());
     EXPECT_EQ(text.error().code, csv::ErrorCode::WriteError);
@@ -729,7 +729,7 @@ TEST(CsvTable, InvalidUtf8IsAWriteErrorUnderWindows1252) {
     options.encoding = csv::TextEncoding::Windows1252;
     auto table = csv::Table::parse("a\nx\n", options);
     ASSERT_TRUE(table.has_value()) << table.error().message;
-    table->setCell(0, 0, "\xC3");  // truncated UTF-8 sequence
+    ASSERT_TRUE(table->setCell(0, 0, "\xC3").has_value());  // truncated UTF-8 sequence
     EXPECT_EQ(table->toString().error().code, csv::ErrorCode::WriteError);
 }
 
@@ -948,7 +948,7 @@ TEST(CsvTable, QuoteEqualToSeparatorOrLineBreakIsRejected) {
 
     auto table = csv::Table::parse("a\nx\n");
     ASSERT_TRUE(table.has_value()) << table.error().message;
-    table->setCell(0, 0, "x");
+    ASSERT_TRUE(table->setCell(0, 0, "x").has_value());
     csv::ParseOptions bad = table->options();
     bad.quote = bad.separator;
     auto invalid = csv::Table::parse("a\nx\n", bad);
