@@ -67,6 +67,7 @@ set(TK4CPP_KNOWN_MODULES
     XML
     DataLayer
     Encode
+    Sampling
     JSON
     CSV
     DB

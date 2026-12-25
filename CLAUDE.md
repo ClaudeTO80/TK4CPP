@@ -131,6 +131,7 @@ and say so.
 | JWT | `TK4CPP::JWT` | `TK4CPP/JWT/{JWTHandler,Token,Login}.h` | Crypto (module, public link); OpenSSL 3.0 (private, for jwt-cpp); jwt-cpp (vendored, private) | Two APIs. `JWTHandler.h`: HS256 only. `Token.h`: asymmetric `Signer`/`Verifier` (EdDSA, ES256, RS256, PS256; the algorithm is bound to each key), `RevocationList` (in memory), `OperatorLogin`. Interoperability with Python cryptography: `-DTK4CPP_JWT_INTEROP_TESTS=ON` |
 | XML | `TK4CPP::XML` | `TK4CPP/XML/{XML,XmlLibxml2,doc}.h` | Utility; libxml2 (private) | `doc.h` is not installed; `old/` is not built |
 | Encode | `TK4CPP::Encode` | `TK4CPP/Encode/{Base64,UrlEncoding,Io,Error}.h` | none | `StreamCodec<T>` CRTP base in `Io.h` |
+| Sampling | `TK4CPP::Sampling` | `TK4CPP/Sampling/Sobol.h` | none | framework-native; Sobol sequence, 1 to 11 dimensions, `std::expected` errors |
 | Logging | `TK4CPP::Logging` | `TK4CPP/Logging/*.h` | spdlog, Threads | `src/NotificationSink.{h,cpp}` is private; `LogLayer.h` is the umbrella header |
 | Process | `TK4CPP::Process` | `TK4CPP/Process.hpp` | Threads | `ProcessPosix.cpp` / `ProcessWin32.cpp`; `TK4CPP_PROCESS_FORCE_FORK` selects the fork path in tests |
 | Thread | `TK4CPP::TP` | `TK4CPP/ThreadPool/*.h` | Threads | CMake target is `TK4CPP::Thread`; macro is `TK4CPP_TP_API` |
