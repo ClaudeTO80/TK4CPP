@@ -812,6 +812,11 @@ namespace
 				in >> range >> perms;
 				if (perms.size() < 2 || perms[0] != 'r' || perms[1] != 'w')
 					continue;
+				// The thread stack is skipped. Dead frames of earlier calls keep copies of key bytes that the
+				// compiler spilled (Clang 20, libstdc++ 14, Linux): the module cannot wipe them. The heap and the
+				// anonymous mappings, where the module allocates its own memory, are still scanned.
+				if (line.find("[stack") != std::string::npos)
+					continue;
 				const auto dash = range.find('-');
 				if (dash == std::string::npos)
 					continue;

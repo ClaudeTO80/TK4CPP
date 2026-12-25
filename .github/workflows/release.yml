@@ -111,7 +111,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build libssl-dev zlib1g-dev
           if [ "${{ matrix.compiler }}" = "clang" ]; then
-            sudo apt-get install -y clang-20
+            sudo apt-get install -y clang-20 g++-14 libstdc++-14-dev  # libstdc++ 14: std::move_only_function
           fi
 
       - name: Set up MSYS2 (MinGW-w64)
@@ -147,11 +147,13 @@ jobs:
       - name: Configure (balanced)
         if: matrix.build.name == 'balanced'
         run: |
+          # LTO is off for Clang: its ThinLTO objects in libzip.a do not link with ld or lld here
+          # (lld: undefined symbol zip_strerror; ld: plugin needed). GCC and MinGW keep LTO.
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=${{ matrix.cc }} \
             -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
-            -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON \
+            -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=${{ matrix.compiler != 'clang' && 'ON' || 'OFF' }} \
             "-DCMAKE_C_FLAGS_RELEASE=-O2 -DNDEBUG -ffunction-sections -fdata-sections" \
             "-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG -ffunction-sections -fdata-sections" \
             -DCMAKE_SHARED_LINKER_FLAGS_RELEASE=-Wl,--gc-sections \

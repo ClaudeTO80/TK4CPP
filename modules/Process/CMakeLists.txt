@@ -205,7 +205,13 @@ if(TK4CPP_PROCESS_BUILD_TESTS)
     endif()
 
     add_executable(process_tests tests/process_tests.cpp)
-    target_link_libraries(process_tests PRIVATE TK4CPP::Process)
+    # The tests set detail::g_detach_before_go_hook, a test seam with hidden visibility in the shared library.
+    # The static library holds the same object file and exposes the seam, so the tests link it when it exists.
+    if(TARGET TK4CPP_Process_static)
+        target_link_libraries(process_tests PRIVATE TK4CPP_Process_static)
+    else()
+        target_link_libraries(process_tests PRIVATE TK4CPP::Process)
+    endif()
     set_target_properties(process_tests PROPERTIES FOLDER "TK4CPP/Process")
     add_test(NAME process_tests COMMAND process_tests $<TARGET_FILE:process_test_helper>)
     set_tests_properties(process_tests PROPERTIES TIMEOUT 300)

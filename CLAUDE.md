@@ -35,9 +35,11 @@ These come from the maintainer's preferences for this project:
 
 ## Environment and commands
 
-Toolchain verified on Ubuntu 24.04: GCC 13.3, CMake 3.28, Ninja 1.11. Clang 18 is installed there
-but a Clang 18 + libstdc++ 13 combination does not expose `std::expected` (see Process README), and
-no Clang build has been run. The repository requires **CMake ≥ 3.23** (`CMakePresets.json` declares
+Toolchain verified on Ubuntu 24.04: GCC 13.3, CMake 3.28, Ninja 1.11. Clang 20 with libstdc++ 14
+(`g++-14`, `libstdc++-14-dev` installed next to `clang-20`) builds and passes the full suite; the CI Clang
+job uses that. Clang 18 + libc++ 18 does not provide `std::stop_token` / `std::move_only_function`, and
+Clang 18 + libstdc++ 13 does not expose `std::expected` (see Process README). Clang 20 + libc++ 20 also lacks
+`std::move_only_function`, so libc++ is not used. The repository requires **CMake ≥ 3.23** (`CMakePresets.json` declares
 3.21, which is lower than what the root `CMakeLists.txt` actually needs).
 
 ```sh
@@ -218,7 +220,7 @@ by building and running as described under *Working rules*.
    `HOMEPAGE_URL "https://github.com/OWNER/TK4CPP"`; `THIRD_PARTY_NOTICES.md` now has spdlog and libzip (2026-12-09);
    the `OWNER` placeholder is still open. The version is now 1.7.0 (`project()` in the root `CMakeLists.txt`). The docs workflow publishes to
    `gh-pages`; GitHub Pages must be set to deploy from that branch once.
-9. **Unverified:** Windows, macOS, Clang, `TK4CPP_CXX_STANDARD=20`, sanitizer builds
+9. **Unverified:** Windows, macOS, `TK4CPP_CXX_STANDARD=20`, sanitizer builds
    (`TK4CPP_PROCESS_SANITIZE`), the Doxygen builds, the `msvc` and `debug-clang` presets, the `Logging` and `Process`
    standalone builds. Zip is verified on Linux only, with libzip 1.12.1 built from `3rdParty/libzip` (see the table below);
    other libzip versions are not verified.
@@ -258,6 +260,9 @@ by building and running as described under *Working rules*.
 | JWT on `TK4CPP::Crypto`, ASan+UBSan (RelWithDebInfo, static) | 45 of 45 JWT tests pass, 5 skipped, 0 sanitizer reports, 0 leaks |
 | JWT on `TK4CPP::Crypto`, install (both and static-only) + consumer `find_package(TK4CPP COMPONENTS JWT)` | configures, links and produces a valid HS256 token in both variants |
 | DB 1.5.1 (branch `feature/db-io`, 2026-12-09): full configuration, Debug, `-Werror`, GCC 13.3, Ninja | ctest 364 of 364 pass; TinyXML2 344 of 344; CSV only 213 of 213; DB only 118 of 118; shared Logging + Process 32 of 32 |
+| Full suite, Clang 20 + libstdc++ 14, Release, `-Werror`, tests ON (the CI Clang job, 2026-12-26) | build OK, 0 warnings; ctest 613 of 613 pass |
+| Full suite, GCC 13.3, Release, `-Werror`, tests ON (the CI GCC job, 2026-12-26) | build OK; ctest 613 of 613 pass (some cases skipped by the environment, e.g. cgroup and `CAP_IPC_LOCK` checks) |
+| Balanced profile (Release, `-O2`, sections GC), Clang 20, LTO off | build OK; ctest 613 of 613 pass. Clang with LTO does not link (see `release.yml`) |
 | Installed package + consumer project | `TK4CPP::Encode` via `find_package(TK4CPP COMPONENTS Utility Encode Thread)` builds and runs; Logging/Process/Zip need the `*_DIR` workaround (2026-10-23, not re-run) |
 
 ## Tips for common tasks
