@@ -7,6 +7,8 @@ Cross-platform child-process execution for C++23. No third-party dependencies, n
 | Linux / macOS / *BSD | `posix_spawn` (fork/exec fallback) | process group | `SIGTERM` → `SIGKILL` |
 | Windows | `CreateProcessW` + explicit handle list | Job Object | `WM_CLOSE` → `TerminateJobObject` |
 
+On POSIX systems other than Linux, `identity()`, `probe()` and `start_detached()` need `/proc` to capture the process identity, so they return `ErrorCode::Unsupported`. Argument validation (for example an empty executable name) still returns `ErrorCode::InvalidArgument`.
+
 ## Features
 
 - `std::expected<T, Error>` API with typed `ErrorCode` (not found, permission, bad cwd, ...). A child that exits non-zero is *not* an error.

@@ -265,6 +265,7 @@ by building and running as described under *Working rules*.
 | Full suite, Clang 20 + libstdc++ 14, Release, `-Werror`, tests ON (the CI Clang job, 2026-12-26) | build OK, 0 warnings; ctest 613 of 613 pass |
 | Full suite, GCC 13.3, Release, `-Werror`, tests ON (the CI GCC job, 2026-12-26) | build OK; ctest 613 of 613 pass (some cases skipped by the environment, e.g. cgroup and `CAP_IPC_LOCK` checks) |
 | Balanced profile (Release, `-O2`, sections GC), Clang 20, LTO off | build OK; ctest 613 of 613 pass. Clang with LTO does not link (see `release.yml`) |
+| Process on non-Linux POSIX (macOS CI, 2026-12-26): `identity()`, `probe()` and `start_detached()` need `/proc`; their tests skip with that reason. Argument validation (empty executable) is InvalidArgument everywhere |
 | Installed package + consumer project | `TK4CPP::Encode` via `find_package(TK4CPP COMPONENTS Utility Encode Thread)` builds and runs; Logging/Process/Zip need the `*_DIR` workaround (2026-10-23, not re-run) |
 
 ## Tips for common tasks

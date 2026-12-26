@@ -1409,13 +1409,14 @@ void (*g_detach_before_go_hook)(long long) = nullptr;
 Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
                                                   const std::vector<std::string>& arguments,
                                                   const DetachOptions& options) {
+    // Argument validation comes first, so an invalid name gives InvalidArgument on every platform.
+    if (executable.empty() || executable.find('\0') != std::string::npos)
+        return fail(ErrorCode::InvalidArgument, 0, "start_detached: empty or invalid executable name");
 #if !defined(__linux__)
     (void)arguments;
     (void)options;
     return fail(ErrorCode::Unsupported, 0, "start_detached needs /proc to capture the identity: '" + executable + "'");
 #else
-    if (executable.empty() || executable.find('\0') != std::string::npos)
-        return fail(ErrorCode::InvalidArgument, 0, "start_detached: empty or invalid executable name");
     auto path = resolve_executable(executable);
     if (!path) return std::unexpected(path.error());
 
