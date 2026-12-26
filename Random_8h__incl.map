@@ -1,0 +1,20 @@
+<map id="modules/Crypto/include/TK4CPP/Crypto/Random.h" name="modules/Crypto/include/TK4CPP/Crypto/Random.h">
+<area shape="rect" id="Node000001" title="Cryptographically secure random bytes." alt="" coords="127,5,320,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,93,76,119"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="181,48,81,90,79,85,179,43"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="101,93,167,119"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="203,48,159,86,156,82,200,44"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="192,93,255,119"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="226,46,226,79,221,79,221,46"/>
+<area shape="rect" id="Node000005" href="$Crypto_2include_2TK4CPP_2Crypto_2Error_8h.html" title="Error type shared by every TK4CPP::Crypto operation." alt="" coords="279,93,445,119"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="258,43,331,84,328,89,255,48"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="435,167,612,192"/>
+<area shape="poly" id="edge9_Node000001_Node000009" title=" " alt="" coords="321,38,391,58,426,73,458,91,490,121,513,153,508,156,486,124,455,95,423,77,389,63,320,43"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="123,167,206,192"/>
+<area shape="poly" id="edge5_Node000005_Node000006" title=" " alt="" coords="331,121,211,164,209,159,329,116"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="230,167,289,192"/>
+<area shape="poly" id="edge6_Node000005_Node000007" title=" " alt="" coords="347,121,289,161,286,156,344,116"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="313,167,411,192"/>
+<area shape="poly" id="edge7_Node000005_Node000008" title=" " alt="" coords="365,119,365,153,359,153,359,119"/>
+<area shape="poly" id="edge8_Node000005_Node000009" title=" " alt="" coords="389,116,486,159,483,163,387,121"/>
+</map>

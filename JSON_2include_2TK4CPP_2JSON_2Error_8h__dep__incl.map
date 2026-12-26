@@ -1,0 +1,10 @@
+<map id="modules/JSON/include/TK4CPP/JSON/Error.h" name="modules/JSON/include/TK4CPP/JSON/Error.h">
+<area shape="rect" id="Node000001" title="Error type and result alias shared by the TK4CPP::JSON module." alt="" coords="56,5,221,45"/>
+<area shape="rect" id="Node000002" href="$Json_8h.html" title="Parsing and serialization of JSON text with the backend selected at build time." alt="" coords="56,181,221,221"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="121,58,107,94,104,113,107,133,116,158,128,180,123,182,111,160,101,134,98,113,101,93,117,56"/>
+<area shape="rect" id="Node000004" href="$JSON_2include_2TK4CPP_2JSON_2Value_8h.html" title="Backend&#45;independent JSON value type." alt="" coords="116,93,281,133"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="162,55,188,92,183,95,158,58"/>
+<area shape="rect" id="Node000003" href="$JsonDocument_8h.html" title="Record document in JSON: a top&#45;level array with one object per record, each member a column." alt="" coords="5,269,272,309"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="141,235,141,269,136,269,136,235"/>
+<area shape="poly" id="edge4_Node000004_Node000002" title=" " alt="" coords="180,146,154,183,150,180,175,143"/>
+</map>

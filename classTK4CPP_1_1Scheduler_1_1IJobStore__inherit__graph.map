@@ -1,0 +1,7 @@
+<map id="TK4CPP::Scheduler::IJobStore" name="TK4CPP::Scheduler::IJobStore">
+<area shape="rect" id="Node000001" title="Persistence backend of the scheduler." alt="" coords="93,5,245,45"/>
+<area shape="rect" id="Node000002" href="$classTK4CPP_1_1Scheduler_1_1RamJobStore.html" title="Volatile store: nothing survives the process." alt="" coords="5,93,157,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="142,57,103,95,99,91,138,53"/>
+<area shape="rect" id="Node000003" href="$classTK4CPP_1_1Scheduler_1_1SqliteJobStore.html" title="SQLite&#45;backed store: WAL journal, synchronous=FULL, foreign keys on." alt="" coords="181,93,333,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="201,53,240,91,236,95,197,57"/>
+</map>

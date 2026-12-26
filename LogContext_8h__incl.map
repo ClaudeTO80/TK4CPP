@@ -1,0 +1,60 @@
+<map id="modules/Logging/include/TK4CPP/Logging/LogContext.h" name="modules/Logging/include/TK4CPP/Logging/LogContext.h">
+<area shape="rect" id="Node000001" title="Scope&#45;based begin/end logging with elapsed time." alt="" coords="1577,5,1799,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,313,72,339"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="1577,31,1206,39,969,48,723,61,489,79,286,103,203,117,135,132,84,150,54,169,43,182,36,198,29,234,30,269,35,300,30,301,25,270,24,233,31,197,39,180,50,165,82,145,133,127,202,111,286,97,489,74,723,56,969,43,1206,34,1577,25"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="1180,240,1257,265"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="1698,45,1707,77,1713,116,1710,157,1703,177,1691,194,1669,206,1629,216,1514,232,1271,251,1271,246,1513,227,1628,210,1667,201,1688,190,1698,174,1705,156,1708,116,1702,78,1693,47"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="1803,93,1927,119"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="1732,43,1828,85,1826,90,1729,48"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="796,313,855,339"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="1705,44,1719,67,1729,93,1731,120,1728,152,1717,193,1688,216,1651,235,1606,252,1555,266,1437,290,1307,306,1175,317,1052,323,868,327,868,322,1051,318,1175,312,1306,301,1436,284,1554,261,1605,247,1649,230,1686,211,1712,191,1723,151,1726,120,1724,94,1714,69,1701,47"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="1579,167,1677,192"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="1683,47,1640,155,1635,153,1678,45"/>
+<area shape="rect" id="Node000007" href="$LogManager_8h.html" title="Process&#45;wide entry point of the logging module." alt="" coords="793,93,1015,119"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="1577,40,1030,95,1029,90,1577,35"/>
+<area shape="poly" id="edge8_Node000007_Node000003" title=" " alt="" coords="993,116,1065,134,1101,147,1136,164,1175,194,1204,227,1200,230,1171,198,1133,169,1099,152,1063,139,992,121"/>
+<area shape="poly" id="edge11_Node000007_Node000005" title=" " alt="" coords="995,116,1046,134,1071,148,1092,165,1115,189,1130,214,1133,240,1119,267,1102,281,1077,292,1009,309,934,319,869,325,868,320,934,314,1008,304,1075,287,1099,276,1115,264,1127,239,1125,215,1111,192,1089,169,1068,152,1044,139,993,121"/>
+<area shape="poly" id="edge12_Node000007_Node000006" title=" " alt="" coords="1016,111,1264,130,1565,164,1565,169,1263,136,1015,117"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="186,313,273,339"/>
+<area shape="poly" id="edge7_Node000007_Node000008" title=" " alt="" coords="793,110,595,112,368,120,263,128,173,138,106,152,84,160,71,168,60,187,61,206,71,226,89,244,139,279,190,305,188,310,136,283,86,249,67,229,56,208,55,186,67,165,82,155,105,147,172,133,262,123,368,115,595,107,793,104"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="1204,167,1268,192"/>
+<area shape="poly" id="edge9_Node000007_Node000009" title=" " alt="" coords="960,116,1186,164,1191,165,1190,170,1185,169,958,121"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="1292,167,1407,192"/>
+<area shape="poly" id="edge10_Node000007_Node000010" title=" " alt="" coords="977,116,1279,164,1278,169,976,121"/>
+<area shape="rect" id="Node000011" title=" " alt="" coords="1431,167,1555,192"/>
+<area shape="poly" id="edge13_Node000007_Node000011" title=" " alt="" coords="1013,116,1418,164,1417,169,1012,121"/>
+<area shape="rect" id="Node000012" title=" " alt="" coords="674,240,737,265"/>
+<area shape="poly" id="edge14_Node000007_Node000012" title=" " alt="" coords="894,121,857,155,810,194,741,236,739,231,806,190,854,151,890,117"/>
+<area shape="rect" id="Node000013" title=" " alt="" coords="82,167,153,192"/>
+<area shape="poly" id="edge15_Node000007_Node000013" title=" " alt="" coords="793,113,512,130,341,146,167,169,166,164,340,141,511,125,792,108"/>
+<area shape="rect" id="Node000014" title=" " alt="" coords="177,167,298,192"/>
+<area shape="poly" id="edge16_Node000007_Node000014" title=" " alt="" coords="793,119,575,140,312,169,312,164,574,135,792,114"/>
+<area shape="rect" id="Node000015" title=" " alt="" coords="322,167,446,192"/>
+<area shape="poly" id="edge17_Node000007_Node000015" title=" " alt="" coords="819,121,466,169,460,170,459,165,465,164,819,116"/>
+<area shape="rect" id="Node000016" href="$LogConfig_8h.html" title="Declarative configuration of the logging system." alt="" coords="871,167,1078,192"/>
+<area shape="poly" id="edge18_Node000007_Node000016" title=" " alt="" coords="918,117,956,155,952,159,914,121"/>
+<area shape="rect" id="Node000019" href="$LogLevel_8h.html" title="Severity levels used by the TK4CPP logging module." alt="" coords="459,313,661,339"/>
+<area shape="poly" id="edge25_Node000007_Node000019" title=" " alt="" coords="793,114,723,120,654,131,597,147,576,157,562,168,553,183,546,199,543,235,546,270,554,300,549,301,541,271,537,235,541,198,548,181,558,165,573,152,595,142,653,126,722,115,792,109"/>
+<area shape="rect" id="Node000020" href="$LogNotification_8h.html" title="Value types delivered to log observers." alt="" coords="255,240,497,265"/>
+<area shape="poly" id="edge26_Node000007_Node000020" title=" " alt="" coords="793,115,659,133,587,148,517,169,454,200,403,234,400,230,451,195,515,164,585,143,658,127,792,110"/>
+<area shape="rect" id="Node000022" href="$LogObserver_8h.html" title="RAII helper to subscribe callbacks to the log stream." alt="" coords="572,167,796,192"/>
+<area shape="poly" id="edge32_Node000007_Node000022" title=" " alt="" coords="869,121,733,165,732,160,868,116"/>
+<area shape="poly" id="edge20_Node000016_Node000003" title=" " alt="" coords="1015,189,1168,234,1166,239,1013,195"/>
+<area shape="poly" id="edge21_Node000016_Node000005" title=" " alt="" coords="932,195,891,213,871,226,854,242,838,270,831,300,825,299,833,268,850,238,868,222,888,208,930,190"/>
+<area shape="poly" id="edge22_Node000016_Node000012" title=" " alt="" coords="932,195,751,242,749,237,931,189"/>
+<area shape="rect" id="Node000017" title=" " alt="" coords="863,240,934,265"/>
+<area shape="poly" id="edge19_Node000016_Node000017" title=" " alt="" coords="964,194,923,232,919,229,961,190"/>
+<area shape="rect" id="Node000018" title=" " alt="" coords="959,240,1105,265"/>
+<area shape="poly" id="edge23_Node000016_Node000018" title=" " alt="" coords="986,191,1016,227,1012,231,982,194"/>
+<area shape="poly" id="edge24_Node000016_Node000019" title=" " alt="" coords="947,195,750,268,612,312,611,307,748,263,945,190"/>
+<area shape="poly" id="edge27_Node000020_Node000002" title=" " alt="" coords="322,268,86,317,85,312,321,263"/>
+<area shape="poly" id="edge30_Node000020_Node000005" title=" " alt="" coords="449,263,783,315,782,321,448,268"/>
+<area shape="poly" id="edge29_Node000020_Node000008" title=" " alt="" coords="354,268,267,310,264,305,351,263"/>
+<area shape="poly" id="edge31_Node000020_Node000019" title=" " alt="" coords="407,263,518,306,516,311,405,268"/>
+<area shape="rect" id="Node000021" title=" " alt="" coords="343,313,409,339"/>
+<area shape="poly" id="edge28_Node000020_Node000021" title=" " alt="" coords="379,266,379,300,373,300,373,266"/>
+<area shape="poly" id="edge33_Node000022_Node000005" title=" " alt="" coords="678,193,662,228,659,247,665,264,689,288,719,304,752,314,783,320,782,325,751,319,717,309,686,292,660,267,654,247,656,226,673,191"/>
+<area shape="poly" id="edge34_Node000022_Node000012" title=" " alt="" coords="690,192,701,226,695,228,685,193"/>
+<area shape="poly" id="edge35_Node000022_Node000019" title=" " alt="" coords="671,194,619,242,576,303,571,300,615,238,667,190"/>
+<area shape="poly" id="edge36_Node000022_Node000020" title=" " alt="" coords="635,195,439,240,438,234,634,189"/>
+</map>

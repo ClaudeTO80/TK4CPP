@@ -1,0 +1,26 @@
+var classTK4CPP_1_1JWT_1_1JWTHandler =
+[
+    [ "addSigningKey", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a1c7987e2f8884bae106df24840775f62", null ],
+    [ "addSigningKey", "classTK4CPP_1_1JWT_1_1JWTHandler.html#ade0b83e2747106e66789784e039f94b7", null ],
+    [ "addSigningKeyFromFile", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a92485f41c7744b7c6f5c717112465392", null ],
+    [ "clearSecretKey", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a99e7e320235d153f6648d99d0582a892", null ],
+    [ "create", "classTK4CPP_1_1JWT_1_1JWTHandler.html#af6131365525f3011525f74d6ccacbb6e", null ],
+    [ "create", "classTK4CPP_1_1JWT_1_1JWTHandler.html#ad60b07fe0e3e917e87872ec4b6e0b1c5", null ],
+    [ "deriveSecretKey", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a2e3fc06f66e4fb966e6814708f1fa199", null ],
+    [ "generateSecretKey", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a7722de0fa4908b4d06bca168e186b3d9", null ],
+    [ "getUser", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a27afafbf464927a1915ce2fb0819052f", null ],
+    [ "hasSecretKey", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a0192d6ae06f4a9f5bcc7ec246d6a7c80", null ],
+    [ "isSigningKeyLocked", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a92cb1ace833ead4735ce875e9807b2fe", null ],
+    [ "keyMemoryPolicy", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a6b9c41d525e21f258e1c1668172cc02a", null ],
+    [ "removeSigningKey", "classTK4CPP_1_1JWT_1_1JWTHandler.html#aa1bbaec6072a4217105df9c9d0bfb0a2", null ],
+    [ "setKeyMemoryPolicy", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a6404ebab7eb52048adcba423751bb012", null ],
+    [ "setSecretKey", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a8155536fdef313d7e4028f2d3c92084b", null ],
+    [ "setSecretKey", "classTK4CPP_1_1JWT_1_1JWTHandler.html#ab0e36880112a07ed0896a92fd3ef9fd5", null ],
+    [ "setSecretKeyFromFile", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a53298ac181f196294ed2f29f3437884d", null ],
+    [ "setTokenDuration", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a43b5b117e05189604fc96e23f5efa5a1", null ],
+    [ "validate", "classTK4CPP_1_1JWT_1_1JWTHandler.html#abe60def57320cbf3b03674ba0972cd9e", null ],
+    [ "validate", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a6657de5e521908debea791ec37901c21", null ],
+    [ "validate", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a3a5e63795b51ed784f3849e4b45e5d85", null ],
+    [ "validate", "classTK4CPP_1_1JWT_1_1JWTHandler.html#afc811ae1e150168d3f62d8b6663a2570", null ],
+    [ "minSecretKeyBytes", "classTK4CPP_1_1JWT_1_1JWTHandler.html#a9fc3d9c6cc4b29073623f8f696e7561f", null ]
+];

@@ -1,0 +1,15 @@
+<map id="modules/Logging/include/TK4CPP/Logging/LogNotification.h" name="modules/Logging/include/TK4CPP/Logging/LogNotification.h">
+<area shape="rect" id="Node000001" title="Value types delivered to log observers." alt="" coords="5,5,251,45"/>
+<area shape="rect" id="Node000002" href="$LogLayer_8h.html" title="Umbrella header of the logging module, with the logging macros." alt="" coords="27,357,232,397"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="111,58,80,114,66,148,56,182,50,218,51,247,59,275,74,308,91,334,110,355,106,359,87,337,70,311,54,276,46,247,45,218,51,181,61,146,75,112,106,56"/>
+<area shape="rect" id="Node000003" href="$LogManager_8h.html" title="Process&#45;wide entry point of the logging module." alt="" coords="65,181,292,221"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="137,58,156,133,173,180,168,182,151,134,132,59"/>
+<area shape="rect" id="Node000005" href="$LogObserver_8h.html" title="RAII helper to subscribe callbacks to the log stream." alt="" coords="166,93,394,133"/>
+<area shape="poly" id="edge6_Node000001_Node000005" title=" " alt="" coords="175,50,248,91,245,96,172,54"/>
+<area shape="poly" id="edge5_Node000003_Node000002" title=" " alt="" coords="124,231,101,248,84,270,79,293,85,315,97,337,112,355,108,359,93,340,80,317,74,293,79,268,97,244,120,226"/>
+<area shape="rect" id="Node000004" href="$LogContext_8h.html" title="Scope&#45;based begin/end logging with elapsed time." alt="" coords="93,269,315,309"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="191,234,201,268,196,270,186,235"/>
+<area shape="poly" id="edge4_Node000004_Node000002" title=" " alt="" coords="180,322,148,359,144,355,176,318"/>
+<area shape="poly" id="edge7_Node000005_Node000002" title=" " alt="" coords="304,144,324,180,340,223,344,246,344,269,339,291,329,311,309,332,286,348,233,368,231,363,283,343,306,328,324,308,334,289,339,268,338,247,334,225,319,182,299,147"/>
+<area shape="poly" id="edge8_Node000005_Node000003" title=" " alt="" coords="249,144,203,183,199,179,245,140"/>
+</map>

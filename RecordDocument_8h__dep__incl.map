@@ -1,0 +1,9 @@
+<map id="modules/DB/include/TK4CPP/DB/RecordDocument.h" name="modules/DB/include/TK4CPP/DB/RecordDocument.h">
+<area shape="rect" id="Node000001" title="Base class of the record documents (CSV, JSON, XML): a format&#45;neutral list of records that can be rea..." alt="" coords="313,5,539,45"/>
+<area shape="rect" id="Node000002" href="$CsvDocument_8h.html" title="Record document in CSV: a header row names the columns, every cell is text, and the hints of ImportOp..." alt="" coords="5,93,268,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="350,52,201,96,199,91,349,47"/>
+<area shape="rect" id="Node000003" href="$JsonDocument_8h.html" title="Record document in JSON: a top&#45;level array with one object per record, each member a column." alt="" coords="293,93,559,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="429,59,429,93,423,93,423,59"/>
+<area shape="rect" id="Node000004" href="$XmlDocument_8h.html" title="Record document in XML: a root element with one child element per record, and each child element of a..." alt="" coords="584,93,849,133"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="503,47,654,91,652,96,502,52"/>
+</map>

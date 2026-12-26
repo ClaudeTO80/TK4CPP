@@ -1,0 +1,10 @@
+<map id="modules/Thread/include/TK4CPP/ThreadPool/ThreadPool.h" name="modules/Thread/include/TK4CPP/ThreadPool/ThreadPool.h">
+<area shape="rect" id="Node000001" title="Dynamic, prioritised thread pool with event notifications." alt="" coords="204,5,447,45"/>
+<area shape="rect" id="Node000002" href="$ThreadPoolAdapter_8h.html" title="IExecutor implementation that runs scheduler jobs on a TK4CPP::TP::ThreadPool." alt="" coords="5,93,288,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="275,54,187,96,185,91,273,49"/>
+<area shape="rect" id="Node000003" href="$Observers_8h.html" title="Ready&#45;made observers: MetricsCollector, RetryHandler, FileLogger." alt="" coords="287,181,521,221"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="332,59,340,95,353,132,369,158,387,179,383,183,365,161,348,135,334,97,327,60"/>
+<area shape="rect" id="Node000004" href="$PoolLogger_8h.html" title="Observer that prints pool events to streams or to a user supplied sink." alt="" coords="363,93,603,133"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="373,50,449,91,447,96,371,54"/>
+<area shape="poly" id="edge4_Node000004_Node000003" title=" " alt="" coords="458,145,423,183,419,179,454,142"/>
+</map>

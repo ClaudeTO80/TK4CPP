@@ -1,0 +1,5 @@
+<map id="TK4CPP::TP::PoolShutdownEvent" name="TK4CPP::TP::PoolShutdownEvent">
+<area shape="rect" id="Node000001" title="shutdown() completed (all workers joined)." alt="" coords="5,79,201,119"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1TP_1_1PoolEvent.html" title="Base of pool events." alt="" coords="19,5,188,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="106,44,106,79,101,79,101,44"/>
+</map>

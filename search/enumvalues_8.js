@@ -1,0 +1,28 @@
+var searchData=
+[
+  ['iec_0',['Iec',['../namespaceTK4CPP_1_1Utility.html#a817ed4b0c30df29af2bd0b3b3aa3dc03a1ee31a502dd750b09332b03c5cedb5eb',1,'TK4CPP::Utility']]],
+  ['indexoutofrange_1',['IndexOutOfRange',['../namespaceTK4CPP_1_1JSON.html#aea3dc6ba5ed5acfd363e0428b35d9f95a6104e7105691c4e5eb8246e2a1e6f9c2',1,'TK4CPP::JSON']]],
+  ['info_2',['info',['../classTK4CPP_1_1Utility_1_1FolderHandler.html#a5053c45af526938ae2f5c6f5112a0fa9a4059b0251f66a18cb56f544728796875',1,'TK4CPP::Utility::FolderHandler::Info'],['../namespaceTK4CPP_1_1Logging.html#ad3a5d3e0901124fb87aac4b896dd5ce9a4059b0251f66a18cb56f544728796875',1,'TK4CPP::Logging::Info']]],
+  ['inherit_3',['Inherit',['../namespaceTK4CPP_1_1Process.html#aeb9fc42aa75af34195cf6a92765da99eac49484faf79e2388b580e49444d6ac11',1,'TK4CPP::Process']]],
+  ['initialized_4',['Initialized',['../classTK4CPP_1_1Logging_1_1LogSystemNotification.html#a4fe1a7a87d739bf03f90905980c3f980a59d87a4758a9d35fbaf6b204341bb399',1,'TK4CPP::Logging::LogSystemNotification']]],
+  ['insecurefile_5',['InsecureFile',['../namespaceTK4CPP_1_1JWT.html#af0470243ddc4050f38b05f2fa6551cd3a0bd63fef6c65e00a814d1d900ea59c91',1,'TK4CPP::JWT']]],
+  ['integer_6',['integer',['../classTK4CPP_1_1JSON_1_1Value.html#a20671ad2330728376cca16a8526c3e8daa0faef0851b4294c06f2b94bb1cb2044',1,'TK4CPP::JSON::Value::Integer'],['../namespaceTK4CPP_1_1DB.html#a9b580669d69800809ca2f65c5a983d03aa0faef0851b4294c06f2b94bb1cb2044',1,'TK4CPP::DB::Integer']]],
+  ['internalfailure_7',['InternalFailure',['../namespaceTK4CPP_1_1JWT.html#af325f19ea55e0694888f70c6bad85200aa247b21f40c7c83496ed67cc742c2524',1,'TK4CPP::JWT']]],
+  ['invalidargument_8',['invalidargument',['../namespaceTK4CPP_1_1DB.html#a3092fa21aca242481efcc95f4dd86067a253ca7dd096ee0956cccee4d376cab8b',1,'TK4CPP::DB::InvalidArgument'],['../namespaceTK4CPP_1_1Process.html#abb0453a8c75b85dab4eedccc9b9292f9a253ca7dd096ee0956cccee4d376cab8b',1,'TK4CPP::Process::InvalidArgument'],['../namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8a253ca7dd096ee0956cccee4d376cab8b',1,'TK4CPP::Scheduler::InvalidArgument']]],
+  ['invalidcharacter_9',['InvalidCharacter',['../namespaceTK4CPP_1_1Encode.html#a47ba16b39d9e0b05f2ade0be45e903eea2de55882a40b70aee40d05cf973b0699',1,'TK4CPP::Encode']]],
+  ['invalidconfig_10',['InvalidConfig',['../structTK4CPP_1_1Logging_1_1LogError.html#a8cd6ee7de8d579d9443c18664fe0ea76a636bc5ca1e0ceb3e4c67067618d7ae09',1,'TK4CPP::Logging::LogError']]],
+  ['invalidconfiguration_11',['InvalidConfiguration',['../namespaceTK4CPP_1_1JWT.html#af325f19ea55e0694888f70c6bad85200af237deac1e85c65673a7bba9093bca7e',1,'TK4CPP::JWT']]],
+  ['invalidcredentials_12',['InvalidCredentials',['../namespaceTK4CPP_1_1JWT.html#af325f19ea55e0694888f70c6bad85200a3121e825c13ba377fb5adb741201c401',1,'TK4CPP::JWT']]],
+  ['invalidcron_13',['InvalidCron',['../namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8ad8aee6484badb1725d5f020f553a9556',1,'TK4CPP::Scheduler']]],
+  ['invalidformat_14',['InvalidFormat',['../namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56ade236a235b4e8ffc9141676624753b2d',1,'TK4CPP::Crypto']]],
+  ['invalidheader_15',['InvalidHeader',['../namespaceTK4CPP_1_1CSV.html#aa19fee8c779c8007dbbd5e7fdd22214eae39ad990effe3b4cd951b6ae7c642b66',1,'TK4CPP::CSV']]],
+  ['invalidkey_16',['invalidkey',['../namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56a0011e5adf86cf2b7dbc981fa5124af1b',1,'TK4CPP::Crypto::InvalidKey'],['../namespaceTK4CPP_1_1JWT.html#af325f19ea55e0694888f70c6bad85200a0011e5adf86cf2b7dbc981fa5124af1b',1,'TK4CPP::JWT::InvalidKey']]],
+  ['invalidkeyid_17',['InvalidKeyId',['../namespaceTK4CPP_1_1JWT.html#af0470243ddc4050f38b05f2fa6551cd3a078fa8ae26fe3f7097ee9ed35f106671',1,'TK4CPP::JWT']]],
+  ['invalidlength_18',['invalidlength',['../namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56a7410e53743c7518114372aa891b76615',1,'TK4CPP::Crypto::InvalidLength'],['../namespaceTK4CPP_1_1JWT.html#af0470243ddc4050f38b05f2fa6551cd3a7410e53743c7518114372aa891b76615',1,'TK4CPP::JWT::InvalidLength'],['../namespaceTK4CPP_1_1Encode.html#a47ba16b39d9e0b05f2ade0be45e903eea7410e53743c7518114372aa891b76615',1,'TK4CPP::Encode::InvalidLength']]],
+  ['invalidpadding_19',['InvalidPadding',['../namespaceTK4CPP_1_1Encode.html#a47ba16b39d9e0b05f2ade0be45e903eea3a8e078f4d6ca167d259b1dd793a6327',1,'TK4CPP::Encode']]],
+  ['invalidpercentencoding_20',['InvalidPercentEncoding',['../namespaceTK4CPP_1_1Encode.html#a47ba16b39d9e0b05f2ade0be45e903eeab1242744b6a44278384533fc7a86cd7d',1,'TK4CPP::Encode']]],
+  ['invalidsignature_21',['InvalidSignature',['../namespaceTK4CPP_1_1JWT.html#af325f19ea55e0694888f70c6bad85200a351caf723532f9ba7a371b5dfa868eed',1,'TK4CPP::JWT']]],
+  ['invalidstate_22',['invalidstate',['../namespaceTK4CPP_1_1Crypto.html#abe3757c09482441c8a7b49ed88664d56aedf260198e4d75d1cb3c7588f7380120',1,'TK4CPP::Crypto::InvalidState'],['../namespaceTK4CPP_1_1Process.html#abb0453a8c75b85dab4eedccc9b9292f9aedf260198e4d75d1cb3c7588f7380120',1,'TK4CPP::Process::InvalidState'],['../namespaceTK4CPP_1_1Scheduler.html#a4562dee7b0956f6ea896d43efa4c5cd8aedf260198e4d75d1cb3c7588f7380120',1,'TK4CPP::Scheduler::InvalidState']]],
+  ['invalidtask_23',['InvalidTask',['../namespaceTK4CPP_1_1TP.html#a9e1c4fb2c3af2985b5a5d7bb9c7c51b1ad0b4ab5393aa59643bcb6fca74d9b28d',1,'TK4CPP::TP']]],
+  ['ioerror_24',['ioerror',['../namespaceTK4CPP_1_1Encode.html#a47ba16b39d9e0b05f2ade0be45e903eeaf05cfcbf5123775f7c73e520a8d861e1',1,'TK4CPP::Encode::IoError'],['../namespaceTK4CPP_1_1CSV.html#aa19fee8c779c8007dbbd5e7fdd22214eaf05cfcbf5123775f7c73e520a8d861e1',1,'TK4CPP::CSV::IoError'],['../namespaceTK4CPP_1_1DB.html#a3092fa21aca242481efcc95f4dd86067af05cfcbf5123775f7c73e520a8d861e1',1,'TK4CPP::DB::IoError']]]
+];
