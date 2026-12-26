@@ -1,11 +1,12 @@
 # One GoogleTest executable for the whole module (core + ThreadPool adapter).
+set(_scheduler_test_sources test_cron.cpp test_store.cpp test_scheduler.cpp test_threadpool_adapter.cpp)
+if(NOT WIN32)
+    # The persistence tests fork and SIGKILL a helper process (POSIX only), so they are not built on Windows.
+    list(APPEND _scheduler_test_sources test_persistence.cpp)
+endif()
 tk4cpp_add_tests(
     MODULE  Scheduler
-    SOURCES test_cron.cpp
-            test_store.cpp
-            test_scheduler.cpp
-            test_persistence.cpp
-            test_threadpool_adapter.cpp
+    SOURCES ${_scheduler_test_sources}
     LINK    Threads::Threads
 )
 
