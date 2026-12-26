@@ -167,3 +167,15 @@ Still open:
     while jwt-cpp's picojson does (it is defined by `jwt.h`). The module no longer includes it, so no conflict is known
     today, but any other program that includes jwt-cpp's picojson together with the JSON backend has the same hazard.
     *Closing criterion:* either a single picojson definition shared by both, or a documented rule and a check in CMake.
+
+## Integrazione con Opti++ (Fase 10, 2026-12-26)
+
+Origine: voci 126–131 di `doc/status/TODO.md` di Opti++. Verificato sul branch `feat/opti-external-integration`, GCC 13.3 Debug, `-Werror`, static.
+
+24. ~~**Process: directory e ambiente per esecuzioni concorrenti.**~~ Closed: 8 thread × 20 processi, ciascuno nella propria `working_directory` con una variabile d'ambiente propria, senza scambi di output (`concurrent_runs_keep_working_directory_and_environment_apart`).
+25. ~~**Process: output su file senza cattura in RAM.**~~ Closed: 32 MB su `stdout_filepath` con `max_capture_bytes = 0` (`large_stdout_goes_to_file_without_ram_capture`).
+26. ~~**Process: albero di processi al timeout.**~~ Closed, with a fix. Found: un discendente che chiama `setsid()` esce dal process group e `killpg()` non lo raggiunge; sopravviveva al timeout. Fix (`ProcessPosix.cpp`, Linux): prima di SIGTERM/SIGKILL si legge l'albero dei discendenti da `/proc/<pid>/stat` e si segnalano anche quelli. Test `timeout_kills_descendant_that_left_the_group`: senza il fix fallisce, con il fix passa.
+    - *Limite residuo:* un discendente il cui genitore è già uscito è stato riadottato da init (o da un subreaper) e non si trova dall'albero. Su Linux con cgroup v2 la rimozione è affidabile (`cgroup.kill`), ma questo host non ha cgroup v2 unificato, quindi non verificato qui. Su macOS e Windows il fix non c'è.
+27. ~~**Process: sanitizer.**~~ Closed for Linux: `process_tests` con ASan + UBSan, Debug, GCC 13.3: nessun report.
+28. ~~**Utility: directory temporanea RAII.**~~ Closed: `TK4CPP::Utility::TempDirectory` (`Utility/TempDirectory.hpp`), creazione atomica con nome casuale, rimozione senza seguire i link simbolici, `keep()` per conservare le directory dei campioni falliti. Test `TempDirectory.*` (5 casi, incluso creazione concorrente di 1000 directory). Header-only.
+29. ⬜ **Thread: task che ignora `stop_token`.** `shutdownNow()` attende i task in esecuzione: un task non cooperativo blocca il pool. Verificato solo il caso cooperativo (`shutdown_now_discards_queue_and_stops_running`). *Criterio di chiusura:* decidere se `shutdownNow()` deve avere un limite di attesa, oppure documentare il contratto e lasciare la responsabilità a chi chiama. Opti++ non dipende da questo perché i programmi esterni usano il timeout di `Process`.
