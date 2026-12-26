@@ -1026,6 +1026,9 @@ namespace detail {
 Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
                                                   const std::vector<std::string>& arguments,
                                                   const DetachOptions& options) {
+    // Same rule as the POSIX back-end: an empty or NUL-containing executable is InvalidArgument.
+    if (executable.empty() || executable.find('\0') != std::string::npos)
+        return fail(ErrorCode::InvalidArgument, 0, "start_detached: empty or invalid executable name");
     // ---- resolve and convert, as Process::Impl::platform_start() does ---------------------------
     auto exe_w = to_wide(executable, "Executable path");
     if (!exe_w) return std::unexpected(exe_w.error());

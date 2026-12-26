@@ -41,6 +41,10 @@ set(WITH_BOOST            OFF   CACHE BOOL   "Soci Boost support" FORCE)
 function(_tk4cpp_add_vendored_soci)
     set(BUILD_SHARED_LIBS OFF)
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    # Soci enables LTO in Release when the compiler supports it. Clang then produces LLVM bitcode archives,
+    # which the default system linker cannot read ("file format not recognized") when libTK4CPP_DB is linked.
+    # GCC objects are unaffected. The DB module links soci statically and does not need its LTO.
+    set(SOCI_LTO OFF CACHE BOOL "" FORCE)
     add_subdirectory("${_soci_dir}" "${CMAKE_CURRENT_BINARY_DIR}/soci" EXCLUDE_FROM_ALL)
 endfunction()
 _tk4cpp_add_vendored_soci()

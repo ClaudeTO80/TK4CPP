@@ -19,7 +19,7 @@ independently, and is built as a shared library, a static library, or both.
 > **Status: early development (1.7.0).** APIs may still change. See [Build status](#build-status)
 > for what has actually been verified.
 
-- Language: C++23 (`std::expected`, `std::move_only_function`, `std::jthread`, ...)
+- Language: C++23 (`std::expected`, `std::jthread`, ...)
 - Build system: CMake ≥ 3.23, with `find_package(TK4CPP)` support
 - License: MIT (see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))
 
@@ -95,7 +95,7 @@ Without the submodules the configure step fails (for example `Logging: bundled s
 Requirements:
 
 - CMake ≥ 3.23 and Ninja (the presets use Ninja)
-- A C++23 compiler with a standard library that ships `<expected>` and `std::move_only_function`
+- A C++23 compiler with a standard library that ships `<expected>` and `std::stop_token`
   (verified: GCC 13.3; GCC 13+, MSVC 2022 and Clang with a recent libc++ are the intended targets)
 - OpenSSL development files (`JWT`)
 

@@ -16,6 +16,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <concepts>
 #include <cstddef>
 #include <exception>
 #include <functional>
@@ -23,6 +24,8 @@
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <type_traits>
+#include <utility>
 
 /**
  * @brief Namespace of the ThreadPool module (see the module overview in ThreadPool.h).
@@ -318,24 +321,77 @@ using TaskPtr = std::shared_ptr<ITask>;
 
 /**
  * @brief Task that wraps any callable. Move-only callables are supported.
- * @details The callable is stored as std::move_only_function<void()>. Its return value, if any, is
+ * @details The callable is stored in FunctionTask::Func. Its return value, if any, is
  *          discarded. To obtain a result, use ThreadPool::submitWithFuture() instead.
  * @sa ThreadPool::submit(FunctionTask::Func, std::string, Priority)
  */
 class TK4CPP_TP_API FunctionTask : public ITask {
 public:
     /**
-     * @brief Type of the wrapped callable: a move-only function taking no arguments and returning nothing.
-     * @see [std::move_only_function](https://en.cppreference.com/w/cpp/utility/functional/move_only_function)
+     * @brief Move-only type-erased callable taking no arguments and returning nothing.
+     * @details Replaces std::move_only_function<void()>, which the libc++ of AppleClang and of Clang 18 and 20
+     *          does not provide. Copies are deleted; the wrapped callable is destroyed with the wrapper.
+     *          Calling an empty wrapper throws std::bad_function_call.
      */
-    using Func = std::move_only_function<void()>;
+    class Func {
+    public:
+        /// @brief Creates an empty wrapper.
+        Func() noexcept = default;
+
+        /**
+         * @brief Wraps a callable.
+         * @param f Callable invocable as `void()`. Moved into the wrapper, or copied when it is an lvalue
+         *          of a copyable type.
+         */
+        template <typename F>
+            requires(!std::same_as<std::remove_cvref_t<F>, Func> && std::invocable<std::remove_cvref_t<F>&>)
+        Func(F&& f) : _impl(std::make_unique<Model<std::remove_cvref_t<F>>>(std::forward<F>(f))) {}
+
+        Func(Func&&) noexcept = default;
+        Func& operator=(Func&&) noexcept = default;
+        Func(const Func&) = delete;
+        Func& operator=(const Func&) = delete;
+        ~Func() = default;
+
+        /// @brief True if a callable is stored.
+        explicit operator bool() const noexcept { return _impl != nullptr; }
+
+        /**
+         * @brief Invokes the stored callable.
+         * @throws std::bad_function_call if the wrapper is empty.
+         */
+        void operator()() const {
+            if (!_impl)
+                throw std::bad_function_call();
+            _impl->call();
+        }
+
+    private:
+        /// Type-erasure interface.
+        struct Concept {
+            virtual ~Concept() = default;
+            virtual void call() = 0;
+        };
+
+        /// Holds the callable of type F.
+        template <typename F>
+        struct Model final : Concept {
+            template <typename U>
+            explicit Model(U&& u) : fn(std::forward<U>(u)) {}
+            void call() override { fn(); }
+            F fn;
+        };
+
+        /// The stored callable. Null when the wrapper is empty.
+        std::unique_ptr<Concept> _impl;
+    };
 
     /**
      * @brief Wraps a callable in a task.
      * @param fn Callable to run. Moved into the task. It must be invocable as `void()`.
      * @param name Label used in events and logs. Default "fn_task".
      * @param priority Scheduling priority.
-     * @pre fn is callable. An empty std::move_only_function throws std::bad_function_call when executed,
+     * @pre fn is callable. An empty Func throws std::bad_function_call when executed,
      *      which run() turns into a TaskFailedEvent.
      */
     explicit FunctionTask(Func fn, std::string name = "fn_task", Priority priority = Priority::Normal)

@@ -81,7 +81,8 @@ TEST(SobolSequence, PointsLieInTheUnitCubeAndAreDistinct)
     ASSERT_TRUE(pts.has_value());
     std::set<std::vector<double>> unique;
     for (const auto& p : *pts) {
-        ASSERT_EQ(p.size(), Sobol::maxDimension);
+        // Prvalue, not a reference: on Windows the DLL does not export the storage of maxDimension.
+        ASSERT_EQ(p.size(), std::size_t{Sobol::maxDimension});
         for (double x : p) {
             EXPECT_GE(x, 0.0);
             EXPECT_LT(x, 1.0);

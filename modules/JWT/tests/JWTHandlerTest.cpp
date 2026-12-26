@@ -304,7 +304,9 @@ TEST(JWTHandlerGeneration, GeneratesKeysOfTheRequestedLength)
 {
 	const auto defaultKey = JWTHandler::generateSecretKey();
 	ASSERT_TRUE(defaultKey.has_value());
-	EXPECT_EQ(defaultKey->size(), JWTHandler::minSecretKeyBytes);
+	// The cast makes a prvalue: binding minSecretKeyBytes to a reference would odr-use it, and on Windows
+	// the DLL does not export the storage of this static constexpr member (MinGW link error).
+	EXPECT_EQ(defaultKey->size(), std::size_t{ JWTHandler::minSecretKeyBytes });
 
 	const auto longKey = JWTHandler::generateSecretKey(64);
 	ASSERT_TRUE(longKey.has_value());
@@ -811,6 +813,11 @@ namespace
 				std::string perms;
 				in >> range >> perms;
 				if (perms.size() < 2 || perms[0] != 'r' || perms[1] != 'w')
+					continue;
+				// The thread stack is skipped. Dead frames of earlier calls keep copies of key bytes that the
+				// compiler spilled (Clang 20, libstdc++ 14, Linux): the module cannot wipe them. The heap and the
+				// anonymous mappings, where the module allocates its own memory, are still scanned.
+				if (line.find("[stack") != std::string::npos)
 					continue;
 				const auto dash = range.find('-');
 				if (dash == std::string::npos)

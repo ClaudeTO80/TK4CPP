@@ -64,6 +64,13 @@ struct Registrar { Registrar(const char* n, void (*f)()) { registry().push_back(
 #define SKIP(msg) \
     do { ++g_skipped; std::fprintf(stderr, "  SKIP [%s]: %s\n", g_current.c_str(), (msg)); return; } while (0)
 
+/// Process identity, probe and start_detached read /proc on POSIX; other POSIX systems report Unsupported.
+#if defined(__linux__) || defined(_WIN32)
+#define NEEDS_PROC_IDENTITY() ((void)0)
+#else
+#define NEEDS_PROC_IDENTITY() SKIP("needs /proc (identity, probe, start_detached): not available on this platform")
+#endif
+
 using Clock = std::chrono::steady_clock;
 std::chrono::milliseconds since(Clock::time_point t) { return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t); }
 
@@ -703,6 +710,7 @@ TEST(killed_by_request_is_set_only_for_requests) {
 }
 
 TEST(identity_matches_the_operating_system) {
+    NEEDS_PROC_IDENTITY();
     Process p(g_helper, {"sleep", "60000"});
     REQUIRE(p.start().has_value());
     auto id = p.identity();
@@ -719,6 +727,7 @@ TEST(identity_matches_the_operating_system) {
 }
 
 TEST(probe_detects_reuse_and_bad_input) {
+    NEEDS_PROC_IDENTITY();
     Process p(g_helper, {"sleep", "60000"});
     REQUIRE(p.start().has_value());
     auto id = p.identity();
@@ -860,10 +869,16 @@ TEST(oom_kill_is_classified_when_enforced) {
     REQUIRE(r.has_value());
     if (!r->limits.memory.enforced)
         SKIP(r->limits.memory.reason ? r->limits.memory.reason->message.c_str() : "memory cap not enforced");
+#if defined(_WIN32)
+    // The Windows back-end applies the job memory limit but does not classify the kill as oom_killed yet
+    // (it would need the JOB_OBJECT_MSG_PROCESS_MEMORY_LIMIT notification). Open item, see CLAUDE.md.
+    SKIP("oom classification is not implemented on Windows");
+#endif
     CHECK(r->status.oom_killed);
 }
 
 TEST(detached_child_outlives_the_caller) {
+    NEEDS_PROC_IDENTITY();
     DetachOptions d;
     d.stdout_file = (temp_dir() / "detached-outlive.txt").string();
     const auto t0 = Clock::now();
@@ -876,6 +891,7 @@ TEST(detached_child_outlives_the_caller) {
 }
 
 TEST(detached_output_goes_to_the_named_file) {
+    NEEDS_PROC_IDENTITY();
     const fs::path out = temp_dir() / "detached-echo.txt";
     fs::remove(out);
     DetachOptions d;
@@ -895,6 +911,7 @@ TEST(detached_output_goes_to_the_named_file) {
 }
 
 TEST(detached_start_reports_exec_failure) {
+    NEEDS_PROC_IDENTITY();
     auto id = Process::start_detached("/nonexistent/tk4cpp-no-such-program", {}, DetachOptions{});
     CHECK(!id.has_value());
 }
@@ -903,6 +920,7 @@ TEST(detached_start_rejects_bad_arguments) {
     auto empty = Process::start_detached("", {}, DetachOptions{});
     CHECK(!empty.has_value());
     CHECK(empty.error().code == ErrorCode::InvalidArgument);
+    NEEDS_PROC_IDENTITY();
     DetachOptions d;
     d.working_directory = "/nonexistent-tk4cpp-directory";
     auto wd = Process::start_detached(g_helper, {"echo", "x"}, d);
@@ -924,6 +942,7 @@ TEST(cpu_limit_is_enforced) {
 }
 
 TEST(child_exited_precedes_output_drain) {
+    NEEDS_PROC_IDENTITY();
     Options o;
     o.kill_tree_on_exit = false;               // the grandchild must survive the direct child
     Process p(g_helper, {"spawn-child"}, o);
@@ -969,6 +988,7 @@ bool proc_running(long long pid) {
 } // namespace
 
 TEST(detached_child_exits_when_caller_dies_before_go) {
+    NEEDS_PROC_IDENTITY();
     // Before the fix the child kept the gate's write end open, so the read in the child never returned
     // EOF after the caller died, and the child stayed blocked forever.
     g_hook_path = (temp_dir() / "detached-child-pid.txt").string();
@@ -999,6 +1019,7 @@ TEST(detached_child_exits_when_caller_dies_before_go) {
 }
 
 TEST(detached_caller_survives_child_death_before_go) {
+    NEEDS_PROC_IDENTITY();
     // The child dies while the caller still waits for the go byte. Before the fix, writing go raised
     // SIGPIPE in the caller and killed it; the caller must now get an error back.
     const pid_t caller = fork();

@@ -146,7 +146,7 @@ using detail::fail;
  * @param r Message pointer returned by strerror_r().
  * @return r.
  */
-const char* strerror_result(const char* r, const char*) { return r; }                           // GNU
+[[maybe_unused]] const char* strerror_result(const char* r, const char*) { return r; }           // GNU
 
 /**
  * @brief Thread-safe strerror.
@@ -638,7 +638,16 @@ Expected<pid_t> spawn_with_posix_spawn(const SpawnRequest& r) {
 
     int rc = 0;
 #if TK4CPP_PROCESS_HAVE_ADDCHDIR
+#if defined(__APPLE__) && defined(__clang__)
+    // The macOS 26 SDK deprecates the _np name in favour of posix_spawn_file_actions_addchdir. The _np name is kept
+    // because the library still supports older deployment targets, where the replacement is not available.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#endif
     if (!r.cwd->empty()) rc = posix_spawn_file_actions_addchdir_np(&fa, r.cwd->c_str());
+#if defined(__APPLE__) && defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 #endif
     if (rc == 0) {
         switch (r.in_mode) {
@@ -1400,13 +1409,14 @@ void (*g_detach_before_go_hook)(long long) = nullptr;
 Expected<ProcessIdentity> platform_start_detached(const std::string& executable,
                                                   const std::vector<std::string>& arguments,
                                                   const DetachOptions& options) {
+    // Argument validation comes first, so an invalid name gives InvalidArgument on every platform.
+    if (executable.empty() || executable.find('\0') != std::string::npos)
+        return fail(ErrorCode::InvalidArgument, 0, "start_detached: empty or invalid executable name");
 #if !defined(__linux__)
     (void)arguments;
     (void)options;
     return fail(ErrorCode::Unsupported, 0, "start_detached needs /proc to capture the identity: '" + executable + "'");
 #else
-    if (executable.empty() || executable.find('\0') != std::string::npos)
-        return fail(ErrorCode::InvalidArgument, 0, "start_detached: empty or invalid executable name");
     auto path = resolve_executable(executable);
     if (!path) return std::unexpected(path.error());
 

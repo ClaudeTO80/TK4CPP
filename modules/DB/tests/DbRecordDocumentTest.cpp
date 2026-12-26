@@ -129,7 +129,8 @@ TEST(DbRecordDocument, ParseErrorNamesTheFileAndKeepsRecords) {
     const auto dir = freshDirectory();
     const auto path = dir / "bad.txt";
     {
-        std::ofstream out(path);
+        // Binary mode: text mode on Windows would write "\r\n", and the line parser would see "BAD\r".
+        std::ofstream out(path, std::ios::binary);
         out << "ok\nBAD\n";
     }
     LinesDocument document = withOneLine("kept");
