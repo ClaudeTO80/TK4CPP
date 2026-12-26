@@ -88,7 +88,12 @@ TEST(TempDirectory, RemovalDoesNotFollowSymlinks)
     std::ofstream(outside / "keep_me.txt") << "data";
     {
         TempDirectory d;
-        fs::create_directory_symlink(outside, d.path() / "link");
+        std::error_code ec;
+        fs::create_directory_symlink(outside, d.path() / "link", ec);
+        if (ec) {   // Windows without symlink privilege
+            fs::remove_all(outside);
+            GTEST_SKIP() << "symbolic links not available: " << ec.message();
+        }
     }
     EXPECT_TRUE(fs::exists(outside / "keep_me.txt"));   // target of the link survives
     fs::remove_all(outside);

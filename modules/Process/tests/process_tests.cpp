@@ -1045,6 +1045,9 @@ TEST(detached_caller_survives_child_death_before_go) {
 // ---------------------------------------------------------------------------
 
 TEST(concurrent_runs_keep_working_directory_and_environment_apart) {
+#ifdef _WIN32
+    SKIP("needs /bin/sh: POSIX only");
+#endif
     const auto base = temp_dir() / "cwd_isolation";
     fs::create_directories(base);
     std::atomic<int> bad{0};
@@ -1071,6 +1074,9 @@ TEST(concurrent_runs_keep_working_directory_and_environment_apart) {
 
 TEST(large_stdout_goes_to_file_without_ram_capture) {
     NEEDS_PROC_IDENTITY();
+#ifdef _WIN32
+    SKIP("needs /bin/sh: POSIX only");
+#endif
     const auto out = temp_dir() / "large.bin";
     Options o;
     o.stdout_filepath = out.string();
@@ -1085,7 +1091,7 @@ TEST(large_stdout_goes_to_file_without_ram_capture) {
 
 TEST(timeout_kills_descendant_that_left_the_group) {
     NEEDS_PROC_IDENTITY();
-#if defined(__linux__)
+#if defined(__linux__)   // needs /bin/sh, setsid and /proc
     // setsid moves the grandchild into a new session, so killpg() of the child's group misses it.
     const auto pidfile = temp_dir() / "escapee.pid";
     const std::string script = "setsid sleep 317 & echo $! > '" + pidfile.string() + "'; sleep 300";
