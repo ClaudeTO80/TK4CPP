@@ -1038,6 +1038,70 @@ TEST(detached_caller_survives_child_death_before_go) {
 }
 #endif
 
+// ---------------------------------------------------------------------------
+// Integration checks for external evaluators (Opti++ Fase 10): concurrent
+// working directories, large stdout written to a file, and tree cleanup for
+// a descendant that left the process group.
+// ---------------------------------------------------------------------------
+
+TEST(concurrent_runs_keep_working_directory_and_environment_apart) {
+    const auto base = temp_dir() / "cwd_isolation";
+    fs::create_directories(base);
+    std::atomic<int> bad{0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 8; ++t) {
+        threads.emplace_back([&, t] {
+            for (int i = 0; i < 20; ++i) {
+                const int id = t * 1000 + i;
+                const auto dir = base / ("t" + std::to_string(t) + "_" + std::to_string(i));
+                fs::create_directories(dir);
+                { std::ofstream(dir / "id.txt") << id; }
+                Options o;
+                o.working_directory = dir.string();
+                o.environment = {"OPTIPP_ID=" + std::to_string(id)};
+                auto r = Process::run_sync("/bin/sh", {"-c", "cat id.txt; echo $OPTIPP_ID"}, 30s, o);
+                const std::string want = std::to_string(id) + std::to_string(id) + "\n";
+                if (!r || !r->success() || r->standard_output != want) ++bad;
+            }
+        });
+    }
+    for (auto& th : threads) th.join();
+    CHECK(bad.load() == 0);
+}
+
+TEST(large_stdout_goes_to_file_without_ram_capture) {
+    NEEDS_PROC_IDENTITY();
+    const auto out = temp_dir() / "large.bin";
+    Options o;
+    o.stdout_filepath = out.string();
+    o.max_capture_bytes = 0;
+    auto r = Process::run_sync("/bin/sh", {"-c", "head -c 33554432 /dev/zero"}, 60s, o);
+    REQUIRE(r.has_value());
+    CHECK(r->success());
+    CHECK(r->standard_output.empty());
+    CHECK(!r->stdout_truncated);
+    CHECK(fs::file_size(out) == 33554432u);
+}
+
+TEST(timeout_kills_descendant_that_left_the_group) {
+    NEEDS_PROC_IDENTITY();
+#if defined(__linux__)
+    // setsid moves the grandchild into a new session, so killpg() of the child's group misses it.
+    const auto pidfile = temp_dir() / "escapee.pid";
+    const std::string script = "setsid sleep 317 & echo $! > '" + pidfile.string() + "'; sleep 300";
+    auto r = Process::run_sync("/bin/sh", {"-c", script}, 1s);
+    REQUIRE(r.has_value());
+    CHECK(r->timed_out);
+    long long escapee = -1;
+    { std::ifstream in(pidfile); in >> escapee; }
+    REQUIRE(escapee > 0);
+    for (int i = 0; i < 100 && pid_alive(escapee); ++i) std::this_thread::sleep_for(50ms);
+    CHECK(!pid_alive(escapee));
+#else
+    SKIP("descendant snapshot is read from /proc (Linux only)");
+#endif
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) { std::fprintf(stderr, "usage: %s HELPER [filter]\n", argv[0]); return 2; }
     // Absolute path: with Options::working_directory set, a relative helper path containing '/'

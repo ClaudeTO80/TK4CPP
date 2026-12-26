@@ -54,11 +54,14 @@
 #include <cmath>
 #include <csignal>
 #include <cstdlib>
+#include <cctype>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
@@ -1129,14 +1132,60 @@ void Process::Impl::platform_wait_exit() {
 }
 
 /**
+ * @brief Pids of the live descendants of @p root, read from /proc before any signal is sent (Linux).
+ * @details killpg() reaches only the members of the process group. A descendant that calls setsid() or
+ *          setpgid() leaves that group and would survive the tree kill. Its parent link still names a living
+ *          ancestor, so the tree is rebuilt from /proc/<pid>/stat. A descendant whose parent exited before the
+ *          snapshot was re-parented to init (or a subreaper) and cannot be found this way.
+ * @param root Direct child of the Process object.
+ * @return The descendants in breadth-first order; empty on other systems or when /proc cannot be read.
+ */
+std::vector<pid_t> live_descendants(pid_t root) {
+#if defined(__linux__)
+    std::map<pid_t, std::vector<pid_t>> children;
+    if (DIR* dir = opendir("/proc")) {
+        while (const dirent* e = readdir(dir)) {
+            if (!std::isdigit(static_cast<unsigned char>(e->d_name[0]))) continue;
+            std::ifstream in(std::string("/proc/") + e->d_name + "/stat");
+            std::string line;
+            if (!std::getline(in, line)) continue;
+            const auto rp = line.rfind(')');
+            if (rp == std::string::npos) continue;
+            std::istringstream fields(line.substr(rp + 1));
+            std::string state;
+            long long ppid = 0;
+            fields >> state >> ppid;
+            if (fields.fail()) continue;
+            children[static_cast<pid_t>(ppid)].push_back(static_cast<pid_t>(std::strtol(e->d_name, nullptr, 10)));
+        }
+        closedir(dir);
+    }
+    std::vector<pid_t> queue{root}, out;
+    for (std::size_t i = 0; i < queue.size(); ++i)
+        for (pid_t c : children[queue[i]]) { out.push_back(c); queue.push_back(c); }
+    return out;
+#else
+    (void)root;
+    return {};
+#endif
+}
+
+/** @brief Sends @p sig to each pid of @p pids. ESRCH (already gone) is expected and ignored. */
+void signal_each(const std::vector<pid_t>& pids, int sig) {
+    for (pid_t p : pids) (void)::kill(p, sig);
+}
+
+/**
  * @brief Sends SIGTERM to the process group (when owned) or to the child.
  * @return Always true on POSIX: the request was attempted, so the grace period applies.
  * @details ESRCH is ignored. Other errors are recorded as SpawnFailed warnings.
  */
 bool Process::Impl::platform_terminate_locked() {
     Native& n = *native_;
+    const std::vector<pid_t> tree = n.group ? live_descendants(n.child) : std::vector<pid_t>{};
     if (::kill(n.group ? -n.child : n.child, SIGTERM) == 0) request_signal_ = SIGTERM;
     else if (errno != ESRCH) note_error({ErrorCode::SpawnFailed, errno, "SIGTERM: " + errno_text(errno)});
+    signal_each(tree, SIGTERM);
     return true;
 }
 
@@ -1147,8 +1196,10 @@ bool Process::Impl::platform_terminate_locked() {
  */
 void Process::Impl::platform_kill_locked() {
     Native& n = *native_;
+    const std::vector<pid_t> tree = n.group ? live_descendants(n.child) : std::vector<pid_t>{};
     if (::kill(n.group ? -n.child : n.child, SIGKILL) == 0) request_signal_ = SIGKILL;
     else if (errno != ESRCH) note_error({ErrorCode::SpawnFailed, errno, "SIGKILL: " + errno_text(errno)});
+    signal_each(tree, SIGKILL);
 }
 
 /**
