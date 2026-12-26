@@ -185,8 +185,12 @@ TEST(DbCsvDocument, Windows1252FileIsWrittenAndReadBackAsUtf8) {
     ASSERT_TRUE(writer.writeToFile(path).has_value());
 
     // On disk the é is the single Windows-1252 byte 0xE9.
-    std::ifstream raw(path, std::ios::binary);
-    const std::string bytes((std::istreambuf_iterator<char>(raw)), std::istreambuf_iterator<char>());
+    std::string bytes;
+    {
+        // The stream is closed before the directory is removed: Windows will not delete an open file.
+        std::ifstream raw(path, std::ios::binary);
+        bytes.assign(std::istreambuf_iterator<char>(raw), std::istreambuf_iterator<char>());
+    }
     EXPECT_NE(bytes.find('\xe9'), std::string::npos);
 
     DB::CsvDocument reader({}, parse);

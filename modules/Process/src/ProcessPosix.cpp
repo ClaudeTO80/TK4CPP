@@ -638,7 +638,16 @@ Expected<pid_t> spawn_with_posix_spawn(const SpawnRequest& r) {
 
     int rc = 0;
 #if TK4CPP_PROCESS_HAVE_ADDCHDIR
+#if defined(__APPLE__) && defined(__clang__)
+    // The macOS 26 SDK deprecates the _np name in favour of posix_spawn_file_actions_addchdir. The _np name is kept
+    // because the library still supports older deployment targets, where the replacement is not available.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#endif
     if (!r.cwd->empty()) rc = posix_spawn_file_actions_addchdir_np(&fa, r.cwd->c_str());
+#if defined(__APPLE__) && defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 #endif
     if (rc == 0) {
         switch (r.in_mode) {
