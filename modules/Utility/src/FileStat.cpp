@@ -29,9 +29,10 @@ namespace TK4CPP::Utility {
 namespace {
 
 /**
- * @brief Convert a std::filesystem::file_time_type to whole Unix seconds (portable fallback only).
- * @details Uses clock_cast() to system_clock when the standard library provides it (C++20 chrono calendar support).
- *          Otherwise it shifts the file clock by the difference between file_clock::now() and system_clock::now().
+ * @brief Convert a std::filesystem::file_time_type to whole Unix seconds.
+ * @details Shifts the file clock by the difference between file_clock::now() and system_clock::now(). This is
+ *          used on every platform: std::chrono::clock_cast is not available in AppleClang's libc++ and MinGW,
+ *          and a name that does not exist cannot be probed with requires, which is a hard error.
  *          The result is rounded down with floor<seconds>.
  * @param time Modification time in the file clock.
  * @return Seconds since the Unix epoch (floor).
@@ -39,12 +40,8 @@ namespace {
 [[maybe_unused]] std::int64_t toUnixSeconds(std::filesystem::file_time_type time)
 {
     using namespace std::chrono;
-    if constexpr (requires { clock_cast<system_clock>(time); }) {
-        return floor<seconds>(clock_cast<system_clock>(time).time_since_epoch()).count();
-    } else {
-        auto const sys = time_point_cast<system_clock::duration>(time - file_clock::now() + system_clock::now());
-        return floor<seconds>(sys.time_since_epoch()).count();
-    }
+    auto const sys = time_point_cast<system_clock::duration>(time - file_clock::now() + system_clock::now());
+    return floor<seconds>(sys.time_since_epoch()).count();
 }
 
 } // namespace

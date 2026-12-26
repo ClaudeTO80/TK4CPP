@@ -57,7 +57,11 @@ struct TK4CPP_SAMPLING_EXPORT Error {
  */
 class TK4CPP_SAMPLING_EXPORT Sobol {
 public:
-    /// Largest supported dimension (the number of Joe and Kuo direction tables shipped with the module).
+    /**
+     * @brief Largest supported dimension (the number of Joe and Kuo direction tables shipped with the module).
+     * @note Pass it by value. Binding it to a reference (for example in EXPECT_EQ) odr-uses it, and on Windows the
+     *       DLL does not export the storage of this static constexpr member: the link fails.
+     */
     static constexpr std::size_t maxDimension = 11;
     /// Number of points the sequence provides before it is exhausted.
     static constexpr std::uint64_t maxPoints = (std::uint64_t{1} << 32) - 1;
