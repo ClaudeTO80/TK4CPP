@@ -304,7 +304,9 @@ TEST(JWTHandlerGeneration, GeneratesKeysOfTheRequestedLength)
 {
 	const auto defaultKey = JWTHandler::generateSecretKey();
 	ASSERT_TRUE(defaultKey.has_value());
-	EXPECT_EQ(defaultKey->size(), JWTHandler::minSecretKeyBytes);
+	// The cast makes a prvalue: binding minSecretKeyBytes to a reference would odr-use it, and on Windows
+	// the DLL does not export the storage of this static constexpr member (MinGW link error).
+	EXPECT_EQ(defaultKey->size(), std::size_t{ JWTHandler::minSecretKeyBytes });
 
 	const auto longKey = JWTHandler::generateSecretKey(64);
 	ASSERT_TRUE(longKey.has_value());
