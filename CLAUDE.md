@@ -229,6 +229,8 @@ by building and running as described under *Working rules*.
     `TK4CPPConfig.cmake` does not list it. Its README describes a Quartz-style scheduler with SQLite persistence
     (`SqliteJobStore`) and a ThreadPool executor; none of that was built or tested in this session.
 
+11. **Open (2026-12-26): Windows Process does not classify OOM kills.** The job memory limit is applied (`enforced` is true), but `status.oom_killed` stays false. `oom_kill_is_classified_when_enforced` therefore skips on Windows with that reason. Closing it needs the `JOB_OBJECT_MSG_PROCESS_MEMORY_LIMIT` notification through a completion port. Not verified on Windows: the CPU cap test (`cpu_limit_is_enforced`), which now burns real CPU time in `busy-ms`.
+
 ### Last verified results
 
 | Check | Result |

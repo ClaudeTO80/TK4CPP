@@ -146,7 +146,7 @@ using detail::fail;
  * @param r Message pointer returned by strerror_r().
  * @return r.
  */
-const char* strerror_result(const char* r, const char*) { return r; }                           // GNU
+[[maybe_unused]] const char* strerror_result(const char* r, const char*) { return r; }           // GNU
 
 /**
  * @brief Thread-safe strerror.

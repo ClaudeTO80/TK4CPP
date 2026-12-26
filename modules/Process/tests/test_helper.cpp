@@ -5,6 +5,12 @@
  * Usage: process_test_helper MODE [args...]
  */
 #include <algorithm>
+#include <cstdint>
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <ctime>
+#endif
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -49,6 +55,27 @@ std::vector<std::string> get_args() {
 #endif
 
 } // namespace
+
+/**
+ * @brief CPU time consumed by this process so far, in nanoseconds.
+ * @details Wall-clock time would not stretch a spin loop under a CPU cap, so the busy helper counts CPU time.
+ *          Windows: user plus kernel time from GetProcessTimes. POSIX: CLOCK_PROCESS_CPUTIME_ID.
+ * @return CPU time in nanoseconds.
+ */
+std::uint64_t processCpuNanoseconds() {
+#if defined(_WIN32)
+    FILETIME creation{}, exitTime{}, kernel{}, user{};
+    GetProcessTimes(GetCurrentProcess(), &creation, &exitTime, &kernel, &user);
+    const auto toUnits = [](const FILETIME& f) {
+        return (static_cast<std::uint64_t>(f.dwHighDateTime) << 32) | f.dwLowDateTime;
+    };
+    return (toUnits(kernel) + toUnits(user)) * 100ull;  // 100 ns units
+#else
+    timespec ts{};
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts);
+    return static_cast<std::uint64_t>(ts.tv_sec) * 1000000000ull + static_cast<std::uint64_t>(ts.tv_nsec);
+#endif
+}
 
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -201,10 +228,14 @@ int main(int argc, char** argv) {
         std::free(const_cast<char*>(p));
         return 0;
     }
-    if (mode == "busy-ms") {                        // spins on one thread for MS milliseconds; used for CPU tests
-        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(std::atol(args.at(2).c_str()));
+    if (mode == "busy-ms") {                        // burns MS milliseconds of CPU time; used for CPU tests
+        const std::uint64_t wantNs = static_cast<std::uint64_t>(std::atol(args.at(2).c_str())) * 1000000ull;
+        const std::uint64_t startNs = processCpuNanoseconds();
         volatile unsigned long long x = 0;
-        while (std::chrono::steady_clock::now() < end) x = x + 1;
+        // Read the CPU clock once per block: a system call per iteration would spend the time in the kernel.
+        while (processCpuNanoseconds() - startNs < wantNs) {
+            for (int i = 0; i < 100000; ++i) x = x + 1;
+        }
         return 0;
     }
     put("unknown mode\n", stderr);
