@@ -9,6 +9,12 @@ in the root `CMakeLists.txt`.
 
 ### Added
 
+- **PropertiesFile (new module):** reads, edits, merges and writes Java-style `.properties` files
+  (`TK4CPP::PropertiesFile::Document`). Comments, blank lines and untouched entries are written back unchanged;
+  typed access through `as<T>`; atomic save through a temporary file. Option `TK4CPP_BUILD_PROPERTIESFILE`.
+  Verified 2026-12-29, GCC 13.3, Debug `-Werror`: 34 of 34 tests pass; same under ASan + UBSan (34 of 34);
+  installed package consumed by an external project through `find_package(TK4CPP COMPONENTS PropertiesFile)`.
+  Not verified: Clang, Windows, MSVC, cross-check against `java.util.Properties` output.
 - **JWT:** interoperability tests with Python cryptography, in both directions for EdDSA, ES256, RS256 and PS256
   (`modules/JWT/tests/interop/`). Off by default: enable with `-DTK4CPP_JWT_INTEROP_TESTS=ON` (needs python3 with
   `cryptography`). Verified 2026-12-12, GCC 13.3, Debug: 4 of 4 `JWTInterop_*` entries pass.
