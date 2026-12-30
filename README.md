@@ -50,7 +50,7 @@ independently, and is built as a shared library, a static library, or both.
 | `Encode`  | `TK4CPP_BUILD_ENCODE`    | `TK4CPP::Encode`   | Base64 and URL percent-encoding codecs with incremental, stream, file and folder support |
 | `PropertiesFile` | `TK4CPP_BUILD_PROPERTIESFILE` | `TK4CPP::PropertiesFile` | Java-style `.properties` files: parse, read typed values, edit, merge and save, preserving comments and layout |
 | `Sampling` | `TK4CPP_BUILD_SAMPLING` | `TK4CPP::Sampling` | Sobol low-discrepancy sequence in 1 to 11 dimensions (Gray-code construction, Joe-Kuo style direction numbers); no dependencies |
-| `DB`      | `TK4CPP_BUILD_DB`        | `TK4CPP::DB`       | Backend-independent database access: connections, named parameters, result sets and transactions; record exchange with CSV, JSON and XML: `RecordDocument` (base, text, files and copy between formats), `CsvDocument` (`Formats/CsvDocument.h`), `JsonDocument` (`Formats/JsonDocument.h`), `XmlDocument` (`Formats/XmlDocument.h`, needs the libxml2 backend of XML); each format is built only when its module is built (`TK4CPP_BUILD_CSV`, `_JSON`, `_XML`), and `TK4CPP/DB/Features.h` reports which ones are present; the insert and select helpers in `RecordIO.h` need no format; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`, SQLite3 driver) |
+| `DB`      | `TK4CPP_BUILD_DB`        | `TK4CPP::DB`       | Backend-independent database access: connections, named parameters, result sets and transactions; record exchange with CSV, JSON and XML: `RecordDocument` (base, text, files and copy between formats), `CsvDocument` (`Formats/CsvDocument.h`), `JsonDocument` (`Formats/JsonDocument.h`), `XmlDocument` (`Formats/XmlDocument.h`, needs the libxml2 backend of XML); each format is built only when its module is built (`TK4CPP_BUILD_CSV`, `_JSON`, `_XML`), and `TK4CPP/DB/Features.h` reports which ones are present; the insert and select helpers in `RecordIO.h` need no format; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`, SQLite3 driver, and the PostgreSQL driver with `TK4CPP_DB_POSTGRESQL=ON`, which needs libpq) |
 | `Logging` | `TK4CPP_BUILD_LOGGING`   | `TK4CPP::Logging`  | spdlog-based logging with observers and notifications |
 | `Process` | `TK4CPP_BUILD_PROCESS`   | `TK4CPP::Process`  | Cross-platform child-process execution (no shell), output capture, process-tree ownership |
 | `Thread`  | `TK4CPP_BUILD_THREAD`    | `TK4CPP::TP`       | Prioritised, dynamically scaling thread pool with typed events (headers under `TK4CPP/ThreadPool/`) |
@@ -745,6 +745,7 @@ Deviations from the pattern: `Thread` keeps its headers under `include/TK4CPP/Th
 | [spdlog](https://github.com/gabime/spdlog) | `Logging` | MIT |
 | [libzip](https://libzip.org) | `Zip` | BSD-3-Clause |
 | [SOCI](https://github.com/SOCI/soci) 4.1.4 (+ bundled [fmt](https://github.com/fmtlib/fmt)) | `DB` (`SOCI` backend) | Boost Software License 1.0 (fmt: MIT) |
+| [libpq](https://www.postgresql.org/docs/current/libpq.html) (system) | `DB` (`TK4CPP_DB_POSTGRESQL=ON` only) | PostgreSQL License |
 | [GoogleTest](https://github.com/google/googletest) 1.15.2 | tests only | BSD-3-Clause |
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which lists every bundled or linked library.

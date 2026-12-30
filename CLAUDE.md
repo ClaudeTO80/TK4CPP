@@ -142,7 +142,7 @@ and say so.
 | JSON | `TK4CPP::JSON` | `TK4CPP/JSON/{Json,Value,Error}.h` | none (jsoncpp, picojson or nlohmann/json, chosen by `TK4CPP_JSON_BACKEND`, private) | framework-native |
 | CSV | `TK4CPP::CSV` | `TK4CPP/CSV/{Table,Error}.h` | none (rapidcsv for parsing, vendored in `3rdParty/rapidcsv`, private; writing is done by the module) | framework-native; header-only dependency compiled as a private backend |
 | Scheduler | `TK4CPP::Scheduler` | `TK4CPP/Scheduler/*.h` | Thread; Crypto (optional: when `TK4CPP_BUILD_CRYPTO` is ON, the execution-id nonce comes from `randomBytes()` and `TK4CPP_SCHEDULER_WITH_CRYPTO` is defined); SQLite3 (system package) | framework-native; in the root build since 2026-12-06 | Core RAII layer plus high-level API; `docs/snippets` are built as tests |
-| DB | `TK4CPP::DB` | `TK4CPP/DB/{DB,Connection,Value,Error}.h` | none at the API level for the core; the CSV, JSON and XML record formats are optional and compiled only when their module is built (XML also needs `TK4CPP_XML_BACKEND=LIBXML2`); Soci (vendored in `3rdParty/soci`, static, private) and SQLite3 (system) | framework-native; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`) |
+| DB | `TK4CPP::DB` | `TK4CPP/DB/{DB,Connection,Value,Error}.h` | none at the API level for the core; the CSV, JSON and XML record formats are optional and compiled only when their module is built (XML also needs `TK4CPP_XML_BACKEND=LIBXML2`); Soci (vendored in `3rdParty/soci`, static, private) and SQLite3 (system) | framework-native; backend chosen with `TK4CPP_DB_BACKEND` (`SOCI`); PostgreSQL driver with `TK4CPP_DB_POSTGRESQL=ON` (libpq, system) |
 
 Naming is not uniform. Watch for these: module `Thread` ↔ namespace `TK4CPP::TP` ↔ directory
 `include/TK4CPP/ThreadPool/` ↔ README title "ThreadPool"; module `Zip` ↔ namespace `Zip` ↔ directory
@@ -262,6 +262,7 @@ by building and running as described under *Working rules*.
 | JWT on `TK4CPP::Crypto`, static Debug `-Werror`, root / unprivileged (uid 65534) | ctest 75 of 75 entries pass (4 skipped); unprivileged binary 48 passed, 2 skipped (timing) |
 | JWT on `TK4CPP::Crypto`, ASan+UBSan (RelWithDebInfo, static) | 45 of 45 JWT tests pass, 5 skipped, 0 sanitizer reports, 0 leaks |
 | JWT on `TK4CPP::Crypto`, install (both and static-only) + consumer `find_package(TK4CPP COMPONENTS JWT)` | configures, links and produces a valid HS256 token in both variants |
+| DB PostgreSQL (branch `feature/db-postgresql`, 2026-12-30): shared and static with `TK4CPP_DB_POSTGRESQL=ON`, Debug `-Werror`, GCC 13.3, Make; default build without it | shared 124 of 124 and static 124 of 124 with `TK4CPP_TEST_POSTGRESQL` set (PostgreSQL 16.16 on localhost); default 118 of 118 (6 PostgreSQL cases skipped by design) |
 | DB 1.5.1 (branch `feature/db-io`, 2026-12-09): full configuration, Debug, `-Werror`, GCC 13.3, Ninja | ctest 364 of 364 pass; TinyXML2 344 of 344; CSV only 213 of 213; DB only 118 of 118; shared Logging + Process 32 of 32 |
 | Full suite, Clang 20 + libstdc++ 14, Release, `-Werror`, tests ON (the CI Clang job, 2026-12-26) | build OK, 0 warnings; ctest 613 of 613 pass |
 | Full suite, GCC 13.3, Release, `-Werror`, tests ON (the CI GCC job, 2026-12-26) | build OK; ctest 613 of 613 pass (some cases skipped by the environment, e.g. cgroup and `CAP_IPC_LOCK` checks) |

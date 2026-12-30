@@ -9,6 +9,7 @@
  */
 #include "../Backend.h"
 
+#include <cctype>
 #include <cstddef>
 #include <ctime>
 #include <deque>
@@ -27,6 +28,10 @@
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 #include <sqlite3.h>
+#include "TK4CPP/DB/Features.h"
+#if TK4CPP_DB_HAS_POSTGRESQL
+#include <soci/postgresql/soci-postgresql.h>
+#endif
 
 namespace TK4CPP::DB::detail {
 namespace {
@@ -49,7 +54,12 @@ struct Overloaded : Ts... {
 /** @brief Registers the Soci drivers once per process. */
 void ensureDriversRegistered() {
     static std::once_flag once;
-    std::call_once(once, [] { soci::register_factory_sqlite3(); });
+    std::call_once(once, [] {
+        soci::register_factory_sqlite3();
+#if TK4CPP_DB_HAS_POSTGRESQL
+        soci::register_factory_postgresql();
+#endif
+    });
 }
 
 /**
@@ -145,6 +155,44 @@ void appendSignature(std::string& key, const Params& params) {
 sqlite3_stmt* nativeStatement(soci::statement& st) {
     auto* backend = dynamic_cast<soci::sqlite3_statement_backend*>(st.get_backend());
     return backend ? reinterpret_cast<sqlite3_stmt*>(backend->stmt_) : nullptr;
+}
+
+/**
+ * @brief Checks that every `:name` placeholder of an SQL text has a value (engines without a native SQLite handle).
+ * @details Same guarantee as checkParametersBound(), but read from the SQL text, because only SQLite exposes its
+ *          placeholders. Text inside single or double quotes and PostgreSQL casts (`::`) are skipped.
+ * @param sql The SQL text.
+ * @param params The named parameters the statement will be run with.
+ * @throws std::runtime_error naming the first placeholder without a value.
+ */
+void checkNamedPlaceholders(std::string_view sql, const Params& params) {
+    auto isIdentStart = [](char c) { return std::isalpha(static_cast<unsigned char>(c)) || c == '_'; };
+    auto isIdent = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    char quote = '\0';
+    for (std::size_t i = 0; i < sql.size(); ++i) {
+        const char c = sql[i];
+        if (quote != '\0') {
+            if (c == quote) {
+                quote = '\0';   // a doubled quote ('') re-enters the literal on the next character
+            }
+            continue;
+        }
+        if (c == '\'' || c == '"') {
+            quote = c;
+        } else if (c == ':' && i + 1 < sql.size() && sql[i + 1] == ':') {
+            ++i;                 // PostgreSQL cast, not a placeholder
+        } else if (c == ':' && i + 1 < sql.size() && isIdentStart(sql[i + 1])) {
+            std::size_t end = i + 1;
+            while (end < sql.size() && isIdent(sql[end])) {
+                ++end;
+            }
+            const std::string_view name = sql.substr(i + 1, end - i - 1);
+            if (params.find(name) == params.end()) {
+                throw std::runtime_error(std::string("missing value for parameter :") + std::string(name));
+            }
+            i = end - 1;
+        }
+    }
 }
 
 /**
@@ -247,7 +295,11 @@ struct CachedStatement {
     CachedStatement(soci::session& session, std::string_view sql, const Params& params, bool withRow)
         : st(session) {
         st.prepare(std::string(sql));
-        checkParametersBound(nativeStatement(st), params);
+        if (sqlite3_stmt* native = nativeStatement(st)) {
+            checkParametersBound(native, params);
+        } else {
+            checkNamedPlaceholders(sql, params);
+        }
         for (const auto& [name, value] : params) {
             ParamHolder& h = holders.emplace_back();
             bindParam(st, session, name, value, h);
@@ -273,7 +325,9 @@ public:
      * @brief Takes ownership of an already connected session.
      * @param session The connected session.
      */
-    explicit SociConnection(std::unique_ptr<soci::session> session) : session_(std::move(session)) {}
+    explicit SociConnection(std::unique_ptr<soci::session> session)
+        : session_(std::move(session)),
+          sqlite_(dynamic_cast<soci::sqlite3_session_backend*>(session_->get_backend()) != nullptr) {}
 
     ~SociConnection() override { close(); }
 
@@ -397,6 +451,9 @@ private:
      *          types. SQLite's schema_version changes with every schema change.
      */
     void dropStaleStatements() {
+        if (!sqlite_) {
+            return;   // other engines have no schema_version pragma; their errors clear the cache instead
+        }
         const int version = readSchemaVersion();
         if (version != schemaVersion_) {
             cache_.clear();
@@ -476,6 +533,9 @@ private:
 
     /** @brief The session; declared before the cache so that the cache is destroyed first. */
     std::unique_ptr<soci::session> session_;
+
+    /** @brief True when the session is SQLite3: only then the schema-cookie checks apply. */
+    bool sqlite_ = false;
 
     /** @brief Prepared statements keyed by mode, SQL and parameter signature. */
     std::unordered_map<std::string, std::unique_ptr<CachedStatement>> cache_;

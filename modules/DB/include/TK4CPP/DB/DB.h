@@ -24,11 +24,12 @@ namespace TK4CPP::DB {
 
 /**
  * @brief Describes which database to open.
- * @details `driver` names the database engine (for the SOCI backend: `"sqlite3"`), and `parameters`
- *          is the engine-specific connection string (for SQLite3: `"db=<file>"`, or `"db=:memory:"`).
+ * @details `driver` names the database engine (for the SOCI backend: `"sqlite3"`, or `"postgresql"` when the
+ *          PostgreSQL driver is built, see TK4CPP_DB_POSTGRESQL), and `parameters` is the engine-specific
+ *          connection string (for SQLite3: `"db=<file>"`, or `"db=:memory:"`; for PostgreSQL: `"host=... dbname=..."`).
  */
 struct TK4CPP_DB_EXPORT ConnectionSettings {
-    std::string driver;     ///< Engine name, for example `"sqlite3"`.
+    std::string driver;     ///< Engine name, for example `"sqlite3"` or `"postgresql"`.
     std::string parameters; ///< Engine-specific connection string.
 };
 

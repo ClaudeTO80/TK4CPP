@@ -105,6 +105,17 @@ Still open:
 22. **RecordIO and documents outside GCC/Linux.** Clang with libc++, MSVC, Windows and macOS have not
     run the DB record tests. *Closing criterion:* the DB suite passes on at least one non-GCC configuration.
 
+## DB PostgreSQL driver (branch `feature/db-postgresql`)
+
+30. ~~**PostgreSQL driver as an option.**~~ Closed: `TK4CPP_DB_POSTGRESQL` (default OFF) adds the SOCI PostgreSQL driver
+    linked against libpq; the driver name is `"postgresql"`. Named placeholders are checked against the SQL text, since
+    only the SQLite handle exposes them. Checked 2026-12-30, GCC 13.3, Debug, `-Werror`, PostgreSQL 16.16 on localhost:
+    shared and static with the driver 124 of 124; default build 118 of 118.
+31. **PostgreSQL BLOB columns.** Not tested; the cell conversion reads them as text. *Closing criterion:* a test that
+    writes and reads a `bytea` value and compares its bytes.
+32. **PostgreSQL outside GCC/Linux.** Clang, Windows and macOS are not verified with libpq. *Closing criterion:* the
+    `DbPostgresqlTest` suite passes on one of them.
+
 ## Asymmetric JWT and operator login
 
 23. **Asymmetric signatures, operator login and password hashing.** Added to `Crypto`: Ed25519, ECDSA P-256 and RSA

@@ -57,6 +57,13 @@ TK4CPP itself is MIT licensed (see `LICENSE`). It bundles or uses the following 
 - Used by: `DB` module (`TK4CPP_DB_BACKEND=SOCI`, with the SQLite3 driver). Linked statically and privately;
   no Soci header is part of the public API of `DB`
 
+## libpq (system library, optional)
+
+- Project: https://www.postgresql.org/docs/current/libpq.html
+- License: PostgreSQL License (permissive, BSD-like)
+- Used by: `DB` only when `TK4CPP_DB_POSTGRESQL=ON`, through the SOCI PostgreSQL driver. Not bundled: it is
+  found on the system with `find_package(PostgreSQL)`.
+
 ## {fmt} 12.1.0 (bundled in `3rdParty/soci/3rdparty/fmt`, used by SOCI)
 
 - Project: https://github.com/fmtlib/fmt
