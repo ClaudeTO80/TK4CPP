@@ -1,7 +1,8 @@
 # DB module: backend-independent database access (TK4CPP::DB::IConnection, ResultSet, named parameters)
 # with one backend chosen at configure time:
 #   TK4CPP_DB_BACKEND=SOCI   Soci (Boost Software License 1.0), taken from 3rdParty/soci and linked
-#                            statically and privately; the SQLite3 driver is enabled.
+#                            statically and privately; the SQLite3 driver is enabled, and the PostgreSQL
+#                            driver too when TK4CPP_DB_POSTGRESQL=ON (needs libpq).
 # Only the chosen backend is compiled. Soci is a private implementation detail: no Soci header is part of
 # the public API, and the consumers of the shared library do not need Soci at all.
 set(TK4CPP_DB_BACKEND "SOCI" CACHE STRING "Database backend behind TK4CPP::DB: SOCI")
@@ -24,11 +25,20 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.3)
     set(_sqlite_target "SQLite3::SQLite3")   # CMake 4.3 renamed the imported target
 endif()
 
-# Soci configuration, set before its add_subdirectory: only SQLite3 is built, against the system SQLite3
-# (no built-in copy), without Boost and without its own tests or install rules.
-foreach(_be DB2 Empty Firebird MySQL ODBC Oracle PostgreSQL)
+# PostgreSQL is optional. TK4CPP_DB_POSTGRESQL=ON adds the Soci PostgreSQL driver, linked against libpq.
+# It is OFF by default, so a build without it needs no libpq. Connections then use the driver name "postgresql".
+option(TK4CPP_DB_POSTGRESQL "Build the PostgreSQL driver of TK4CPP::DB (needs libpq)" OFF)
+if(TK4CPP_DB_POSTGRESQL)
+    find_package(PostgreSQL REQUIRED)
+    set(_pg_target "PostgreSQL::PostgreSQL")
+endif()
+
+# Soci configuration, set before its add_subdirectory: SQLite3 (and PostgreSQL when requested) are built, against
+# the system libraries (no built-in SQLite3 copy), without Boost and without its own tests or install rules.
+foreach(_be DB2 Empty Firebird MySQL ODBC Oracle)
     set(SOCI_${_be} OFF CACHE STRING "Soci ${_be} backend (not used by TK4CPP::DB)")
 endforeach()
+set(SOCI_POSTGRESQL       ${TK4CPP_DB_POSTGRESQL} CACHE BOOL "Soci PostgreSQL backend (TK4CPP_DB_POSTGRESQL)" FORCE)
 set(SOCI_SQLITE3          ON    CACHE STRING "Soci SQLite3 backend (used by TK4CPP::DB)")
 set(SOCI_SQLITE3_BUILTIN  OFF   CACHE STRING "Use the system SQLite3, not Soci's copy")
 set(SOCI_SHARED           OFF   CACHE BOOL   "Build Soci as a static library" FORCE)
@@ -55,12 +65,22 @@ get_target_property(_soci_sqlite_target SOCI::SQLite3 ALIASED_TARGET)
 if(NOT _soci_core_target OR NOT _soci_sqlite_target)
     message(FATAL_ERROR "TK4CPP DB: Soci did not define SOCI::Core and SOCI::SQLite3")
 endif()
+set(_soci_install_targets ${_soci_core_target} ${_soci_sqlite_target})
+set(_soci_pg_target_link "")
+if(TK4CPP_DB_POSTGRESQL)
+    get_target_property(_soci_pg_target SOCI::PostgreSQL ALIASED_TARGET)
+    if(NOT _soci_pg_target)
+        message(FATAL_ERROR "TK4CPP DB: Soci did not define SOCI::PostgreSQL although TK4CPP_DB_POSTGRESQL is ON")
+    endif()
+    list(APPEND _soci_install_targets ${_soci_pg_target})
+    set(_soci_pg_target_link ${_soci_pg_target} ${_pg_target})
+endif()
 
 # A static TK4CPP::DB needs the static Soci libraries at link time, so they are installed into the same export
 # set, together with their headers under include/TK4CPP/3rdParty (so that <soci/...> resolves). Soci's own install
 # rules are off (SOCI_INSTALL=OFF). This runs before tk4cpp_add_module so the export set is complete when generated.
 if(TK4CPP_INSTALL AND TK4CPP_BUILD_STATIC)
-    install(TARGETS ${_soci_core_target} ${_soci_sqlite_target}
+    install(TARGETS ${_soci_install_targets}
         EXPORT  TK4CPP_DBTargets
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT TK4CPP_DB_Development
         FILE_SET headers DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/TK4CPP/3rdParty"
@@ -76,6 +96,11 @@ set(_db_format_headers "")   # format headers that are not installed
 set(TK4CPP_DB_HAS_CSV  OFF)
 set(TK4CPP_DB_HAS_JSON OFF)
 set(TK4CPP_DB_HAS_XML  OFF)
+set(TK4CPP_DB_HAS_POSTGRESQL ${TK4CPP_DB_POSTGRESQL})
+set(_db_private_packages "SQLite3")
+if(TK4CPP_DB_POSTGRESQL)
+    list(APPEND _db_private_packages "PostgreSQL")
+endif()
 
 if(TK4CPP_BUILD_CSV)
     set(TK4CPP_DB_HAS_CSV ON)
@@ -104,7 +129,7 @@ else()
     endif()
 endif()
 
-message(STATUS "TK4CPP DB: formats CSV=${TK4CPP_DB_HAS_CSV} JSON=${TK4CPP_DB_HAS_JSON} XML=${TK4CPP_DB_HAS_XML}")
+message(STATUS "TK4CPP DB: formats CSV=${TK4CPP_DB_HAS_CSV} JSON=${TK4CPP_DB_HAS_JSON} XML=${TK4CPP_DB_HAS_XML}, PostgreSQL driver=${TK4CPP_DB_HAS_POSTGRESQL}")
 
 # Features.h lets code (and consumers) tell which formats this build of TK4CPP::DB has. It is generated next to
 # Export.h, so it is found through the same include directory.
@@ -122,8 +147,8 @@ tk4cpp_add_module(
     SOURCES                 src/DB.cpp src/backend/SociBackend.cpp src/Expr.cpp src/Query.cpp src/Transaction.cpp src/Record.cpp src/FileIO.cpp src/Convert.cpp src/RecordDocument.cpp src/RecordIO.cpp ${_db_format_sources}
     MODULE_DEPENDS          ${_db_format_modules}
     EXCLUDE_HEADERS         ${_db_format_headers}
-    PRIVATE_LINK            ${_soci_sqlite_target} ${_soci_core_target} ${_sqlite_target}
-    PRIVATE_PACKAGES        "SQLite3"
+    PRIVATE_LINK            ${_soci_sqlite_target} ${_soci_core_target} ${_sqlite_target} ${_soci_pg_target_link}
+    PRIVATE_PACKAGES        ${_db_private_packages}
     PRIVATE_SYSTEM_INCLUDES "${_soci_dir}/include"
 )
 

@@ -11,6 +11,10 @@ endif()
 if(TK4CPP_DB_HAS_XML)
     list(APPEND _db_tests DbXmlDocumentTest.cpp)
 endif()
+# The PostgreSQL suite is built with the PostgreSQL driver; it runs only when TK4CPP_TEST_POSTGRESQL is set.
+if(TK4CPP_DB_HAS_POSTGRESQL)
+    list(APPEND _db_tests DbPostgresqlTest.cpp)
+endif()
 
 tk4cpp_add_tests(
     MODULE  DB

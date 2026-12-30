@@ -9,6 +9,11 @@ in the root `CMakeLists.txt`.
 
 ### Added
 
+- **DB: PostgreSQL driver (option `TK4CPP_DB_POSTGRESQL`, off by default):** the SOCI PostgreSQL driver, linked
+  against libpq, used with the driver name `"postgresql"`. Named placeholders are checked against the SQL text
+  when the driver has no SQLite handle. Tests in `DbPostgresqlTest.cpp`, run when `TK4CPP_TEST_POSTGRESQL` holds
+  a connection string. Verified 2026-12-30, GCC 13.3, Debug `-Werror`, PostgreSQL 16.16 on localhost: shared and
+  static with the driver 124 of 124; default build 118 of 118. Not verified: Clang, Windows, macOS, BLOB columns.
 - **PropertiesFile (new module):** reads, edits, merges and writes Java-style `.properties` files
   (`TK4CPP::PropertiesFile::Document`). Comments, blank lines and untouched entries are written back unchanged;
   typed access through `as<T>`; atomic save through a temporary file. Option `TK4CPP_BUILD_PROPERTIESFILE`.

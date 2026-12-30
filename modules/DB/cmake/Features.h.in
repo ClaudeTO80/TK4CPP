@@ -9,3 +9,4 @@
 #cmakedefine01 TK4CPP_DB_HAS_CSV
 #cmakedefine01 TK4CPP_DB_HAS_JSON
 #cmakedefine01 TK4CPP_DB_HAS_XML
+#cmakedefine01 TK4CPP_DB_HAS_POSTGRESQL
