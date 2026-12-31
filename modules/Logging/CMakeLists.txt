@@ -147,9 +147,11 @@ if(TK4CPP_BUILD_STATIC)
     endif()
     add_library(${_static_name} STATIC ${_logging_sources} ${_logging_headers})
     _logging_configure(${_static_name})
+    # Position-independent code: the static library is linked into shared libraries (for example RwsSdk).
     set_target_properties(${_static_name} PROPERTIES
         OUTPUT_NAME TK4CPP_Logging
         EXPORT_NAME ${_static_export}
+        POSITION_INDEPENDENT_CODE ON
         VERSION "" SOVERSION "")
     if(WIN32)
         set_target_properties(${_static_name} PROPERTIES OUTPUT_NAME TK4CPP_Logging_static)

@@ -67,7 +67,7 @@ namespace TK4CPP
 			KdfFailure,		///< OpenSSL could not derive the key (HKDF).
 			FileError,		///< The key file could not be opened, read, or is not a regular file, or is a symbolic link.
 			InsecureFile,	///< The key file is not owned by the effective user, or is readable by the group or others.
-			Unsupported,		///< The key file loader is not available on this platform (it is POSIX-only).
+			Unsupported,		///< Reserved. The key file loader is implemented on POSIX and Windows, so it is not returned.
 			MemoryLockFailed	///< The key memory could not be locked or excluded from core dumps, and the policy is `KeyMemoryPolicy::Require`.
 		};
 
@@ -213,15 +213,16 @@ namespace TK4CPP
 			/**
 			 * @brief Sets the signing key from a file, which must be private to the owner.
 			 * @details
-			 * The file holds the raw key bytes. It is opened with `O_NOFOLLOW`, so a symbolic link is rejected.
-			 * The owner check and the permission check are made on the open file, so it cannot be swapped
-			 * between the check and the read. The file must be a regular file owned by the effective user,
-			 * with no permission bits for the group or for others (for example `0600`). The size must be at
-			 * most 4096 bytes. The read buffer is wiped after the key is installed.
+			 * The file holds the raw key bytes. A symbolic link (POSIX `O_NOFOLLOW`, Windows
+			 * `FILE_FLAG_OPEN_REPARSE_POINT`) is rejected. The checks are made on the open file, so it cannot be
+			 * swapped between the check and the read. The file must be a regular file owned by the current user.
+			 * On POSIX no permission bit may be set for the group or for others (for example `0600`). On Windows
+			 * the access list may grant access only to the owner, to LocalSystem and to the Administrators group.
+			 * The size must be at most 4096 bytes. The read buffer is wiped after the key is installed.
 			 * @param path The key file.
 			 * @return An empty value on success, or a `KeyError`: `FileError`, `InsecureFile`, `InvalidLength`,
-			 * `Empty`, `TooShort`, or `Unsupported` on Windows. The keyring is unchanged on failure.
-			 * @note Only POSIX systems are implemented. On other platforms the function returns `Unsupported`.
+			 * `Empty` or `TooShort`. The keyring is unchanged on failure.
+			 * @note Implemented on POSIX systems and on Windows. Other platforms are not supported.
 			 * @sa setSecretKey(std::span<const std::byte>)
 			 */
 			static std::expected<void, KeyError> setSecretKeyFromFile(const std::filesystem::path& path);

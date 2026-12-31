@@ -62,6 +62,7 @@ set(TK4CPP_KNOWN_MODULES
     Logging
     Thread
     Crypto
+    DynLib
     Utility
     JWT
     XML

@@ -130,6 +130,7 @@ and say so.
 | ------ | --------- | -------------- | ------------ | ----- |
 | Utility | `TK4CPP::Utility` | `TK4CPP/Utility/*.h, *.hpp` | Thread; Crypto (optional: when `TK4CPP_BUILD_CRYPTO` is ON, UUID random octets come from `randomBytes()` and `TK4CPP_UTILITY_WITH_CRYPTO` is defined) | `Properties.hpp` and `FolderEntry.hpp` are header-only; `wip/` is not built |
 | Crypto | `TK4CPP::Crypto` | `TK4CPP/Crypto/{Crypto,Hash,Mac,Kdf,Random,Secure,Error}.h` | OpenSSL 3.0 (private) | SHA-256, HMAC-SHA256, HKDF-SHA256, random bytes, constant-time compare, secure wipe; no OpenSSL types in the public headers |
+| DynLib | `TK4CPP::DynLib` | `TK4CPP/DynLib/{DynLib,Error}.h` | none (`dlopen` family on POSIX, `LoadLibraryW` on Windows) | framework-native; `open()` returns `Result<Library>`, `Binding::Now`/`Lazy` on POSIX (ignored on Windows), `symbol()` / `symbolAs<Fn>()`; the Library unloads in its destructor |
 | JWT | `TK4CPP::JWT` | `TK4CPP/JWT/{JWTHandler,Token,Login}.h` | Crypto (module, public link); OpenSSL 3.0 (private, for jwt-cpp); jwt-cpp (vendored, private) | Two APIs. `JWTHandler.h`: HS256 only. `Token.h`: asymmetric `Signer`/`Verifier` (EdDSA, ES256, RS256, PS256; the algorithm is bound to each key), `RevocationList` (in memory), `OperatorLogin`. Interoperability with Python cryptography: `-DTK4CPP_JWT_INTEROP_TESTS=ON` |
 | XML | `TK4CPP::XML` | `TK4CPP/XML/{XML,XmlLibxml2,doc}.h` | Utility; libxml2 (private) | `doc.h` is not installed; `old/` is not built |
 | Encode | `TK4CPP::Encode` | `TK4CPP/Encode/{Base64,UrlEncoding,Io,Error}.h` | none | `StreamCodec<T>` CRTP base in `Io.h` |
@@ -202,7 +203,7 @@ by building and running as described under *Working rules*.
    `create()` throws `std::logic_error` and `validate()` rejects every token. Key ids (`kid`) allow rotation
    (`addSigningKey` / `removeSigningKey`); keys are wiped with `TK4CPP::Crypto::secureWipe`; signatures are compared with
    `TK4CPP::Crypto::constantTimeEqual` through `src/ConstantTime.h`; `generateSecretKey` and `deriveSecretKey` (HKDF) use `TK4CPP::Crypto` (since 2026-12-10); keys
-   can come from a `std::span` or an owner-private POSIX file. Each key sits in its own page mapping, locked with
+   can come from a `std::span` or an owner-private file (POSIX: owner and mode bits; Windows: owner and access list, see `src/KeyFile.cpp`). Each key sits in its own page mapping, locked with
    `mlock` and excluded from core dumps with `MADV_DONTDUMP` (Linux); `KeyMemoryPolicy::Require` rejects a key when
    either fails. A residue test scans the writable memory of the process (Linux) and checks that the key tail is gone
    after `clearSecretKey()`. Its sensitivity to the wipe is no longer proven: `munmap` removes the bytes too, so removing
@@ -241,6 +242,9 @@ by building and running as described under *Working rules*.
 | Shared, tests ON, XML/Zip OFF (2026-11-19, `ccedb3d`) | build OK; ctest 88 of 88 pass |
 | XML + static, tests ON, Zip OFF (2026-11-19, `ccedb3d`) | build OK, 0 errors; ctest 116 of 116 pass |
 | Utility without `FileHandlerTest.cpp` | 21 of 21 pass (2026-10-23, not re-run) |
+| DynLib (2026-12-31, `main`): shared and static, Debug `-Werror`, GCC 13.3, Ninja | build OK, 0 warnings; `TK4CPP_DynLib_tests` 15 of 15 in each variant; full baseline ctest with Logging, Thread, Crypto, DynLib, Utility, JWT, JSON, CSV, DB: 513 of 513 pass (5 skipped by the environment) |
+| DynLib under Wine 9.0 (2026-12-31): MinGW-w64 GCC 13.2, Debug, static, `TK4CPP_DynLib_tests.exe` | 15 of 15 pass; the Windows `LoadLibraryW` / `GetProcAddress` path is run, not only compiled. Not run on real Windows |
+| JWT key file, Windows branch (2026-12-31): standalone harness of `src/KeyFile.cpp` under Wine 9.0, MinGW-w64, `umask 077` | 12 of 12 checks pass: owner-only, owner plus Administrators, Everyone entry (rejected), NULL DACL (rejected), oversized (rejected), missing, directory, symbolic link. Wine's ACL emulation differs from NTFS (without `umask 077` it adds ACEs from the mode bits), so this is not a substitute for a Windows run |
 | Utility with Crypto (branch `feature/utility-random-crypto`, 2026-12-10): shared+static Debug `-Werror`, GCC 13.3, Ninja | build OK, 0 warnings; flag `TK4CPP_UTILITY_WITH_CRYPTO` on both UUID objects; Utility gtest binary 49 of 49 pass; ctest 75 of 75 entries pass (Thread, Crypto, Utility built; JWT off; Crypto 25 + Utility 49 + Thread 1) |
 | Scheduler with Crypto (branch `feature/utility-random-crypto`, 2026-12-10): shared+static Debug `-Werror`, GCC 13.3, Ninja | build OK, 0 warnings; flag `TK4CPP_SCHEDULER_WITH_CRYPTO` on both objects; ctest 73 of 73 pass (Scheduler 47, Crypto 25, Thread 1) |
 | Scheduler without Crypto (`TK4CPP_BUILD_CRYPTO=OFF`), shared+static Debug `-Werror` | build OK; flag absent; ctest 48 of 48 pass (Scheduler 47, Thread 1) |

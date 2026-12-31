@@ -70,15 +70,13 @@
 #include "jwt-cpp/traits/nlohmann-json/defaults.h"
 
 #include "ConstantTime.h"
+#include "KeyFile.h"
 
 using namespace TK4CPP;
 using namespace TK4CPP::JWT;
 
 namespace
 {
-	/// Largest key file accepted by the file loaders, in bytes.
-	constexpr std::uintmax_t kMaxKeyFileBytes = 4096;
-
 	/**
 	 * @brief Wipes @p n bytes at @p p with `TK4CPP::Crypto::secureWipe()`.
 	 * @details Replaces the former `OPENSSL_cleanse` calls. The compiler does not remove the wipe, and an
@@ -441,71 +439,6 @@ namespace
 		return { reinterpret_cast<const std::byte*>(bytes.data()), bytes.size() };
 	}
 
-#if defined(__unix__) || defined(__APPLE__)
-	/// Closes a file descriptor when it goes out of scope.
-	class FdCloser final
-	{
-	public:
-		explicit FdCloser(int fd) noexcept : m_fd(fd) {}
-		FdCloser(const FdCloser&) = delete;
-		FdCloser& operator=(const FdCloser&) = delete;
-		~FdCloser() { ::close(m_fd); }
-	private:
-		int m_fd;
-	};
-
-	/**
-	 * @brief Reads a key file into a new buffer, enforcing the owner and permission rules.
-	 * @details
-	 * The file is opened with `O_NOFOLLOW`, so a symbolic link is rejected, and the checks are made on the
-	 * open descriptor, so the file cannot be swapped between the check and the read. The file must be a
-	 * regular file owned by the effective user, with no permission bits for the group or for others.
-	 * @param path The key file.
-	 * @return The file bytes, or a `KeyError`: `FileError` for open, stat or read failures, `InsecureFile` for
-	 * the owner or permission rules, `InvalidLength` for a file above `kMaxKeyFileBytes`.
-	 * @note On a read failure the partial buffer is wiped before the error is returned.
-	 */
-	std::expected<std::vector<unsigned char>, KeyError> readKeyFile(const std::filesystem::path& path)
-	{
-		const int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-		if (fd < 0)
-			return std::unexpected(KeyError::FileError);
-		FdCloser closer(fd);
-
-		struct stat st {};
-		if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode))
-			return std::unexpected(KeyError::FileError);
-		if (st.st_uid != ::geteuid() || (st.st_mode & (S_IRWXG | S_IRWXO)) != 0)
-			return std::unexpected(KeyError::InsecureFile);
-		if (st.st_size < 0 || static_cast<std::uintmax_t>(st.st_size) > kMaxKeyFileBytes)
-			return std::unexpected(KeyError::InvalidLength);
-
-		std::vector<unsigned char> bytes(static_cast<std::size_t>(st.st_size));
-		std::size_t done = 0;
-		while (done < bytes.size())
-		{
-			const ssize_t n = ::read(fd, bytes.data() + done, bytes.size() - done);
-			if (n < 0 && errno == EINTR)
-				continue;
-			if (n <= 0)
-			{
-				wipeBytes(bytes.data(), bytes.size());
-				return std::unexpected(KeyError::FileError);
-			}
-			done += static_cast<std::size_t>(n);
-		}
-		return bytes;
-	}
-#else
-	/**
-	 * @brief Key files are not supported on this platform.
-	 * @return Always `KeyError::Unsupported`. The file checks are POSIX-specific and are not implemented here.
-	 */
-	std::expected<std::vector<unsigned char>, KeyError> readKeyFile(const std::filesystem::path&)
-	{
-		return std::unexpected(KeyError::Unsupported);
-	}
-#endif
 }
 
  // Implementation:
