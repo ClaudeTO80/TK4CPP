@@ -189,6 +189,113 @@ TEST_F(JWTHandlerKey, RejectsTokenWithNoneAlgorithm)
 }
 
 // ----------------------------------------------------------------------------
+//  Claims: iat, jti and the configurable issuer
+// ----------------------------------------------------------------------------
+
+namespace
+{
+	/// Restores the default issuer when a test that changed it ends, also when an assertion fails.
+	struct IssuerGuard
+	{
+		~IssuerGuard() { JWTHandler::setIssuer("auth0"); }
+	};
+
+	/// Returns the current time in whole seconds since the Unix epoch.
+	std::chrono::seconds nowSeconds()
+	{
+		return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch());
+	}
+}
+
+TEST_F(JWTHandlerKey, CreateWritesIssueTimeMatchingNotBefore)
+{
+	const auto before = nowSeconds();
+	const auto token = JWTHandler::create("alice", {});
+	const auto after = nowSeconds();
+
+	const auto iat = JWTHandler::issuedAt(token);
+	ASSERT_TRUE(iat.has_value());
+	EXPECT_GE(iat->count(), before.count());
+	EXPECT_LE(iat->count(), after.count());
+	// iat and nbf are both written from the same issue time, in whole seconds.
+	const auto notBefore = std::chrono::duration_cast<std::chrono::seconds>(
+		jwt::decode(token).get_not_before().time_since_epoch());
+	EXPECT_EQ(iat->count(), notBefore.count());
+}
+
+TEST_F(JWTHandlerKey, CreateWritesA128BitHexTokenId)
+{
+	const auto id = JWTHandler::tokenId(JWTHandler::create("alice", {}));
+	ASSERT_TRUE(id.has_value());
+	EXPECT_EQ(id->size(), 32u);
+	for (const char c : *id)
+		EXPECT_TRUE((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) << "not lowercase hex: " << *id;
+}
+
+TEST_F(JWTHandlerKey, TokenIdentifiersDoNotRepeat)
+{
+	std::set<std::string> ids;
+	for (int i = 0; i < 200; ++i)
+	{
+		const auto id = JWTHandler::tokenId(JWTHandler::create("alice", {}));
+		ASSERT_TRUE(id.has_value());
+		ids.insert(*id);
+	}
+	EXPECT_EQ(ids.size(), 200u);
+}
+
+TEST_F(JWTHandlerKey, ClaimAccessorsDoNotReturnValuesForMissingOrBrokenClaims)
+{
+	// Signed with the test key, so the signature is valid, but it has no iat and no jti.
+	const auto bare = jwt::create().set_issuer("auth0").set_payload_claim("user", jwt::claim(std::string("alice")))
+		.sign(jwt::algorithm::hs256{ kKey });
+	EXPECT_FALSE(JWTHandler::issuedAt(bare).has_value());
+	EXPECT_FALSE(JWTHandler::tokenId(bare).has_value());
+
+	EXPECT_FALSE(JWTHandler::issuedAt("not-a-token").has_value());
+	EXPECT_FALSE(JWTHandler::tokenId("not-a-token").has_value());
+
+	// A non-numeric iat is not a time.
+	const auto textIat = jwt::create().set_issuer("auth0").set_payload_claim("iat", jwt::claim(std::string("soon")))
+		.sign(jwt::algorithm::hs256{ kKey });
+	EXPECT_FALSE(JWTHandler::issuedAt(textIat).has_value());
+}
+
+TEST_F(JWTHandlerKey, IssuerDefaultsToAuth0AndIsWrittenToIss)
+{
+	IssuerGuard guard;
+	EXPECT_EQ(JWTHandler::issuer(), "auth0");
+
+	const auto token = JWTHandler::create("alice", {});
+	EXPECT_EQ(jwt::decode(token).get_issuer(), "auth0");
+	EXPECT_TRUE(JWTHandler::validate(token, "auth0"));
+}
+
+TEST_F(JWTHandlerKey, SetIssuerChangesIssAndTheIssuerCheck)
+{
+	IssuerGuard guard;
+	ASSERT_TRUE(JWTHandler::setIssuer("rws-test"));
+	EXPECT_EQ(JWTHandler::issuer(), "rws-test");
+
+	const auto token = JWTHandler::create("alice", {});
+	EXPECT_EQ(jwt::decode(token).get_issuer(), "rws-test");
+	EXPECT_TRUE(JWTHandler::validate(token, "rws-test"));
+	EXPECT_FALSE(JWTHandler::validate(token, "auth0"));
+}
+
+TEST_F(JWTHandlerKey, SetIssuerRejectsEmptyAndTooLongValuesAndKeepsThePrevious)
+{
+	IssuerGuard guard;
+	ASSERT_TRUE(JWTHandler::setIssuer("kept"));
+	EXPECT_FALSE(JWTHandler::setIssuer(""));
+	EXPECT_FALSE(JWTHandler::setIssuer(std::string(257, 'x')));
+	EXPECT_EQ(JWTHandler::issuer(), "kept");
+
+	EXPECT_TRUE(JWTHandler::setIssuer(std::string(256, 'x')));
+	EXPECT_EQ(JWTHandler::issuer().size(), 256u);
+}
+
+// ----------------------------------------------------------------------------
 //  Key ids and rotation
 // ----------------------------------------------------------------------------
 

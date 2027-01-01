@@ -190,3 +190,17 @@ Origine: voci 126–131 di `doc/status/TODO.md` di Opti++. Verificato sul branch
 27. ~~**Process: sanitizer.**~~ Closed for Linux: `process_tests` con ASan + UBSan, Debug, GCC 13.3: nessun report.
 28. ~~**Utility: directory temporanea RAII.**~~ Closed: `TK4CPP::Utility::TempDirectory` (`Utility/TempDirectory.hpp`), creazione atomica con nome casuale, rimozione senza seguire i link simbolici, `keep()` per conservare le directory dei campioni falliti. Test `TempDirectory.*` (5 casi, incluso creazione concorrente di 1000 directory). Header-only.
 29. ⬜ **Thread: task che ignora `stop_token`.** `shutdownNow()` attende i task in esecuzione: un task non cooperativo blocca il pool. Verificato solo il caso cooperativo (`shutdown_now_discards_queue_and_stops_running`). *Criterio di chiusura:* decidere se `shutdownNow()` deve avere un limite di attesa, oppure documentare il contratto e lasciare la responsabilità a chi chiama. Opti++ non dipende da questo perché i programmi esterni usano il timeout di `Process`.
+
+## JWT claims: `iat`, `jti`, configurable issuer (branch `feature/jwt-claims-revocation`)
+
+30. ~~**HS256 tokens without issue time, identifier, or configurable issuer.**~~ Closed: `JWTHandler::create()` writes
+    `iat` and a random 128-bit `jti`; `setIssuer()` / `issuer()` replace the fixed `auth0` (which stays the default);
+    `tokenId()` and `issuedAt()` read the claims. Verified: `TK4CPP_JWT_tests` 96 of 96 pass, 4 skipped, GCC 13.3, Debug `-Werror`.
+    *Closing criterion met:* the RWS server checks `iat` and `iss` on every token and refuses tokens of a revoked user
+    (see the RWS `TODO.md`, section 3.4).
+31. ⬜ **Revocation of single tokens in the HS256 module.** The module keeps no record of issued tokens, so it cannot
+    refuse one token before it expires; `jti` is available for a caller that keeps its own list. *Closing criterion:*
+    either a revocation list for HS256 tokens, with an expiry per entry, or a documented decision that the caller
+    owns the list.
+32. ⬜ **Interoperability of the new claims with Python.** `modules/JWT/tests/interop/interop.py` was not run after
+    `iat` and `jti` were added. *Closing criterion:* `ctest -R JWTInterop` passes with `TK4CPP_JWT_INTEROP_TESTS=ON`.

@@ -286,7 +286,13 @@ auto v  = TK4CPP::Utility::Version::create(1, 2, 3, 0);   // std::shared_ptr<Ver
 Namespace `TK4CPP::JWT`, header `TK4CPP/JWT/JWTHandler.h`. A static-only `JWTHandler` creates and
 validates HS256 tokens: `setSecretKey(key)`, `hasSecretKey()`, `clearSecretKey()`,
 `create(user, roles[, duration])`, `validate(token[, issuer][, claims])`, `getUser(token)`,
-`setTokenDuration(...)`.
+`setTokenDuration(...)`, `setIssuer(issuer)`, `issuer()`, `tokenId(token)`, `issuedAt(token)`.
+
+Every token written by `create()` carries `iat` (issue time, whole seconds), `nbf` and `exp`, a random 128-bit `jti`
+(32 hexadecimal characters) and `iss`. The issuer is `auth0` until `setIssuer()` changes it; it must be non-empty and at
+most 256 characters, and `setIssuer()` returns `false` otherwise. `validate(token, issuer)` checks `iss` only when an
+issuer is passed. `tokenId()` and `issuedAt()` read the claims without checking the signature: call `validate()` first
+when the values decide anything. Tokens created before `iat` and `jti` were added have neither claim.
 
 The module builds jwt-cpp with the nlohmann-json traits and `JWT_DISABLE_PICOJSON`, so it does not include
 picojson. Before 2026-12-13 it included jwt-cpp's picojson, which defines `PICOJSON_USE_INT64`; a program that

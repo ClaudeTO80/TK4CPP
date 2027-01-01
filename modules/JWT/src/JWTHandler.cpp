@@ -32,6 +32,8 @@
 
 #include "TK4CPP/JWT/JWTHandler.h"
 
+#include "TK4CPP/Crypto/Random.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
@@ -448,6 +450,40 @@ namespace
 std::chrono::duration<int> JWTHandler::m_tokenDuration{ std::chrono::hours(24) };
 
  // Implementation:
+ // Definition of the issuer written to `iss`. The initial value `auth0` is the one the module always wrote.
+ // Warning: The member is written by `setIssuer()` without synchronisation.
+std::string JWTHandler::m_issuer{ "auth0" };
+
+namespace
+{
+	/// Longest issuer accepted by setIssuer(). Matches the limit of the Token.h API.
+	constexpr std::size_t kMaxIssuerLength = 256;
+
+	/**
+	 * @brief Returns a fresh token identifier: 128 random bits as 32 lowercase hexadecimal characters.
+	 * @return The identifier, for the `jti` claim.
+	 * @throws std::runtime_error When the random source cannot produce the bytes.
+	 */
+	std::string newTokenId()
+	{
+		const auto bytes = TK4CPP::Crypto::randomBytes(16);
+		if (!bytes)
+			throw std::runtime_error("TK4CPP::JWT: random source failed while creating a token identifier");
+
+		static constexpr char digits[] = "0123456789abcdef";
+		std::string id;
+		id.reserve(2 * bytes->size());
+		for (const std::byte b : *bytes)
+		{
+			const auto v = std::to_integer<unsigned>(b);
+			id.push_back(digits[v >> 4]);
+			id.push_back(digits[v & 0x0fu]);
+		}
+		return id;
+	}
+}
+
+ // Implementation:
  // Sets the memory policy used by keys created from now on. An atomic store, so it may be called at any time.
 void JWTHandler::setKeyMemoryPolicy(KeyMemoryPolicy policy) noexcept
 {
@@ -660,6 +696,71 @@ void JWTHandler::setTokenDuration(std::chrono::duration<int>  tokenDuration)
 }
 
  // Implementation:
+ // Rejects an empty or too long issuer and keeps the previous value. Otherwise stores the new value in
+ // `m_issuer`, which is not synchronised (see the member documentation).
+bool JWTHandler::setIssuer(std::string issuer)
+{
+	if (issuer.empty() || issuer.size() > kMaxIssuerLength)
+		return false;
+
+	m_issuer = std::move(issuer);
+	return true;
+}
+
+ // Implementation:
+ // Returns a copy of `m_issuer`.
+std::string JWTHandler::issuer()
+{
+	return m_issuer;
+}
+
+ // Implementation:
+ // Decodes the token without checking its signature, so the value is only as trustworthy as the caller
+ // makes it by calling validate() first. A token that cannot be decoded, or has no `jti`, gives `std::nullopt`.
+ // `std::bad_alloc` is rethrown, as in validate(); any other `std::exception` from jwt-cpp (for example a
+ // non-string `jti`) gives `std::nullopt`.
+std::optional<std::string> JWTHandler::tokenId(const std::string& token)
+{
+	try
+	{
+		const auto decoded = jwt::decode(token);
+		if (!decoded.has_id())
+			return std::nullopt;
+		return decoded.get_id();
+	}
+	catch (const std::bad_alloc&)
+	{
+		throw;
+	}
+	catch (const std::exception&)
+	{
+		return std::nullopt;
+	}
+}
+
+ // Implementation:
+ // Decodes the token without checking its signature and converts the `iat` time point to whole seconds. The
+ // error handling is the same as in tokenId(): a missing or non-numeric `iat` gives `std::nullopt`.
+std::optional<std::chrono::seconds> JWTHandler::issuedAt(const std::string& token)
+{
+	try
+	{
+		const auto decoded = jwt::decode(token);
+		if (!decoded.has_issued_at())
+			return std::nullopt;
+		return std::chrono::duration_cast<std::chrono::seconds>(decoded.get_issued_at().time_since_epoch());
+	}
+	catch (const std::bad_alloc&)
+	{
+		throw;
+	}
+	catch (const std::exception&)
+	{
+		return std::nullopt;
+	}
+}
+
+ // Implementation:
  // Forwards to the three-argument overload with the current value of `m_tokenDuration`. The value is read at
  // call time, so a change made by `setTokenDuration()` before the call takes effect.
 std::string JWTHandler::create(const std::string& username, const std::vector<std::string>& roles)
@@ -681,13 +782,16 @@ std::string JWTHandler::create(const std::string& username, const std::vector<st
 
 	const std::chrono::time_point<std::chrono::system_clock> now = std::chrono::system_clock::now();
 	const std::chrono::time_point<std::chrono::system_clock> expireTime = now + tokenDuration;
+	const std::string jti = newTokenId();
 
 	// The builder is an lvalue: its setters return references, so a temporary would dangle.
 	auto builder = jwt::create();
 	builder.set_type("JWS")
+		.set_issued_at(now)
 		.set_not_before(now)
 		.set_expires_at(expireTime)
-		.set_issuer("auth0")
+		.set_id(jti)
+		.set_issuer(m_issuer)
 		.set_payload_claim("user", jwt::claim(username))
 		.set_payload_claim("roles", jwt::claim(roles.begin(), roles.end()));
 
