@@ -1,0 +1,5 @@
+<map id="TK4CPP::TP::WorkerStartedEvent" name="TK4CPP::TP::WorkerStartedEvent">
+<area shape="rect" id="Node000001" title="A worker thread was created and its loop has begun." alt="" coords="5,79,201,119"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1TP_1_1WorkerEvent.html" title="Base of all worker related events." alt="" coords="10,5,197,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="106,44,106,79,101,79,101,44"/>
+</map>

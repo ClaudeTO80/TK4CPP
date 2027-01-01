@@ -1,0 +1,7 @@
+<map id="modules/JSON/include/TK4CPP/JSON/Value.h" name="modules/JSON/include/TK4CPP/JSON/Value.h">
+<area shape="rect" id="Node000001" title="Backend&#45;independent JSON value type." alt="" coords="56,5,221,45"/>
+<area shape="rect" id="Node000002" href="$Json_8h.html" title="Parsing and serialization of JSON text with the backend selected at build time." alt="" coords="56,93,221,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="141,59,141,93,136,93,136,59"/>
+<area shape="rect" id="Node000003" href="$JsonDocument_8h.html" title="Record document in JSON: a top&#45;level array with one object per record, each member a column." alt="" coords="5,181,272,221"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="141,147,141,181,136,181,136,147"/>
+</map>

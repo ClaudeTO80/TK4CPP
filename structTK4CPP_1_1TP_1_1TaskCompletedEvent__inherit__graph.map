@@ -1,0 +1,5 @@
+<map id="TK4CPP::TP::TaskCompletedEvent" name="TK4CPP::TP::TaskCompletedEvent">
+<area shape="rect" id="Node000001" title="The task finished without throwing." alt="" coords="5,79,209,119"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1TP_1_1TaskEvent.html" title="Base of all task related events." alt="" coords="22,5,193,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="110,44,110,79,105,79,105,44"/>
+</map>

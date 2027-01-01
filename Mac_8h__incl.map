@@ -1,0 +1,30 @@
+<map id="modules/Crypto/include/TK4CPP/Crypto/Mac.h" name="modules/Crypto/include/TK4CPP/Crypto/Mac.h">
+<area shape="rect" id="Node000001" title="HMAC&#45;SHA256 message authentication code." alt="" coords="173,5,349,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,167,76,192"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="235,48,71,161,68,156,232,43"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="101,167,154,192"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="246,48,149,158,145,154,242,44"/>
+<area shape="rect" id="Node000004" href="$Crypto_2include_2TK4CPP_2Crypto_2Error_8h.html" title="Error type shared by every TK4CPP::Crypto operation." alt="" coords="178,167,343,192"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="263,46,263,153,258,153,258,46"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="339,240,516,265"/>
+<area shape="poly" id="edge8_Node000001_Node000008" title=" " alt="" coords="277,44,413,227,408,230,272,47"/>
+<area shape="rect" id="Node000009" href="$Hash_8h.html" title="SHA&#45;256 message digest, one&#45;shot and streaming." alt="" coords="413,93,581,119"/>
+<area shape="poly" id="edge9_Node000001_Node000009" title=" " alt="" coords="318,43,450,87,449,92,316,48"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="27,240,110,265"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="231,195,114,237,112,232,229,190"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="134,240,193,265"/>
+<area shape="poly" id="edge5_Node000004_Node000006" title=" " alt="" coords="247,194,192,234,189,229,243,190"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="217,240,315,265"/>
+<area shape="poly" id="edge6_Node000004_Node000007" title=" " alt="" coords="264,192,267,226,261,227,259,193"/>
+<area shape="poly" id="edge7_Node000004_Node000008" title=" " alt="" coords="288,190,389,232,387,237,286,194"/>
+<area shape="poly" id="edge11_Node000009_Node000002" title=" " alt="" coords="413,120,266,140,90,169,89,164,266,135,412,115"/>
+<area shape="poly" id="edge14_Node000009_Node000003" title=" " alt="" coords="420,121,305,141,168,169,167,164,304,136,420,116"/>
+<area shape="poly" id="edge15_Node000009_Node000004" title=" " alt="" coords="460,121,313,165,311,160,458,116"/>
+<area shape="poly" id="edge16_Node000009_Node000008" title=" " alt="" coords="490,120,459,168,437,228,432,226,454,165,485,118"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="469,167,525,192"/>
+<area shape="poly" id="edge10_Node000009_Node000010" title=" " alt="" coords="499,119,499,153,494,153,494,119"/>
+<area shape="rect" id="Node000011" title=" " alt="" coords="549,167,615,192"/>
+<area shape="poly" id="edge12_Node000009_Node000011" title=" " alt="" coords="512,117,559,156,556,160,509,121"/>
+<area shape="rect" id="Node000012" title=" " alt="" coords="639,167,717,192"/>
+<area shape="poly" id="edge13_Node000009_Node000012" title=" " alt="" coords="527,116,637,159,635,164,525,121"/>
+</map>

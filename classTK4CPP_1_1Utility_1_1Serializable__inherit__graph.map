@@ -1,0 +1,7 @@
+<map id="TK4CPP::Utility::Serializable" name="TK4CPP::Utility::Serializable">
+<area shape="rect" id="Node000001" title="Abstract base for objects that a Serializer can visit." alt="" coords="106,5,309,31"/>
+<area shape="rect" id="Node000002" href="$classTK4CPP_1_1Utility_1_1Properties.html" title="Keyed bag of Property objects that keeps insertion order." alt="" coords="5,79,199,104"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="180,41,121,81,118,76,177,36"/>
+<area shape="rect" id="Node000003" href="$classTK4CPP_1_1Utility_1_1Property.html" title="A named value." alt="" coords="223,79,405,104"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="237,36,298,76,295,81,234,40"/>
+</map>

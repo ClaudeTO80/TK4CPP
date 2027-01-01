@@ -1,0 +1,14 @@
+<map id="modules/DB/include/TK4CPP/DB/Connection.h" name="modules/DB/include/TK4CPP/DB/Connection.h">
+<area shape="rect" id="Node000001" title="Abstract database connection, the interface every backend implements." alt="" coords="123,5,311,45"/>
+<area shape="rect" id="Node000002" href="$DB_8h.html" title="Entry point of TK4CPP::DB: connection settings and the connect() factory." alt="" coords="43,181,195,221"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="110,39,83,47,57,59,34,75,15,95,8,113,15,132,39,159,70,179,67,184,35,164,10,135,3,113,10,92,30,71,54,54,81,42,108,34"/>
+<area shape="rect" id="Node000003" href="$Query_8h.html" title="Database&#45;independent builders for SELECT, INSERT, UPDATE and DELETE statements." alt="" coords="238,93,390,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="250,52,294,91,291,95,247,56"/>
+<area shape="rect" id="Node000004" href="$RecordIO_8h.html" title="Loading and inserting records with a database." alt="" coords="283,181,457,221"/>
+<area shape="poly" id="edge5_Node000001_Node000004" title=" " alt="" coords="325,39,369,59,388,74,404,92,412,115,409,139,399,163,387,182,383,180,394,160,404,138,407,115,400,95,385,78,366,64,323,44"/>
+<area shape="rect" id="Node000005" href="$Transaction_8h.html" title="RAII guard for a database transaction, and a helper that runs a unit of work inside one." alt="" coords="25,93,214,133"/>
+<area shape="poly" id="edge6_Node000001_Node000005" title=" " alt="" coords="187,56,143,95,139,91,183,52"/>
+<area shape="poly" id="edge3_Node000003_Node000002" title=" " alt="" coords="260,141,163,184,161,179,258,136"/>
+<area shape="poly" id="edge4_Node000003_Node000004" title=" " alt="" coords="336,144,360,180,355,183,332,146"/>
+<area shape="poly" id="edge7_Node000005_Node000002" title=" " alt="" coords="122,147,122,181,117,181,117,147"/>
+</map>

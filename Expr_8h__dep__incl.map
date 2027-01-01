@@ -1,0 +1,26 @@
+<map id="modules/DB/include/TK4CPP/DB/Expr.h" name="modules/DB/include/TK4CPP/DB/Expr.h">
+<area shape="rect" id="Node000001" title="Columns, aggregates, subqueries and boolean SQL conditions of the TK4CPP::DB query builder." alt="" coords="193,5,345,45"/>
+<area shape="rect" id="Node000002" href="$DB_8h.html" title="Entry point of TK4CPP::DB: connection settings and the connect() factory." alt="" coords="5,269,157,309"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="250,58,97,271,93,267,246,55"/>
+<area shape="rect" id="Node000003" href="$Query_8h.html" title="Database&#45;independent builders for SELECT, INSERT, UPDATE and DELETE statements." alt="" coords="193,181,345,221"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="272,59,272,181,267,181,267,59"/>
+<area shape="rect" id="Node000005" href="$Record_8h.html" title="Named row of values: the same type describes a row to insert and a row read back." alt="" coords="391,93,551,133"/>
+<area shape="poly" id="edge5_Node000001_Node000005" title=" " alt="" coords="327,48,428,91,426,96,325,53"/>
+<area shape="poly" id="edge3_Node000003_Node000002" title=" " alt="" coords="217,229,124,272,121,267,215,225"/>
+<area shape="rect" id="Node000004" href="$RecordIO_8h.html" title="Loading and inserting records with a database." alt="" coords="182,269,357,309"/>
+<area shape="poly" id="edge4_Node000003_Node000004" title=" " alt="" coords="272,235,272,269,267,269,267,235"/>
+<area shape="poly" id="edge6_Node000005_Node000002" title=" " alt="" coords="445,145,399,191,359,224,280,247,158,274,157,269,278,241,356,219,396,187,442,142"/>
+<area shape="poly" id="edge10_Node000005_Node000003" title=" " alt="" coords="415,141,314,184,312,179,413,136"/>
+<area shape="poly" id="edge15_Node000005_Node000004" title=" " alt="" coords="461,147,441,186,411,223,371,252,329,272,327,267,369,247,407,219,436,183,456,145"/>
+<area shape="rect" id="Node000006" href="$CsvDocument_8h.html" title="Record document in CSV: a header row names the columns, every cell is text, and the hints of ImportOp..." alt="" coords="381,269,643,309"/>
+<area shape="poly" id="edge7_Node000005_Node000006" title=" " alt="" coords="481,146,510,269,505,270,476,147"/>
+<area shape="rect" id="Node000007" href="$JsonDocument_8h.html" title="Record document in JSON: a top&#45;level array with one object per record, each member a column." alt="" coords="668,269,935,309"/>
+<area shape="poly" id="edge8_Node000005_Node000007" title=" " alt="" coords="565,122,688,143,741,159,776,179,791,200,800,224,805,269,800,270,795,226,787,203,773,183,739,164,687,148,564,127"/>
+<area shape="rect" id="Node000008" href="$XmlDocument_8h.html" title="Record document in XML: a root element with one child element per record, and each child element of a..." alt="" coords="959,269,1225,309"/>
+<area shape="poly" id="edge9_Node000005_Node000008" title=" " alt="" coords="565,127,680,149,805,179,939,223,1049,267,1047,272,937,228,803,184,679,154,564,132"/>
+<area shape="rect" id="Node000009" href="$RecordDocument_8h.html" title="Base class of the record documents (CSV, JSON, XML): a format&#45;neutral list of records that can be rea..." alt="" coords="536,181,763,221"/>
+<area shape="poly" id="edge11_Node000005_Node000009" title=" " alt="" coords="523,137,611,179,609,184,521,142"/>
+<area shape="poly" id="edge12_Node000009_Node000006" title=" " alt="" coords="609,231,543,272,541,267,606,227"/>
+<area shape="poly" id="edge13_Node000009_Node000007" title=" " alt="" coords="696,226,769,267,767,272,693,230"/>
+<area shape="poly" id="edge14_Node000009_Node000008" title=" " alt="" coords="760,221,996,267,995,272,759,227"/>
+</map>

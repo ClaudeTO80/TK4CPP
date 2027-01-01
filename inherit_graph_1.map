@@ -1,0 +1,15 @@
+<map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
+<area shape="rect" id="Node000000" title=" " alt="" coords="5,127,120,153"/>
+<area shape="rect" id="Node000001" title=" " alt="" coords="168,127,307,153"/>
+<area shape="poly" id="edge3_Node000000_Node000001" title=" " alt="" coords="134,137,168,137,168,143,134,143"/>
+<area shape="rect" id="Node000002" href="$structTK4CPP_1_1Utility_1_1ConversionError.html" title="Thrown when a value cannot be converted to the requested numeric type (see Value::to_double(),..." alt="" coords="355,5,555,45"/>
+<area shape="poly" id="edge4_Node000001_Node000002" title=" " alt="" coords="263,116,304,85,353,55,381,43,383,48,356,60,307,90,266,121"/>
+<area shape="rect" id="Node000003" href="$structTK4CPP_1_1Utility_1_1FileError.html" title="Thrown by FileArtifact when a file cannot be loaded, saved or copied, or when no data is available." alt="" coords="364,70,545,95"/>
+<area shape="poly" id="edge5_Node000001_Node000003" title=" " alt="" coords="297,121,354,105,402,93,404,98,355,111,298,126"/>
+<area shape="rect" id="Node000004" href="$structTK4CPP_1_1Utility_1_1PropertyError.html" title="Exception thrown by Property and Properties for invalid keys, null values and missing keys." alt="" coords="363,120,546,160"/>
+<area shape="poly" id="edge6_Node000001_Node000004" title=" " alt="" coords="321,137,363,137,363,143,321,143"/>
+<area shape="rect" id="Node000005" href="$structTK4CPP_1_1Utility_1_1TypeError.html" title="Thrown when a Value is accessed as a type it does not hold (see Value::as())." alt="" coords="361,185,549,210"/>
+<area shape="poly" id="edge7_Node000001_Node000005" title=" " alt="" coords="298,154,355,169,404,182,402,187,354,175,297,159"/>
+<area shape="rect" id="Node000006" href="$classZip_1_1Exception.html" title="Exception thrown for every libzip failure." alt="" coords="397,234,512,259"/>
+<area shape="poly" id="edge8_Node000001_Node000006" title=" " alt="" coords="266,160,306,190,356,219,398,233,396,239,354,224,304,195,262,164"/>
+</map>

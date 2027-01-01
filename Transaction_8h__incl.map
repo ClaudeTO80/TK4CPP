@@ -1,0 +1,36 @@
+<map id="modules/DB/include/TK4CPP/DB/Transaction.h" name="modules/DB/include/TK4CPP/DB/Transaction.h">
+<area shape="rect" id="Node000001" title="RAII guard for a database transaction, and a helper that runs a unit of work inside one." alt="" coords="715,5,904,45"/>
+<area shape="rect" id="Node000002" href="$Connection_8h.html" title="Abstract database connection, the interface every backend implements." alt="" coords="588,93,772,119"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="779,48,712,88,709,84,777,43"/>
+<area shape="rect" id="Node000005" href="$DB_2include_2TK4CPP_2DB_2Error_8h.html" title="Error type and result alias shared by the TK4CPP::DB module." alt="" coords="717,167,859,192"/>
+<area shape="poly" id="edge19_Node000001_Node000005" title=" " alt="" coords="809,46,794,153,789,153,804,45"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="870,240,1023,265"/>
+<area shape="poly" id="edge20_Node000001_Node000008" title=" " alt="" coords="825,44,863,98,906,165,938,226,933,229,902,168,859,101,821,47"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="5,240,72,265"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="595,121,468,141,327,169,195,204,86,238,84,233,194,199,326,164,467,136,594,116"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="641,240,738,265"/>
+<area shape="poly" id="edge3_Node000002_Node000004" title=" " alt="" coords="683,119,690,226,685,226,678,119"/>
+<area shape="poly" id="edge4_Node000002_Node000005" title=" " alt="" coords="699,116,760,157,757,161,696,121"/>
+<area shape="poly" id="edge9_Node000002_Node000008" title=" " alt="" coords="747,116,809,134,842,148,872,164,907,195,934,227,929,230,903,198,869,169,840,153,808,139,745,121"/>
+<area shape="rect" id="Node000009" href="$DB_2include_2TK4CPP_2DB_2Value_8h.html" title="Backend&#45;independent cell values, named statement parameters and result sets." alt="" coords="339,167,485,192"/>
+<area shape="poly" id="edge10_Node000002_Node000009" title=" " alt="" coords="638,121,469,166,468,161,636,116"/>
+<area shape="poly" id="edge7_Node000005_Node000004" title=" " alt="" coords="774,194,718,234,715,230,771,190"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="763,240,845,265"/>
+<area shape="poly" id="edge5_Node000005_Node000006" title=" " alt="" coords="793,192,801,226,796,227,788,193"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="557,240,616,265"/>
+<area shape="poly" id="edge6_Node000005_Node000007" title=" " alt="" coords="757,195,630,239,628,234,755,190"/>
+<area shape="poly" id="edge8_Node000005_Node000008" title=" " alt="" coords="815,190,909,232,907,237,812,194"/>
+<area shape="poly" id="edge12_Node000009_Node000003" title=" " alt="" coords="342,195,86,242,85,237,341,189"/>
+<area shape="poly" id="edge15_Node000009_Node000007" title=" " alt="" coords="441,190,546,232,544,237,439,194"/>
+<area shape="poly" id="edge18_Node000009_Node000008" title=" " alt="" coords="486,188,856,237,856,242,485,193"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="97,240,167,265"/>
+<area shape="poly" id="edge11_Node000009_Node000010" title=" " alt="" coords="368,195,181,242,180,237,366,189"/>
+<area shape="rect" id="Node000011" title=" " alt="" coords="191,240,278,265"/>
+<area shape="poly" id="edge13_Node000009_Node000011" title=" " alt="" coords="384,194,277,237,275,232,383,190"/>
+<area shape="rect" id="Node000012" title=" " alt="" coords="303,240,353,265"/>
+<area shape="poly" id="edge14_Node000009_Node000012" title=" " alt="" coords="400,194,354,233,351,229,397,190"/>
+<area shape="rect" id="Node000013" title=" " alt="" coords="378,240,446,265"/>
+<area shape="poly" id="edge16_Node000009_Node000013" title=" " alt="" coords="415,192,415,226,409,226,409,192"/>
+<area shape="rect" id="Node000014" title=" " alt="" coords="470,240,533,265"/>
+<area shape="poly" id="edge17_Node000009_Node000014" title=" " alt="" coords="428,190,478,229,474,233,425,194"/>
+</map>

@@ -1,0 +1,22 @@
+<map id="modules/Crypto/include/TK4CPP/Crypto/Kdf.h" name="modules/Crypto/include/TK4CPP/Crypto/Kdf.h">
+<area shape="rect" id="Node000001" title="HKDF&#45;SHA256 key derivation (extract&#45;and&#45;expand)." alt="" coords="171,5,347,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,93,76,119"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="208,48,87,91,85,86,206,43"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="101,93,167,119"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="230,48,165,88,162,84,228,43"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="191,93,245,119"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="252,47,233,82,228,80,247,44"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="269,93,332,119"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="272,44,290,80,286,82,267,47"/>
+<area shape="rect" id="Node000006" href="$Crypto_2include_2TK4CPP_2Crypto_2Error_8h.html" title="Error type shared by every TK4CPP::Crypto operation." alt="" coords="357,93,522,119"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="304,43,401,85,399,90,301,48"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="512,167,689,192"/>
+<area shape="poly" id="edge10_Node000001_Node000010" title=" " alt="" coords="348,31,393,38,442,50,490,67,536,91,567,120,590,153,586,156,563,124,532,96,488,72,440,55,392,43,347,36"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="201,167,283,192"/>
+<area shape="poly" id="edge6_Node000006_Node000007" title=" " alt="" coords="409,121,288,164,286,159,407,116"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="307,167,366,192"/>
+<area shape="poly" id="edge7_Node000006_Node000008" title=" " alt="" coords="424,121,366,161,363,156,421,116"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="391,167,488,192"/>
+<area shape="poly" id="edge8_Node000006_Node000009" title=" " alt="" coords="442,119,442,153,437,153,437,119"/>
+<area shape="poly" id="edge9_Node000006_Node000010" title=" " alt="" coords="466,116,563,159,561,163,464,121"/>
+</map>

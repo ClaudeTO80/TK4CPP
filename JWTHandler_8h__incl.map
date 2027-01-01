@@ -1,0 +1,23 @@
+<map id="modules/JWT/include/TK4CPP/JWT/JWTHandler.h" name="modules/JWT/include/TK4CPP/JWT/JWTHandler.h">
+<area shape="rect" id="Node000001" title="Creation and validation of JSON Web Tokens (HS256)." alt="" coords="383,5,579,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,93,72,119"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="383,44,246,66,86,96,85,91,246,60,383,38"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="97,93,167,119"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="395,48,182,96,180,91,394,43"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="192,93,275,119"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="423,48,283,92,282,87,421,43"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="299,93,389,119"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="450,48,378,89,375,84,447,43"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="413,93,464,119"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="473,47,454,83,449,80,469,44"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="488,93,563,119"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="494,44,514,80,510,83,490,47"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="587,93,640,119"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="514,43,583,84,580,88,512,48"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="664,93,723,119"/>
+<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="533,43,652,87,650,92,531,48"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="747,93,810,119"/>
+<area shape="poly" id="edge9_Node000001_Node000010" title=" " alt="" coords="553,43,734,90,733,95,552,48"/>
+<area shape="rect" id="Node000011" title=" " alt="" coords="834,93,993,119"/>
+<area shape="poly" id="edge10_Node000001_Node000011" title=" " alt="" coords="580,42,838,88,837,94,579,47"/>
+</map>

@@ -1,0 +1,20 @@
+var searchData=
+[
+  ['randomfailure_0',['RandomFailure',['../namespaceTK4CPP_1_1JWT.html#af0470243ddc4050f38b05f2fa6551cd3a685366c4ec92e33e237d4415c074aa88',1,'TK4CPP::JWT']]],
+  ['readonly_1',['ReadOnly',['../namespaceZip.html#a3daf76933ca137cf44d591538f6283bea131fb182a881796e7606ed6da27f1197',1,'Zip']]],
+  ['real_2',['real',['../classTK4CPP_1_1JSON_1_1Value.html#a20671ad2330728376cca16a8526c3e8da7f80fcc452c2f1ed2bb51b39d0864df1',1,'TK4CPP::JSON::Value::Real'],['../namespaceTK4CPP_1_1DB.html#a9b580669d69800809ca2f65c5a983d03a7f80fcc452c2f1ed2bb51b39d0864df1',1,'TK4CPP::DB::Real']]],
+  ['reject_3',['reject',['../namespaceTK4CPP_1_1CSV.html#a1fce1bf8e6f0ab27a303bffba0b3badead98ac12774fca5c3cbaffe276840c55f',1,'TK4CPP::CSV::Reject'],['../namespaceTK4CPP_1_1TP.html#a5df300d8f2be9b25bbb2730b3b029ca1ad98ac12774fca5c3cbaffe276840c55f',1,'TK4CPP::TP::Reject']]],
+  ['renameexisting_4',['renameexisting',['../classTK4CPP_1_1Utility_1_1FileHandler.html#a96f6f318cc0ee75f1ff396fe97ac7168a697fa6e53dd939204ba1a4835b174605',1,'TK4CPP::Utility::FileHandler::RenameExisting'],['../classTK4CPP_1_1Utility_1_1FileHandler.html#ae29bbdc0264c7b0ebb6c427705873cb5a697fa6e53dd939204ba1a4835b174605',1,'TK4CPP::Utility::FileHandler::RenameExisting']]],
+  ['renamenew_5',['renamenew',['../classTK4CPP_1_1Utility_1_1FileHandler.html#ae29bbdc0264c7b0ebb6c427705873cb5ad1c861be6490721d5e09dc96eeb5a0f1',1,'TK4CPP::Utility::FileHandler::RenameNew'],['../classTK4CPP_1_1Utility_1_1FileHandler.html#a96f6f318cc0ee75f1ff396fe97ac7168ad1c861be6490721d5e09dc96eeb5a0f1',1,'TK4CPP::Utility::FileHandler::RenameNew']]],
+  ['require_6',['Require',['../namespaceTK4CPP_1_1JWT.html#afc59dfe94c3a628380c4c52fc6012b81aa942541eeaaaa1b2ab8cf0e43b5a03f9',1,'TK4CPP::JWT']]],
+  ['required_7',['Required',['../namespaceTK4CPP_1_1Process.html#a82cd4d2c4264d785aad65b45cc49fa2dab651efdb98a5d6bd2b3935d0c3f4a5e2',1,'TK4CPP::Process']]],
+  ['reused_8',['Reused',['../namespaceTK4CPP_1_1Process.html#a570365d8017dcff95c79ef2548be3487a83e51e82fa5c33e87016f9ede923f980',1,'TK4CPP::Process']]],
+  ['revoked_9',['Revoked',['../namespaceTK4CPP_1_1JWT.html#af325f19ea55e0694888f70c6bad85200aefb216eb79453b9aab85cee34f38c055',1,'TK4CPP::JWT']]],
+  ['rotatingfile_10',['RotatingFile',['../structTK4CPP_1_1Logging_1_1SinkConfig.html#af4682c28f04eccf9fbeb45f7d436ae24a7fe9d012cd22fe99aa1eb947e666256b',1,'TK4CPP::Logging::SinkConfig']]],
+  ['rowoutofrange_11',['RowOutOfRange',['../namespaceTK4CPP_1_1CSV.html#aa19fee8c779c8007dbbd5e7fdd22214ea9223da3b73a408e2002b3bf370bdeead',1,'TK4CPP::CSV']]],
+  ['rs256_12',['RS256',['../namespaceTK4CPP_1_1JWT.html#a8ce630183912f99c5e56aba3540197b8ab774c36caa844a2b0e94f9c04c3ccacc',1,'TK4CPP::JWT']]],
+  ['rsa_13',['Rsa',['../namespaceTK4CPP_1_1Crypto.html#a86f04f21ca40ab0329e1b97ff05a45e5abab7c9595b5f7dcb108104b3bcd6d4a1',1,'TK4CPP::Crypto']]],
+  ['rsapkcs1v15sha256_14',['RsaPkcs1v15Sha256',['../namespaceTK4CPP_1_1Crypto.html#ab45ef530f8e19794ed81fe00aae110baaa27a75610f1244ca440e592de3c77a13',1,'TK4CPP::Crypto']]],
+  ['rsapsssha256_15',['RsaPssSha256',['../namespaceTK4CPP_1_1Crypto.html#ab45ef530f8e19794ed81fe00aae110baaf29d0e0004a2dbaae70f2d8a7ddb8f27',1,'TK4CPP::Crypto']]],
+  ['running_16',['Running',['../namespaceTK4CPP_1_1TP.html#a47d3899f11bacaca4d393defb2ff8201a5bda814c4aedb126839228f1a3d92f09',1,'TK4CPP::TP']]]
+];

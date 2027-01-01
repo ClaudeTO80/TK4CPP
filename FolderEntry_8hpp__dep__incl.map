@@ -1,0 +1,11 @@
+<map id="modules/Utility/include/TK4CPP/Utility/FolderEntry.hpp" name="modules/Utility/include/TK4CPP/Utility/FolderEntry.hpp">
+<area shape="rect" id="Node000001" title="Plain data types of the folder API: tree node, selection filter, copy options, statistics and diff re..." alt="" coords="111,5,335,45"/>
+<area shape="rect" id="Node000002" href="$FolderHandler_8hpp.html" title="Folder operations: creation, removal, copy and merge, listing, search, statistics,..." alt="" coords="101,93,344,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="225,59,225,93,220,93,220,59"/>
+<area shape="rect" id="Node000003" href="$XML_8h_source.html" title=" " alt="" coords="142,181,303,221"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="225,147,225,181,220,181,220,147"/>
+<area shape="rect" id="Node000004" href="$XmlLibxml2_8h.html" title="libxml2 implementation of the TK4CPP XML interfaces." alt="" coords="5,269,208,309"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="188,232,134,271,131,267,184,228"/>
+<area shape="rect" id="Node000005" href="$XmlTinyXml2_8h.html" title="TinyXml2 backend of the XML module: TinyXml2Attribute, TinyXml2Element and TinyXml2Document." alt="" coords="233,269,445,309"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="261,228,315,267,311,271,258,232"/>
+</map>

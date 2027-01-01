@@ -1,0 +1,7 @@
+<map id="TK4CPP::Utility::ConversionError" name="TK4CPP::Utility::ConversionError">
+<area shape="rect" id="Node000001" title="Thrown when a value cannot be converted to the requested numeric type (see Value::to_double(),..." alt="" coords="5,152,205,192"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="36,79,175,104"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="108,118,108,152,103,152,103,118"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="48,5,163,31"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="108,44,108,79,103,79,103,44"/>
+</map>

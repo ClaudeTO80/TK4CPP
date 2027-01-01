@@ -1,0 +1,11 @@
+<map id="modules/Encode/include/TK4CPP/Encode/Error.h" name="modules/Encode/include/TK4CPP/Encode/Error.h">
+<area shape="rect" id="Node000001" title="Error type shared by all TK4CPP::Encode codecs." alt="" coords="127,5,307,45"/>
+<area shape="rect" id="Node000002" href="$Base64_8h.html" title="Base64 encoding and decoding (RFC 4648 and MIME line wrapping)." alt="" coords="5,181,196,221"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="161,54,136,72,116,95,107,116,102,139,101,181,96,181,97,138,102,114,112,92,132,68,158,50"/>
+<area shape="rect" id="Node000003" href="$Io_8h.html" title="Stream, file and folder support shared by all TK4CPP::Encode codecs." alt="" coords="127,93,307,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="219,59,219,93,214,93,214,59"/>
+<area shape="rect" id="Node000004" href="$UrlEncoding_8h.html" title="Percent&#45;encoding (RFC 3986) and application/x&#45;www&#45;form&#45;urlencoded encoding." alt="" coords="227,181,449,221"/>
+<area shape="poly" id="edge5_Node000001_Node000004" title=" " alt="" coords="275,50,300,68,322,92,332,114,339,138,342,181,336,181,333,139,327,116,317,95,297,72,272,54"/>
+<area shape="poly" id="edge3_Node000003_Node000002" title=" " alt="" coords="182,144,128,183,125,179,178,140"/>
+<area shape="poly" id="edge4_Node000003_Node000004" title=" " alt="" coords="256,139,313,179,310,183,253,143"/>
+</map>

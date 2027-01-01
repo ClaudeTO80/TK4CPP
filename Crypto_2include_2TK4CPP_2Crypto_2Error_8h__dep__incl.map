@@ -1,0 +1,28 @@
+<map id="modules/Crypto/include/TK4CPP/Crypto/Error.h" name="modules/Crypto/include/TK4CPP/Crypto/Error.h">
+<area shape="rect" id="Node000001" title="Error type shared by every TK4CPP::Crypto operation." alt="" coords="249,5,425,45"/>
+<area shape="rect" id="Node000002" href="$Crypto_8h.html" title="Umbrella header of the TK4CPP::Crypto module." alt="" coords="249,269,432,309"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="236,40,120,61,73,76,42,95,20,126,9,157,12,188,31,220,44,231,64,241,119,258,184,270,249,278,249,284,183,275,118,263,62,246,41,235,27,223,7,189,4,156,15,124,39,91,70,72,119,56,235,35"/>
+<area shape="rect" id="Node000003" href="$Hash_8h.html" title="SHA&#45;256 message digest, one&#45;shot and streaming." alt="" coords="53,93,229,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="282,53,185,96,182,91,280,48"/>
+<area shape="rect" id="Node000004" href="$Mac_8h.html" title="HMAC&#45;SHA256 message authentication code." alt="" coords="53,181,229,221"/>
+<area shape="poly" id="edge8_Node000001_Node000004" title=" " alt="" coords="315,58,282,96,242,135,175,183,172,179,239,131,278,93,311,55"/>
+<area shape="rect" id="Node000005" href="$Kdf_8h.html" title="HKDF&#45;SHA256 key derivation (extract&#45;and&#45;expand)." alt="" coords="253,181,429,221"/>
+<area shape="poly" id="edge6_Node000001_Node000005" title=" " alt="" coords="340,59,343,181,338,181,335,59"/>
+<area shape="rect" id="Node000006" href="$Password_8h.html" title="Password hashing with PBKDF2&#45;HMAC&#45;SHA256 in the PHC string format." alt="" coords="453,181,653,221"/>
+<area shape="poly" id="edge9_Node000001_Node000006" title=" " alt="" coords="355,56,380,95,414,131,455,159,498,179,496,184,453,163,411,135,376,98,351,59"/>
+<area shape="rect" id="Node000007" href="$Random_8h.html" title="Cryptographically secure random bytes." alt="" coords="425,93,619,133"/>
+<area shape="poly" id="edge11_Node000001_Node000007" title=" " alt="" coords="391,49,482,91,480,96,389,54"/>
+<area shape="rect" id="Node000008" href="$Signature_8h.html" title="Asymmetric signatures: Ed25519, ECDSA P&#45;256 with SHA&#45;256, RSA PKCS#1 v1.5 and RSA&#45;PSS with SHA&#45;256." alt="" coords="643,93,844,133"/>
+<area shape="poly" id="edge13_Node000001_Node000008" title=" " alt="" coords="439,45,655,91,654,96,438,51"/>
+<area shape="poly" id="edge3_Node000003_Node000002" title=" " alt="" coords="91,142,65,160,45,179,36,200,37,210,43,220,55,231,74,240,126,257,188,269,249,277,249,283,187,274,124,262,72,245,52,235,39,223,32,211,31,199,41,176,62,156,88,138"/>
+<area shape="poly" id="edge4_Node000003_Node000004" title=" " alt="" coords="143,147,143,181,138,181,138,147"/>
+<area shape="poly" id="edge5_Node000004_Node000002" title=" " alt="" coords="198,224,298,267,296,272,196,229"/>
+<area shape="poly" id="edge7_Node000005_Node000002" title=" " alt="" coords="343,235,343,269,338,269,338,235"/>
+<area shape="poly" id="edge10_Node000006_Node000002" title=" " alt="" coords="495,229,388,272,386,267,493,224"/>
+<area shape="poly" id="edge12_Node000007_Node000002" title=" " alt="" coords="598,136,633,152,661,172,670,184,675,196,674,209,667,223,651,236,629,247,570,265,501,277,432,284,432,279,500,271,569,259,627,242,648,232,663,220,669,208,670,197,666,186,657,176,630,157,595,141"/>
+<area shape="poly" id="edge14_Node000008_Node000002" title=" " alt="" coords="738,147,721,187,707,207,690,224,645,244,579,261,432,282,432,277,578,255,643,239,687,219,703,204,716,185,733,145"/>
+<area shape="rect" id="Node000009" href="$Token_8h.html" title="Asymmetric JSON Web Tokens: issuing with a private key, verifying with a public key." alt="" coords="779,181,937,221"/>
+<area shape="poly" id="edge15_Node000008_Node000009" title=" " alt="" coords="781,140,834,179,831,183,778,144"/>
+<area shape="rect" id="Node000010" href="$Login_8h.html" title="Operator login: a directory of password hashes and a login service that issues asymmetric tokens." alt="" coords="779,269,937,309"/>
+<area shape="poly" id="edge16_Node000009_Node000010" title=" " alt="" coords="861,235,861,269,855,269,855,235"/>
+</map>

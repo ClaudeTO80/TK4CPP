@@ -1,0 +1,8 @@
+<map id="modules/Crypto/include/TK4CPP/Crypto/Hash.h" name="modules/Crypto/include/TK4CPP/Crypto/Hash.h">
+<area shape="rect" id="Node000001" title="SHA&#45;256 message digest, one&#45;shot and streaming." alt="" coords="9,5,185,45"/>
+<area shape="rect" id="Node000002" href="$Crypto_8h.html" title="Umbrella header of the TK4CPP::Crypto module." alt="" coords="5,181,188,221"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="78,58,62,94,59,113,62,133,72,158,85,180,80,183,67,160,57,134,53,113,57,93,73,56"/>
+<area shape="rect" id="Node000003" href="$Mac_8h.html" title="HMAC&#45;SHA256 message authentication code." alt="" coords="71,93,247,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="121,55,148,92,143,95,117,58"/>
+<area shape="poly" id="edge3_Node000003_Node000002" title=" " alt="" coords="139,146,113,183,108,180,135,143"/>
+</map>

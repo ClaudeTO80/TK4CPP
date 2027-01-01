@@ -1,0 +1,36 @@
+<map id="modules/PropertiesFile/include/TK4CPP/PropertiesFile/Document.h" name="modules/PropertiesFile/include/TK4CPP/PropertiesFile/Document.h">
+<area shape="rect" id="Node000001" title="In&#45;memory .properties document: read, edit, manipulate and write Java&#45;style property files." alt="" coords="547,5,767,60"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,115,91,141"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="548,45,340,68,221,87,103,111,91,114,90,109,102,105,220,81,339,63,547,40"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="115,115,181,141"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="547,47,379,70,285,88,193,111,185,113,184,108,191,105,284,82,378,64,547,41"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="205,115,286,141"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="548,55,427,79,298,111,288,114,287,108,297,105,426,74,547,50"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="310,115,381,141"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="556,63,394,111,387,113,386,108,393,105,554,58"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="405,115,496,141"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="600,62,489,112,487,107,598,58"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="520,115,595,141"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="631,62,582,108,578,104,627,58"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="556,203,615,229"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="649,61,597,191,593,189,644,59"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="639,203,737,229"/>
+<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="664,60,686,189,681,190,659,61"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="961,115,1053,141"/>
+<area shape="poly" id="edge9_Node000001_Node000010" title=" " alt="" coords="761,58,942,105,955,109,954,114,941,111,759,63"/>
+<area shape="rect" id="Node000011" title=" " alt="" coords="1077,115,1201,141"/>
+<area shape="poly" id="edge10_Node000001_Node000011" title=" " alt="" coords="768,49,910,74,1066,105,1084,110,1083,115,1065,111,909,80,767,54"/>
+<area shape="rect" id="Node000012" title=" " alt="" coords="1225,115,1285,141"/>
+<area shape="poly" id="edge11_Node000001_Node000012" title=" " alt="" coords="768,37,864,44,977,58,1096,77,1214,105,1221,108,1219,113,1213,111,1095,83,976,63,863,50,767,42"/>
+<area shape="rect" id="Node000013" title=" " alt="" coords="1309,115,1371,141"/>
+<area shape="poly" id="edge12_Node000001_Node000013" title=" " alt="" coords="768,34,880,41,1013,54,1157,74,1298,105,1306,108,1304,113,1297,111,1156,80,1013,59,879,46,768,40"/>
+<area shape="rect" id="Node000014" href="$PropertiesFile_2include_2TK4CPP_2PropertiesFile_2Error_8h.html" title="Error type and result alias shared by the TK4CPP::PropertiesFile module." alt="" coords="720,108,885,148"/>
+<area shape="poly" id="edge13_Node000001_Node000014" title=" " alt="" coords="700,58,763,98,760,103,697,62"/>
+<area shape="rect" id="Node000016" title=" " alt="" coords="868,196,1033,236"/>
+<area shape="poly" id="edge18_Node000001_Node000016" title=" " alt="" coords="768,46,836,68,869,85,899,106,915,123,928,142,945,182,940,184,923,145,911,126,896,110,867,89,834,73,767,51"/>
+<area shape="poly" id="edge15_Node000014_Node000008" title=" " alt="" coords="752,151,628,198,624,200,622,195,626,194,750,146"/>
+<area shape="poly" id="edge16_Node000014_Node000009" title=" " alt="" coords="779,150,716,197,713,193,776,146"/>
+<area shape="rect" id="Node000015" title=" " alt="" coords="761,203,844,229"/>
+<area shape="poly" id="edge14_Node000014_Node000015" title=" " alt="" coords="805,148,805,189,800,189,800,148"/>
+<area shape="poly" id="edge17_Node000014_Node000016" title=" " alt="" coords="836,146,907,187,905,191,834,150"/>
+</map>

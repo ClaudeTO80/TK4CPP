@@ -1,0 +1,7 @@
+<map id="TK4CPP::XML::IXmlElement" name="TK4CPP::XML::IXmlElement">
+<area shape="rect" id="Node000001" title="Interface for representing an XML element." alt="" coords="142,5,342,31"/>
+<area shape="rect" id="Node000002" href="$classTK4CPP_1_1XML_1_1LibXml2Element.html" title="An XML element backed by a libxml2 node." alt="" coords="5,79,228,104"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="211,40,138,81,136,76,209,35"/>
+<area shape="rect" id="Node000003" href="$classTK4CPP_1_1XML_1_1TinyXml2Element.html" title="Element node of a TinyXml2Document." alt="" coords="253,79,485,104"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="276,35,349,76,347,81,273,40"/>
+</map>

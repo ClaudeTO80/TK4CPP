@@ -1,0 +1,5 @@
+<map id="modules/JSON/include/TK4CPP/JSON/Json.h" name="modules/JSON/include/TK4CPP/JSON/Json.h">
+<area shape="rect" id="Node000001" title="Parsing and serialization of JSON text with the backend selected at build time." alt="" coords="56,5,221,45"/>
+<area shape="rect" id="Node000002" href="$JsonDocument_8h.html" title="Record document in JSON: a top&#45;level array with one object per record, each member a column." alt="" coords="5,93,272,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="141,59,141,93,136,93,136,59"/>
+</map>

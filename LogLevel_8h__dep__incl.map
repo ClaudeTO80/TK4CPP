@@ -1,0 +1,24 @@
+<map id="modules/Logging/include/TK4CPP/Logging/LogLevel.h" name="modules/Logging/include/TK4CPP/Logging/LogLevel.h">
+<area shape="rect" id="Node000001" title="Severity levels used by the TK4CPP logging module." alt="" coords="187,5,392,45"/>
+<area shape="rect" id="Node000002" href="$LogConfig_8h.html" title="Declarative configuration of the logging system." alt="" coords="43,181,253,221"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="267,58,165,183,161,179,263,55"/>
+<area shape="rect" id="Node000003" href="$LogLayer_8h.html" title="Umbrella header of the logging module, with the logging macros." alt="" coords="123,445,328,485"/>
+<area shape="poly" id="edge7_Node000001_Node000003" title=" " alt="" coords="176,51,117,73,62,104,40,123,23,146,12,171,8,200,8,290,12,319,23,344,40,367,62,387,113,420,165,443,163,448,111,425,59,391,36,371,19,347,7,320,3,291,3,200,7,170,18,143,36,120,59,99,114,68,174,46"/>
+<area shape="rect" id="Node000004" href="$LogManager_8h.html" title="Process&#45;wide entry point of the logging module." alt="" coords="180,269,407,309"/>
+<area shape="poly" id="edge8_Node000001_Node000004" title=" " alt="" coords="292,59,296,269,290,269,287,59"/>
+<area shape="rect" id="Node000006" href="$LogNotification_8h.html" title="Value types delivered to log observers." alt="" coords="327,93,572,133"/>
+<area shape="poly" id="edge9_Node000001_Node000006" title=" " alt="" coords="337,49,416,91,413,96,335,54"/>
+<area shape="rect" id="Node000007" href="$LogObserver_8h.html" title="RAII helper to subscribe callbacks to the log stream." alt="" coords="486,181,714,221"/>
+<area shape="poly" id="edge15_Node000001_Node000007" title=" " alt="" coords="406,37,513,58,557,73,586,91,599,113,605,137,606,181,600,181,600,138,594,115,582,95,555,78,512,63,405,42"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="148,235,149,311,156,355,169,396,185,422,204,443,201,447,181,425,164,398,151,356,144,311,143,235"/>
+<area shape="poly" id="edge3_Node000002_Node000004" title=" " alt="" coords="193,226,263,267,260,272,190,231"/>
+<area shape="poly" id="edge6_Node000004_Node000003" title=" " alt="" coords="225,318,199,335,180,359,174,380,180,403,193,425,208,444,204,447,189,428,175,405,169,381,175,356,196,331,222,313"/>
+<area shape="rect" id="Node000005" href="$LogContext_8h.html" title="Scope&#45;based begin/end logging with elapsed time." alt="" coords="189,357,411,397"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="299,323,301,357,296,357,293,323"/>
+<area shape="poly" id="edge5_Node000005_Node000003" title=" " alt="" coords="276,410,244,447,240,443,272,406"/>
+<area shape="poly" id="edge10_Node000006_Node000003" title=" " alt="" coords="459,146,467,199,468,266,464,301,457,336,444,369,425,399,405,419,381,435,329,455,327,450,379,430,401,415,421,396,439,367,451,334,459,300,463,266,461,200,454,147"/>
+<area shape="poly" id="edge11_Node000006_Node000004" title=" " alt="" coords="425,146,312,271,308,267,421,142"/>
+<area shape="poly" id="edge12_Node000006_Node000007" title=" " alt="" coords="495,138,568,179,566,184,493,142"/>
+<area shape="poly" id="edge13_Node000007_Node000003" title=" " alt="" coords="590,235,571,273,544,317,510,362,468,399,436,419,400,434,329,454,328,449,399,429,433,414,465,395,506,358,540,314,566,270,585,233"/>
+<area shape="poly" id="edge14_Node000007_Node000004" title=" " alt="" coords="520,228,361,272,360,267,519,222"/>
+</map>

@@ -1,0 +1,15 @@
+<map id="modules/Scheduler/include/TK4CPP/Scheduler/Types.h" name="modules/Scheduler/include/TK4CPP/Scheduler/Types.h">
+<area shape="rect" id="Node000001" title="Core value types: time aliases, job details, triggers and fire contexts." alt="" coords="276,5,473,45"/>
+<area shape="rect" id="Node000002" href="$CronExpression_8h.html" title="UTC cron expression parser and next&#45;occurrence calculator." alt="" coords="5,93,267,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="310,53,189,96,187,91,308,48"/>
+<area shape="rect" id="Node000003" href="$JobScheduler_8h.html" title="Quartz&#45;style scheduler: jobs, triggers, misfire handling and crash recovery." alt="" coords="308,181,551,221"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="350,58,338,75,330,94,327,114,332,132,354,159,384,179,381,183,351,163,327,135,322,114,325,93,334,73,346,55"/>
+<area shape="rect" id="Node000004" href="$JobStore_8h.html" title="Persistence interface and the in&#45;memory implementation." alt="" coords="577,93,791,133"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="456,46,617,91,616,96,455,52"/>
+<area shape="rect" id="Node000006" href="$Listener_8h.html" title="Observer interface for scheduler events." alt="" coords="341,93,552,133"/>
+<area shape="poly" id="edge6_Node000001_Node000006" title=" " alt="" coords="401,54,433,91,429,95,397,58"/>
+<area shape="poly" id="edge4_Node000004_Node000003" title=" " alt="" coords="616,140,486,184,484,179,614,135"/>
+<area shape="rect" id="Node000005" href="$SqliteJobStore_8h.html" title="Durable SQLite implementation of IJobStore." alt="" coords="575,181,825,221"/>
+<area shape="poly" id="edge5_Node000004_Node000005" title=" " alt="" coords="693,146,699,181,694,182,687,147"/>
+<area shape="poly" id="edge7_Node000006_Node000003" title=" " alt="" coords="443,147,436,182,431,181,438,146"/>
+</map>

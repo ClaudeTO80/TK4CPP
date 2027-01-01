@@ -1,0 +1,11 @@
+<map id="modules/Logging/include/TK4CPP/Logging/LogObserver.h" name="modules/Logging/include/TK4CPP/Logging/LogObserver.h">
+<area shape="rect" id="Node000001" title="RAII helper to subscribe callbacks to the log stream." alt="" coords="18,5,246,45"/>
+<area shape="rect" id="Node000002" href="$LogLayer_8h.html" title="Umbrella header of the logging module, with the logging macros." alt="" coords="5,269,211,309"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="106,58,94,75,85,94,78,142,81,191,91,235,103,268,98,270,86,236,76,192,72,142,80,93,89,72,102,55"/>
+<area shape="rect" id="Node000003" href="$LogManager_8h.html" title="Process&#45;wide entry point of the logging module." alt="" coords="95,93,321,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="160,54,193,91,189,95,156,58"/>
+<area shape="poly" id="edge5_Node000003_Node000002" title=" " alt="" coords="171,144,152,162,136,183,125,204,118,228,112,269,106,269,113,227,120,203,131,180,148,158,167,140"/>
+<area shape="rect" id="Node000004" href="$LogContext_8h.html" title="Scope&#45;based begin/end logging with elapsed time." alt="" coords="145,181,367,221"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="228,144,248,180,243,182,223,147"/>
+<area shape="poly" id="edge4_Node000004_Node000002" title=" " alt="" coords="213,231,142,272,139,267,210,226"/>
+</map>

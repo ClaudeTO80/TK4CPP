@@ -1,0 +1,20 @@
+var searchData=
+[
+  ['raggedrows_0',['raggedRows',['../structTK4CPP_1_1CSV_1_1ParseOptions.html#a1acd84a65bf2cb3fd373e3faa1892850',1,'TK4CPP::CSV::ParseOptions']]],
+  ['reason_1',['reason',['../structTK4CPP_1_1TP_1_1TaskRejectedEvent.html#a8c098eef20b37d231384d4958d90975b',1,'TK4CPP::TP::TaskRejectedEvent::reason'],['../structTK4CPP_1_1Process_1_1LimitResult.html#af779f47e0295d34f46cc4221ce6f3975',1,'TK4CPP::Process::LimitResult::reason']]],
+  ['recovering_2',['recovering',['../structTK4CPP_1_1Scheduler_1_1JobContext.html#ac5a8552fe06298f5c4219fcfa6f98037',1,'TK4CPP::Scheduler::JobContext']]],
+  ['recursive_3',['recursive',['../structTK4CPP_1_1Utility_1_1CopyOptions.html#ab960ad5e19da10ba893a71a2c5bd155a',1,'TK4CPP::Utility::CopyOptions::recursive'],['../structTK4CPP_1_1Encode_1_1FolderOptions.html#ac8b42df3d79d660afb41af880c12665e',1,'TK4CPP::Encode::FolderOptions::recursive']]],
+  ['rejectedtask_4',['rejectedTask',['../structTK4CPP_1_1TP_1_1PoolQueueFullEvent.html#adfb3cfbac707921c425c00e3cd07ec87',1,'TK4CPP::TP::PoolQueueFullEvent']]],
+  ['rejectunsafepaths_5',['rejectUnsafePaths',['../structZip_1_1ExtractOptions.html#ae50b8a94b4493b648c8218128d1f8b0c',1,'Zip::ExtractOptions']]],
+  ['remaining_6',['remaining',['../structTK4CPP_1_1Scheduler_1_1Trigger.html#a89e1907d67109baac8e8548f04d7ff51',1,'TK4CPP::Scheduler::Trigger']]],
+  ['removecompletedtriggers_7',['removeCompletedTriggers',['../structTK4CPP_1_1Scheduler_1_1JobScheduler_1_1Options.html#a2e8d5f0cf2f2aa688d3698f1d0ef9d3b',1,'TK4CPP::Scheduler::JobScheduler::Options']]],
+  ['removedworkers_8',['removedWorkers',['../structTK4CPP_1_1TP_1_1PoolScaledDownEvent.html#a8a71a0471c314b240a12ffa7ee82cfb5',1,'TK4CPP::TP::PoolScaledDownEvent']]],
+  ['requested_9',['requested',['../structTK4CPP_1_1Process_1_1LimitResult.html#a33ddccdf3d37e738285217ced64fb2d9',1,'TK4CPP::Process::LimitResult']]],
+  ['requestsrecovery_10',['requestsRecovery',['../structTK4CPP_1_1Scheduler_1_1JobDetail.html#ab715ba2636d48fe47fd8efe1fd502d71',1,'TK4CPP::Scheduler::JobDetail']]],
+  ['resources_11',['resources',['../structTK4CPP_1_1Process_1_1Result.html#af00427a49509cf1cac75745c0cbac36b',1,'TK4CPP::Process::Result']]],
+  ['result_12',['result',['../structTK4CPP_1_1Encode_1_1FolderEntry.html#ab005b106cfdb4b14d32beca5f9c0a291',1,'TK4CPP::Encode::FolderEntry']]],
+  ['roles_13',['roles',['../structTK4CPP_1_1JWT_1_1OperatorDirectory_1_1Account.html#a3e2b161981534fd7d713990b2db39346',1,'TK4CPP::JWT::OperatorDirectory::Account::roles'],['../structTK4CPP_1_1JWT_1_1Claims.html#aea3e7bf53e8e65a291e257de4e6634e8',1,'TK4CPP::JWT::Claims::roles']]],
+  ['rotationhour_14',['rotationHour',['../structTK4CPP_1_1Logging_1_1SinkConfig.html#a86cff8ed2158487431915148a81ff691',1,'TK4CPP::Logging::SinkConfig']]],
+  ['rotationminute_15',['rotationMinute',['../structTK4CPP_1_1Logging_1_1SinkConfig.html#a58d6447c7e7d8efab83368c9071ab2c9',1,'TK4CPP::Logging::SinkConfig']]],
+  ['rows_16',['rows',['../structTK4CPP_1_1DB_1_1ResultSet.html#ad1415e7fc35ee391c8e643971ee97cc8',1,'TK4CPP::DB::ResultSet']]]
+];

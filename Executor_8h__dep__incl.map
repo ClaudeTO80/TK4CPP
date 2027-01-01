@@ -1,0 +1,7 @@
+<map id="modules/Scheduler/include/TK4CPP/Scheduler/Executor.h" name="modules/Scheduler/include/TK4CPP/Scheduler/Executor.h">
+<area shape="rect" id="Node000001" title="Execution back&#45;end abstraction and a minimal thread pool." alt="" coords="162,5,377,45"/>
+<area shape="rect" id="Node000002" href="$JobScheduler_8h.html" title="Quartz&#45;style scheduler: jobs, triggers, misfire handling and crash recovery." alt="" coords="5,93,248,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="228,55,159,96,157,91,225,50"/>
+<area shape="rect" id="Node000003" href="$ThreadPoolAdapter_8h.html" title="IExecutor implementation that runs scheduler jobs on a TK4CPP::TP::ThreadPool." alt="" coords="272,93,555,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="314,50,383,91,380,96,311,55"/>
+</map>

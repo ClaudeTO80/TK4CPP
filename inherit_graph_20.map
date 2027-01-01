@@ -1,0 +1,9 @@
+<map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
+<area shape="rect" id="Node000000" href="$classTK4CPP_1_1DB_1_1RecordDocument.html" title="Abstract document of records, specialised per text format." alt="" coords="5,55,224,80"/>
+<area shape="rect" id="Node000001" href="$classTK4CPP_1_1DB_1_1CsvDocument.html" title="A RecordDocument read from and written to CSV text." alt="" coords="273,5,472,31"/>
+<area shape="poly" id="edge9_Node000000_Node000001" title=" " alt="" coords="194,49,305,28,306,33,196,55"/>
+<area shape="rect" id="Node000002" href="$classTK4CPP_1_1DB_1_1JsonDocument.html" title="A RecordDocument read from and written to JSON text." alt="" coords="272,55,473,80"/>
+<area shape="poly" id="edge10_Node000000_Node000002" title=" " alt="" coords="238,65,272,65,272,70,238,70"/>
+<area shape="rect" id="Node000003" href="$classTK4CPP_1_1DB_1_1XmlDocument.html" title="A RecordDocument read from and written to XML text." alt="" coords="273,104,473,129"/>
+<area shape="poly" id="edge11_Node000000_Node000003" title=" " alt="" coords="196,80,306,101,305,107,194,85"/>
+</map>

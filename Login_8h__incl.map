@@ -1,0 +1,54 @@
+<map id="modules/JWT/include/TK4CPP/JWT/Login.h" name="modules/JWT/include/TK4CPP/JWT/Login.h">
+<area shape="rect" id="Node000001" title="Operator login: a directory of password hashes and a login service that issues asymmetric tokens." alt="" coords="261,5,420,45"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="50,167,117,192"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="310,48,117,161,114,157,307,43"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="1053,240,1124,265"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="420,27,561,35,731,48,891,66,957,78,1007,91,1045,103,1075,115,1100,134,1123,166,1128,182,1125,200,1110,230,1105,228,1120,198,1122,183,1118,168,1097,137,1073,120,1043,108,1005,96,956,83,891,71,730,53,561,40,420,33"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="141,167,191,192"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="321,48,192,159,188,155,317,44"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="951,240,1029,265"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="420,26,589,36,690,46,794,59,894,77,983,100,1054,129,1081,146,1101,165,1108,176,1108,188,1095,208,1070,224,1041,238,1039,233,1068,220,1091,204,1103,186,1103,178,1097,168,1078,150,1052,134,981,105,893,82,793,64,690,51,589,42,420,32"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="215,167,279,192"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="331,47,264,156,260,153,327,44"/>
+<area shape="rect" id="Node000007" title=" " alt="" coords="303,167,378,192"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="343,46,343,153,338,153,338,46"/>
+<area shape="rect" id="Node000008" title=" " alt="" coords="970,313,1029,339"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="420,25,573,30,759,41,935,60,1007,74,1060,91,1117,123,1141,142,1160,164,1173,188,1178,213,1174,239,1160,267,1136,291,1106,308,1073,319,1043,324,1042,319,1072,313,1104,303,1133,287,1156,264,1169,238,1173,213,1168,189,1156,167,1137,146,1114,127,1058,96,1006,79,934,65,758,46,573,35,420,30"/>
+<area shape="rect" id="Node000009" title=" " alt="" coords="357,313,455,339"/>
+<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="262,38,134,60,78,76,57,85,42,95,22,118,11,141,10,165,22,191,53,225,90,254,132,276,177,293,266,313,344,321,343,327,265,319,175,298,130,281,87,258,49,229,17,193,4,166,5,140,18,115,39,91,55,80,77,71,133,54,261,33"/>
+<area shape="rect" id="Node000010" title=" " alt="" coords="395,240,457,265"/>
+<area shape="poly" id="edge9_Node000001_Node000010" title=" " alt="" coords="262,42,170,63,124,78,82,95,50,115,30,138,25,150,25,162,30,176,40,190,63,207,98,220,142,230,191,238,294,246,381,249,381,254,294,252,191,243,141,236,96,225,60,211,36,194,25,178,20,163,20,149,25,135,46,111,80,90,122,73,169,58,261,37"/>
+<area shape="rect" id="Node000011" title=" " alt="" coords="928,167,1087,192"/>
+<area shape="poly" id="edge10_Node000001_Node000011" title=" " alt="" coords="421,42,945,161,944,166,420,47"/>
+<area shape="rect" id="Node000012" href="$Token_8h.html" title="Asymmetric JSON Web Tokens: issuing with a private key, verifying with a public key." alt="" coords="389,93,543,119"/>
+<area shape="poly" id="edge11_Node000001_Node000012" title=" " alt="" coords="372,43,438,84,435,88,370,48"/>
+<area shape="poly" id="edge12_Node000012_Node000002" title=" " alt="" coords="393,121,274,141,131,169,130,164,273,136,392,116"/>
+<area shape="poly" id="edge14_Node000012_Node000003" title=" " alt="" coords="544,113,670,132,741,146,811,164,842,176,872,189,1041,236,1039,241,870,195,840,181,809,169,740,152,669,137,543,118"/>
+<area shape="poly" id="edge15_Node000012_Node000004" title=" " alt="" coords="411,121,205,169,204,164,410,116"/>
+<area shape="poly" id="edge16_Node000012_Node000005" title=" " alt="" coords="544,115,649,135,764,164,793,176,822,190,943,233,941,238,820,194,791,181,763,169,648,140,543,121"/>
+<area shape="poly" id="edge17_Node000012_Node000006" title=" " alt="" coords="432,121,294,166,292,161,430,116"/>
+<area shape="poly" id="edge18_Node000012_Node000007" title=" " alt="" coords="447,121,374,162,372,157,445,116"/>
+<area shape="poly" id="edge19_Node000012_Node000008" title=" " alt="" coords="544,110,692,128,777,144,860,164,889,177,918,189,951,197,982,199,1039,196,1065,196,1090,201,1115,215,1139,238,1146,253,1144,267,1136,279,1121,290,1084,307,1043,318,1042,313,1082,302,1119,285,1132,275,1140,265,1141,254,1135,242,1112,219,1088,206,1064,201,1039,201,982,204,951,202,916,195,887,181,859,169,776,149,691,133,543,116"/>
+<area shape="poly" id="edge20_Node000012_Node000009" title=" " alt="" coords="457,121,419,170,399,204,385,241,383,256,384,271,395,300,390,302,379,272,377,256,379,239,395,202,415,167,453,117"/>
+<area shape="poly" id="edge21_Node000012_Node000010" title=" " alt="" coords="465,120,435,227,430,226,460,118"/>
+<area shape="poly" id="edge35_Node000012_Node000011" title=" " alt="" coords="544,115,914,163,914,168,543,120"/>
+<area shape="rect" id="Node000013" title=" " alt="" coords="491,313,574,339"/>
+<area shape="poly" id="edge13_Node000012_Node000013" title=" " alt="" coords="472,118,528,299,523,300,467,120"/>
+<area shape="rect" id="Node000014" href="$Signature_8h.html" title="Asymmetric signatures: Ed25519, ECDSA P&#45;256 with SHA&#45;256, RSA PKCS#1 v1.5 and RSA&#45;PSS with SHA&#45;256." alt="" coords="554,167,751,192"/>
+<area shape="poly" id="edge22_Node000012_Node000014" title=" " alt="" coords="497,116,611,159,609,164,495,121"/>
+<area shape="poly" id="edge23_Node000014_Node000003" title=" " alt="" coords="741,189,878,209,1040,237,1040,243,877,215,740,195"/>
+<area shape="poly" id="edge24_Node000014_Node000005" title=" " alt="" coords="710,189,938,237,937,242,709,195"/>
+<area shape="poly" id="edge26_Node000014_Node000008" title=" " alt="" coords="682,190,961,306,959,311,679,195"/>
+<area shape="poly" id="edge27_Node000014_Node000009" title=" " alt="" coords="634,195,439,309,436,304,632,190"/>
+<area shape="poly" id="edge28_Node000014_Node000010" title=" " alt="" coords="617,195,471,240,470,235,616,189"/>
+<area shape="rect" id="Node000015" title=" " alt="" coords="874,240,927,265"/>
+<area shape="poly" id="edge25_Node000014_Node000015" title=" " alt="" coords="693,189,861,237,860,242,692,195"/>
+<area shape="rect" id="Node000016" href="$Crypto_2include_2TK4CPP_2Crypto_2Error_8h.html" title="Error type shared by every TK4CPP::Crypto operation." alt="" coords="583,240,749,265"/>
+<area shape="poly" id="edge29_Node000014_Node000016" title=" " alt="" coords="658,192,664,226,659,227,652,193"/>
+<area shape="rect" id="Node000017" title=" " alt="" coords="637,313,815,339"/>
+<area shape="poly" id="edge34_Node000014_Node000017" title=" " alt="" coords="696,190,733,208,750,222,763,239,768,256,765,273,748,304,744,302,760,272,763,256,758,241,746,225,730,213,693,194"/>
+<area shape="poly" id="edge31_Node000016_Node000008" title=" " alt="" coords="720,263,957,313,956,318,719,268"/>
+<area shape="poly" id="edge32_Node000016_Node000009" title=" " alt="" coords="625,268,462,312,461,307,624,263"/>
+<area shape="poly" id="edge30_Node000016_Node000013" title=" " alt="" coords="646,268,568,309,565,304,643,263"/>
+<area shape="poly" id="edge33_Node000016_Node000017" title=" " alt="" coords="678,264,710,301,706,305,674,267"/>
+</map>
