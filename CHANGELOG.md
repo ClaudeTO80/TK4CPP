@@ -9,6 +9,12 @@ in the root `CMakeLists.txt`.
 
 ### Added
 
+- **JWT (HS256 `JWTHandler`): issue time, token identifier and configurable issuer.** `create()` now writes an `iat`
+  claim and a random 128-bit `jti` (32 hexadecimal characters). `setIssuer()` and `issuer()` set the `iss` value,
+  which stays `auth0` by default, so existing callers get the same issuer. `tokenId()` and `issuedAt()` read the two
+  claims without checking the signature. Tests: 7 new cases in `JWTHandlerTest.cpp`; the JWT suite passes 96 of 96
+  (4 skipped, as before), GCC 13.3, Release and Debug `-Werror`. Not verified: Clang, Windows, the interop tests
+  with Python.
 - **DB: PostgreSQL driver (option `TK4CPP_DB_POSTGRESQL`, off by default):** the SOCI PostgreSQL driver, linked
   against libpq, used with the driver name `"postgresql"`. Named placeholders are checked against the SQL text
   when the driver has no SQLite handle. Tests in `DbPostgresqlTest.cpp`, run when `TK4CPP_TEST_POSTGRESQL` holds

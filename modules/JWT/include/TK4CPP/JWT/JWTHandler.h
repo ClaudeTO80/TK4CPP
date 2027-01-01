@@ -21,6 +21,7 @@
 #include <expected>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -127,11 +128,13 @@ namespace TK4CPP
 		 * @par Claims written by create()
 		 * - `exp`: the issue time plus the lifetime, in whole seconds since the Unix epoch.
 		 * - `nbf`: the issue time, in whole seconds since the Unix epoch.
-		 * - `iss`: the fixed string `auth0`.
+		 * - `iat`: the issue time, in whole seconds since the Unix epoch. Equal to `nbf`.
+		 * - `jti`: a fresh 128-bit random identifier, as 32 lowercase hexadecimal characters.
+		 * - `iss`: the issuer set by `setIssuer()`, `auth0` by default.
 		 * - `user`: the username passed to `create()`.
 		 * - `roles`: a JSON array of strings, in the order given to `create()`.
 		 *
-		 * The header is `{"alg":"HS256","typ":"JWS"}`. No `iat`, `sub`, `aud` or `jti` claim is written.
+		 * The header is `{"alg":"HS256","typ":"JWS"}`. No `sub` or `aud` claim is written.
 		 *
 		 * @par Verification
 		 * A token is accepted only if all of the following hold. The sequence is detailed in
@@ -152,13 +155,14 @@ namespace TK4CPP
 		 * @warning If no key is set, `create()` throws `std::logic_error`, and `validate()` and `getUser()`
 		 * reject every token. A missing key is never replaced by a default key.
 		 *
-		 * @warning The issuer written by `create()` is the fixed string `auth0`. `validate()` checks the
-		 * issuer only when the caller passes a non-empty issuer, and `validate(token)` and `getUser()`
-		 * do not check it at all.
+		 * @warning `validate()` checks the issuer only when the caller passes a non-empty issuer, and
+		 * `validate(token)` and `getUser()` do not check it at all. A caller that accepts tokens from more than
+		 * one issuer must compare `iss` itself.
 		 *
-		 * @todo Decide whether tokens should carry an `iat` claim (issue time) and a `jti` claim
-		 * (identifier). Neither is written today, so there is no replay protection.
-		 * @todo Decide whether the issuer should be configurable instead of the fixed `auth0`.
+		 * @note The module does not keep a record of issued tokens, so it cannot refuse a single token before it
+		 * expires. `jti` and `iat` let the caller do that: store the identifiers or the issue times it wants to
+		 * refuse, and check them after validate(). The module itself does not detect replays.
+		 *
 		 * @todo Consider reading the key from an environment variable as a convenience. Today the caller must
 		 * read it and pass it to `setSecretKey()`.
 		 *
@@ -363,6 +367,47 @@ namespace TK4CPP
 			static void setTokenDuration(std::chrono::duration<int> tokenDuration);
 
 			/**
+			 * @brief Sets the issuer written to the `iss` claim by create().
+			 * @details
+			 * Process-wide, like setTokenDuration(). The initial value is `auth0`, the issuer the module wrote
+			 * before this function existed, so tokens issued by an unchanged caller keep their claim.
+			 * @param issuer The issuer. Must be non-empty and at most 256 characters long.
+			 * @return `true` when the issuer was set. `false` when @p issuer is empty or too long; the previous
+			 * value is kept in that case.
+			 * @warning The write is not synchronised, like setTokenDuration(). Call it once at start-up, before
+			 * other threads call create() or validate().
+			 * @sa issuer(), validate(const std::string&, const std::string&)
+			 */
+			static bool setIssuer(std::string issuer);
+
+			/**
+			 * @brief Returns the issuer that create() writes to `iss`.
+			 * @return The current issuer, `auth0` unless setIssuer() changed it.
+			 */
+			static std::string issuer();
+
+			/**
+			 * @brief Returns the `jti` (token identifier) of a token.
+			 * @details
+			 * The token is decoded but its signature is not checked. Call validate() first when the value is
+			 * used for anything that must be trusted.
+			 * @param token The JWT token.
+			 * @return The identifier, or `std::nullopt` when the token is malformed or has no `jti` claim.
+			 */
+			static std::optional<std::string> tokenId(const std::string& token);
+
+			/**
+			 * @brief Returns the `iat` (issue time) of a token, in whole seconds since the Unix epoch.
+			 * @details
+			 * The token is decoded but its signature is not checked. Call validate() first when the value is
+			 * used for anything that must be trusted.
+			 * @param token The JWT token.
+			 * @return The issue time, or `std::nullopt` when the token is malformed, has no `iat` claim, or
+			 * the claim is not a number.
+			 */
+			static std::optional<std::chrono::seconds> issuedAt(const std::string& token);
+
+			/**
 			 * @brief Validates a JWT token.
 			 * @details
 			 * Equivalent to `validate(token, "", {})`. The signature, the `exp`, `nbf` and `iat` time
@@ -543,15 +588,16 @@ namespace TK4CPP
 			 * @brief Creates a JWT token for a user with specific roles and token duration.
 			 * @details
 			 * Issues an `HS256` token whose claims are described in the class documentation. The issue time is
-			 * taken from `std::chrono::system_clock` when the function is called. The token is signed with the
-			 * secret key set by `setSecretKey()` and carries the fixed issuer `auth0`.
+			 * taken from `std::chrono::system_clock` when the function is called and written to `iat`. The token
+			 * carries a fresh random `jti`, is signed with the secret key set by `setSecretKey()`, and carries the
+			 * issuer set by `setIssuer()` (`auth0` by default).
 			 *
 			 * @par Algorithm
 			 * -# Read the secret key. If none is set, throw `std::logic_error`.
 			 * -# Read the current time `t_now` from `std::chrono::system_clock`.
 			 * -# Compute the expiry `exp = t_now + D`, where `D` is `tokenDuration`.
 			 * -# Build the header with `typ` set to `JWS`. jwt-cpp adds `alg` set to `HS256`.
-			 * -# Set the payload claims `nbf` to `t_now`, `exp` to `exp`, `iss` to `auth0`, `user` to `username` and `roles` to a JSON array of `roles`.
+			 * -# Draw a 128-bit random `jti`. Set the payload claims `iat` and `nbf` to `t_now`, `exp` to `exp`, `jti` to that value, `iss` to the issuer set by `setIssuer()`, `user` to `username` and `roles` to a JSON array of `roles`.
 			 * -# Serialize the header and payload to JSON, and base64url-encode each one without padding.
 			 * -# Join the two encoded parts with a dot to form the signing input `S`.
 			 * -# Compute `sigma = HMAC-SHA256_K(S)` with `K` the bytes of the secret key.
@@ -598,9 +644,9 @@ namespace TK4CPP
 			 * @throws std::logic_error If no signing key is set. The function never signs with a default key.
 			 * @post The returned token is signed with the secret key, with the header `{"alg":"HS256","typ":"JWS"}`,
 			 * and with `exp - nbf = D`.
+			 * @throws std::runtime_error If the random source cannot produce the `jti` value.
 			 * @throws std::bad_alloc If memory for the token cannot be allocated. The function does not catch it.
-			 * @todo Add an `iat` claim, so that the issue time is recorded in the token.
-			 * @sa validate(), setSecretKey(), setTokenDuration()
+			 * @sa validate(), setSecretKey(), setTokenDuration(), setIssuer(), tokenId(), issuedAt()
 			 */
 			static std::string create(const std::string& username, const std::vector<std::string>& roles, const std::chrono::duration<int>& tokenDuration);
 
@@ -614,6 +660,15 @@ namespace TK4CPP
 			 * @warning The member is not synchronised. See `setTokenDuration()`.
 			 */
 			static std::chrono::duration<int> m_tokenDuration;
+
+			/**
+			 * @brief The value written to `iss` by create().
+			 * @details
+			 * Initialised to `auth0` in `src/JWTHandler.cpp` and written by `setIssuer()`. `validate()` does
+			 * not read it; the caller passes the expected issuer to it.
+			 * @warning The member is not synchronised. See `setIssuer()`.
+			 */
+			static std::string m_issuer;
 		};
 	}
 }
