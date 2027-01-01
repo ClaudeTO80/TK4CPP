@@ -97,6 +97,13 @@ function(_logging_configure tgt)
             $<BUILD_INTERFACE:${_logging_spdlog_include}>
             $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/tk4cpp/3rdParty>)
     endif()
+    # One copy of fmt per program. spdlog bundles its own fmt; when the program already defines a fmt target (SOCI
+    # does, with its own copy), spdlog is built against that one. Two versions of fmt in one link are an ODR violation
+    # and break the PE linker on Windows (duplicate read-only data of different sizes).
+    if(TARGET fmt::fmt)
+        target_compile_definitions(${tgt} PUBLIC SPDLOG_FMT_EXTERNAL)
+        target_link_libraries(${tgt} PUBLIC fmt::fmt)
+    endif()
     target_link_libraries(${tgt} PUBLIC Threads::Threads)
     target_compile_features(${tgt} PUBLIC cxx_std_${TK4CPP_CXX_STANDARD})
     if(MSVC)
